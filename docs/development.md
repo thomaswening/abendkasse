@@ -2,6 +2,7 @@
 Draft | 17 December 2026
 
 How to build and test abendkasse, and what each CI check wants when it fails.
+See also [the missing page](missing.md).
 How the app is built is decided in [ADR-0002](adr/0002-native-android-app-structure-and-build.md).
 
 ## Building and testing locally
