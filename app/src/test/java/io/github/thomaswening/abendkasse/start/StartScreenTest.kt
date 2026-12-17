@@ -15,7 +15,6 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
-// REQ-099: a requirement that does not exist, to show the docs check failing.
 /** Where CI collects the screenshots for the pull request's demo report. */
 private const val SCREENSHOT_FOLDER = "build/outputs/roborazzi"
 
