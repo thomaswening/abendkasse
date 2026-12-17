@@ -20,3 +20,4 @@ New records copy [template.md](template.md).
 | Record | Title | Status |
 |---|---|---|
 | [ADR-0001](0001-share-on-phones-gmail-compose-on-computers.md) | Phones share the PDF; computers save it, download it and open a pre-filled email (resolves OPEN-B) | Rejected |
+| [ADR-0002](0002-native-android-app-structure-and-build.md) | How abendkasse is built: Kotlin and Compose, [Room](../glossary.md#room), Android's PDF drawing, a Word template (resolves OPEN-G) | Accepted |
