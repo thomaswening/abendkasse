@@ -6,7 +6,7 @@ set -euo pipefail
 
 readonly APP_ID="io.github.thomaswening.abendkasse.debug"
 readonly TEST_RUNNER="$APP_ID.test/androidx.test.runner.AndroidJUnitRunner"
-readonly PDF_ON_DEVICE="/sdcard/Android/data/$APP_ID/files/placeholder-invoice.pdf"
+readonly PDF_ON_DEVICE="/sdcard/Android/data/$APP_ID/files/invoice.pdf"
 readonly OUTPUT_FOLDER="app/build/outputs/invoice-pdf"
 
 ./tools/gradle-with-retry.sh installDebug installDebugAndroidTest --console=plain
