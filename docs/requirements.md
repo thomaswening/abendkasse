@@ -1,5 +1,5 @@
 # abendkasse: Verifiable Product Requirements
-Version: 0.11 draft | 17 December 2026
+Version: 0.12 draft | 17 December 2026
 
 **Status:**
 
@@ -15,7 +15,8 @@ Version: 0.11 draft | 17 December 2026
   The web-app route of [ADR-0001](adr/0001-share-on-phones-gmail-compose-on-computers.md) is rejected.
 - The invoice flow on the phone is settled ([OPEN-I](#open-i)): the list as start screen, one form, an optional preview, then the save dialog and the email.
 - How the app is built, including the PDF and the Word file, is recorded in [ADR-0002](adr/0002-native-android-app-structure-and-build.md) ([OPEN-G](#open-g)).
-  Still open before the first release: the legal check ([OPEN-F](#open-f)).
+  The [legal check](spikes/2026-12-17-legal-check.md) is done ([OPEN-F](#open-f)): a tax number is now mandatory ([REQ-005](#req-005)).
+  No open decision blocks the first release.
 - Open decisions are collected in [section 11](#open-decisions); how the document got here is in the [revision history](#revision-history).
 
 ## Requirement conventions
@@ -117,18 +118,18 @@ Every invoice SHALL contain:
 - (e) the type and extent of the service;
 - (f) the date of the service;
 - (g) the fee;
-- (h) the note that no VAT is charged because of the small-business rule.
+- (h) the note that no VAT is charged because of the small-business rule;
+- (i) one of: the tax number (*Steuernummer*), the VAT ID (*USt-IdNr.*) or the small-business ID (*Kleinunternehmer-Identifikationsnummer*).
 
-WHERE the performer has entered a tax number (*Steuernummer*) or a VAT ID (*USt-IdNr.*), the invoice SHALL show it.
-IF the profile has neither, THEN abendkasse SHALL warn once in the profile and SHALL still generate invoices.
+The profile SHALL offer all three kinds of number for (i).
+IF the profile has none of them, THEN abendkasse SHALL refuse to generate an invoice and SHALL say which detail is missing ([REQ-016](#req-016)).
 abendkasse SHALL NOT offer the personal tax ID (*Steuer-ID*) as a substitute.
 
-- **Rationale:** for a small business, §34a UStDV (in force since 1 January 2025) requires (a), (b), (c), (e), (g) and (h).
-  §14 (4) UStG, which applies to every other business, also requires (d), (f) and a tax number.
+- **Rationale:** for a small business, §34a UStDV requires (a), (b), (c), (e), (g), (h) and (i).
+  §14 (4) UStG, which applies to every other business, also requires (d) and (f).
   The invoice number and the service date cost nothing, so they are always shown.
-  Not every performer has a tax number, for example one who has not yet registered with the tax office, so it is shown when present.
-- **Decided:** Thomas, 11 November 2026.
-- **Open:** the legal list is checked against the current text of both before the first release ([OPEN-F](#open-f)).
+- **Evidence:** the [legal check](spikes/2026-12-17-legal-check.md) of 17 December 2026.
+- **Decided:** Thomas, 11 November 2026; 17 December 2026 (a number of (i) mandatory, all three kinds offered).
 
 <a id="req-006"></a>**REQ-006 — Service description (SHALL).**
 The service SHALL be described by one item line built from a template in the [profile](#profile) and the [gig data](#gig-data).
@@ -155,6 +156,8 @@ It SHALL show the fee as the total, with no VAT line.
 
 - **Rationale:** the note is mandatory ([REQ-005](#req-005) (h)).
   Showing VAT under the small-business rule would make the performer owe it (§14c UStG).
+- **Decided:** Thomas, 17 December 2026: the wording stays.
+  The [legal check](spikes/2026-12-17-legal-check.md) found that §34a UStDV asks for a note that the small-business exemption applies, which this wording names only through § 19.
 
 <a id="req-009"></a>**REQ-009 — Language (SHALL).**
 The invoice SHALL be in German, with German date and amount formats.
@@ -586,9 +589,10 @@ Which devices and email programs does Thomas test on?
 Do the cited legal texts, as in force now, say what these requirements assume?
 
 - **Candidates:** the texts to check: the mandatory details in §14 (4) UStG and §34a UStDV, the retention period in §14b UStG and the limits in §19 UStG, each as in force on 1 January 2025.
-- **Resolved** (Thomas, 17 December 2026, the method): Claude reads the current texts and writes a table of requirement, what the law says and a link; Thomas checks the table and decides.
-  The check itself is still to do.
-- **Needed by:** the first release.
+- **Resolved** (Thomas, 17 December 2026): the [legal check](spikes/2026-12-17-legal-check.md) confirms the requirements with two exceptions.
+  A tax number, VAT ID or small-business ID is mandatory ([REQ-005](#req-005)).
+  The small-business note keeps its wording by Thomas's choice ([REQ-008](#req-008)).
+- **Rationale:** Claude read the current texts and wrote the table; Thomas checked it and decided.
 
 <a id="open-g"></a>**OPEN-G — PDF generation on the phone.** [REQ-017](#req-017), [REQ-018](#req-018), [REQ-043](#req-043).
 How does abendkasse draw the PDF, and the Word document from the same content?
@@ -629,3 +633,4 @@ Git has every earlier wording.
 | 0.9 | 17 Dec 2026 | 3: native Android app for Thomas | Native Android app replaces the web app ([REQ-026](#req-026)); iOS out of scope ([REQ-004](#req-004)); desktop later ([REQ-044](#req-044), new). Counter only, editable ([REQ-012](#req-012), [REQ-038](#req-038)). Save dialog each time plus abendkasse's own copy ([REQ-019](#req-019), [REQ-021](#req-021)). Invoice list in the first release ([REQ-033](#req-033), moved from later releases); search later ([REQ-045](#req-045), new). Word export SHOULD, on demand ([REQ-043](#req-043)). Android's email step with the app chooser ([REQ-022](#req-022), [REQ-023](#req-023)). No network permission ([REQ-024](#req-024)). Android backup plus export file ([REQ-025](#req-025), [REQ-041](#req-041)). README privacy note instead of a website notice ([REQ-042](#req-042)). Releases as signed APKs ([REQ-028](#req-028)). Withdrew [REQ-029](#req-029). Fixed Drive folder later ([REQ-040](#req-040)). Resolved [OPEN-A](#open-a), [OPEN-B](#open-b) and [OPEN-E](#open-e) anew; method for [OPEN-F](#open-f); [OPEN-G](#open-g) recast for Android; added [OPEN-I](#open-i). |
 | 0.10 | 17 Dec 2026 | Phone flow | Start screen and first start ([REQ-046](#req-046), new). Form with venue suggestions and the item line ([REQ-014](#req-014)). Pre-fill by one switch per field, fee only at first ([REQ-015](#req-015)). Switchable preview, on at first ([REQ-047](#req-047), new). A cancelled save uses no number ([REQ-019](#req-019)). Editable email templates ([REQ-022](#req-022)). Known venues listed without typing ([REQ-014](#req-014)). Number checked while typing, in the form `YYYY-NNN` ([REQ-038](#req-038)). Flat fee or hourly rate per venue ([REQ-048](#req-048), new; [REQ-011](#req-011), [REQ-016](#req-016)); rounding rule later ([REQ-049](#req-049), new). Resolved [OPEN-I](#open-i). |
 | 0.11 | 17 Dec 2026 | Design | Recorded [OPEN-G](#open-g) in [ADR-0002](adr/0002-native-android-app-structure-and-build.md). Word file with the same content and a close layout ([REQ-043](#req-043)). |
+| 0.12 | 17 Dec 2026 | Legal check | Resolved [OPEN-F](#open-f) with the [legal check](spikes/2026-12-17-legal-check.md). Tax number, VAT ID or small-business ID mandatory ([REQ-005](#req-005)). Note wording kept ([REQ-008](#req-008)). |
