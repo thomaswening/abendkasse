@@ -97,13 +97,15 @@ jobs:
           arch: x86_64
           disable-animations: true
           script: ./tools/run-invoice-pdf-test.sh
-      - name: Render the PDF's page as a picture and list its fonts
+      - name: Render each PDF's page as a picture and list its fonts
         working-directory: app/build/outputs/invoice-pdf
         run: |
           sudo apt-get install --yes --no-install-recommends poppler-utils
-          pdftoppm -png -r 150 -singlefile invoice.pdf invoice
-          pdffonts invoice.pdf | tee invoice-fonts.txt
-      - name: Keep the PDF and its picture
+          for pdf in *.pdf; do
+            pdftoppm -png -r 150 -singlefile "$pdf" "${pdf%.pdf}"
+            pdffonts "$pdf" | tee "${pdf%.pdf}-fonts.txt"
+          done
+      - name: Keep the PDFs and their pictures
         uses: actions/upload-artifact@v4
         with:
           name: invoice-pdf

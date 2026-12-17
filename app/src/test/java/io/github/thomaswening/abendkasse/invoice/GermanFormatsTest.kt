@@ -4,6 +4,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
 import org.junit.Test
 import java.time.LocalDate
+import java.time.LocalTime
 
 /**
  * German date and amount formats on the invoice
@@ -27,6 +28,16 @@ class GermanFormatsTest {
 
         // Assert
         assertEquals("01.02.2027", formatted)
+    }
+
+    /** [REQ-006](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-006) */
+    @Test
+    fun `a time is written on the 24-hour clock with a leading zero`() {
+        // Act
+        val formatted = formatGermanTime(LocalTime.of(1, 5))
+
+        // Assert
+        assertEquals("01:05", formatted)
     }
 
     @Test

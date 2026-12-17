@@ -36,6 +36,21 @@ internal object InvoiceTexts {
     const val IBAN_LABEL = "IBAN:"
     const val BIC_LABEL = "BIC:"
 
+    /** Follows a time of day in the item line, `23:00 Uhr`. */
+    const val CLOCK_SUFFIX = "Uhr"
+
+    /** Joins the day a gig past midnight ends to its end time, `20.09.2026 um 01:00 Uhr`. */
+    const val DATE_TIME_JOINER = "um"
+
+    /**
+     * Marks a time in winter time (mitteleuropäische Zeit, § 4 EinhZeitG) on a gig through a change of the clocks.
+     * Decided by Thomas, 17 December 2026.
+     */
+    const val STANDARD_TIME_LABEL = "MEZ"
+
+    /** Marks a time in summer time (mitteleuropäische Sommerzeit, § 4 EinhZeitG), as [STANDARD_TIME_LABEL]. */
+    const val SUMMER_TIME_LABEL = "MESZ"
+
     /** Separates the parts of an address or a contact written on one line. */
     const val INLINE_SEPARATOR = " · "
 

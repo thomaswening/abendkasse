@@ -1,6 +1,7 @@
 package io.github.thomaswening.abendkasse.invoice
 
 import java.time.LocalDate
+import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 
 /**
@@ -8,6 +9,9 @@ import java.time.format.DateTimeFormatter
  * so the phone's language and locale data cannot change it.
  */
 private val GERMAN_DATE = DateTimeFormatter.ofPattern("dd.MM.yyyy")
+
+/** Hours and minutes on the 24-hour clock, `23:00`, as the item line writes a time. */
+private val GERMAN_TIME = DateTimeFormatter.ofPattern("HH:mm")
 
 private const val CENTS_PER_EURO = 100
 private const val CENT_DIGITS = 2
@@ -21,6 +25,12 @@ private const val CURRENCY = "EUR"
  * ([REQ-009](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-009)).
  */
 internal fun formatGermanDate(date: LocalDate): String = date.format(GERMAN_DATE)
+
+/**
+ * The time of day as German invoices write it, `01:00`, without the word "Uhr", which the item line's
+ * template adds ([REQ-006](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-006)).
+ */
+internal fun formatGermanTime(time: LocalTime): String = time.format(GERMAN_TIME)
 
 /**
  * The amount of [cents] as German invoices write it, `1.250,00 EUR`

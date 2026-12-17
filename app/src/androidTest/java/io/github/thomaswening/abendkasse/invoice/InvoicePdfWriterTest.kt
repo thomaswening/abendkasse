@@ -11,11 +11,14 @@ import org.junit.runner.RunWith
 import java.io.ByteArrayOutputStream
 import java.io.File
 
-/**
- * The file CI pulls from the phone or emulator for the pull request's demo report, in the app's own folder
- * under Android/data. tools/run-invoice-pdf-test.sh names it too.
+/*
+ * The files CI pulls from the phone or emulator for the pull request's demo report, in the app's own folder
+ * under Android/data. tools/run-invoice-pdf-test.sh names them too.
  */
-private const val PDF_FILE_NAME = "invoice.pdf"
+private const val EVENING_GIG_PDF = "evening-gig.pdf"
+private const val PAST_MIDNIGHT_GIG_PDF = "past-midnight-gig.pdf"
+private const val HOURLY_GIG_PDF = "hourly-gig.pdf"
+private const val CLOCKS_FORWARD_GIG_PDF = "clocks-forward-gig.pdf"
 
 /** A4 in PDF points, as Android reports a page's size. */
 private const val A4_WIDTH_POINTS = 595
@@ -50,7 +53,7 @@ private const val INVOICE_FONT_NAME = "NotoSans"
  * ([REQ-017](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-017),
  * [REQ-018](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-018),
  * [ADR-0002](https://github.com/thomaswening/abendkasse/blob/main/docs/adr/0002-native-android-app-structure-and-build.md), point 5).
- * The PDF is the invented invoice; CI renders the saved file as a picture for the demo report.
+ * The PDFs are the invoices of four invented gigs; CI renders the saved files as pictures for the demo report.
  */
 @RunWith(AndroidJUnit4::class)
 class InvoicePdfWriterTest {
@@ -58,14 +61,54 @@ class InvoicePdfWriterTest {
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
     private val writer = InvoicePdfWriter(InvoiceFonts.fromAssets(context.assets))
 
-    /** [REQ-018](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-018) */
+    /**
+     * [REQ-018](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-018),
+     * [REQ-006](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-006)
+     */
     @Test
-    fun inventedInvoice_isSavedAsOneA4Page() {
-        // Arrange
-        val pdfFile = File(context.getExternalFilesDir(null), PDF_FILE_NAME)
-
+    fun eveningGigInvoice_isSavedAsOneA4Page() {
         // Act
-        pdfFile.outputStream().use { output -> writer.write(INVENTED_INVOICE, output) }
+        val pdfFile = savePdf(EVENING_GIG_INVOICE, EVENING_GIG_PDF)
+
+        // Assert
+        assertEquals(listOf(A4_WIDTH_POINTS to A4_HEIGHT_POINTS), pageSizes(pdfFile))
+    }
+
+    /**
+     * [REQ-018](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-018),
+     * [REQ-007](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-007)
+     */
+    @Test
+    fun pastMidnightGigInvoice_isSavedAsOneA4Page() {
+        // Act
+        val pdfFile = savePdf(PAST_MIDNIGHT_GIG_INVOICE, PAST_MIDNIGHT_GIG_PDF)
+
+        // Assert
+        assertEquals(listOf(A4_WIDTH_POINTS to A4_HEIGHT_POINTS), pageSizes(pdfFile))
+    }
+
+    /**
+     * [REQ-018](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-018),
+     * [REQ-048](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-048)
+     */
+    @Test
+    fun hourlyGigInvoice_isSavedAsOneA4Page() {
+        // Act
+        val pdfFile = savePdf(HOURLY_GIG_INVOICE, HOURLY_GIG_PDF)
+
+        // Assert
+        assertEquals(listOf(A4_WIDTH_POINTS to A4_HEIGHT_POINTS), pageSizes(pdfFile))
+    }
+
+    /**
+     * [REQ-018](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-018),
+     * [REQ-007](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-007),
+     * [REQ-048](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-048)
+     */
+    @Test
+    fun clocksForwardGigInvoice_isSavedAsOneA4Page() {
+        // Act
+        val pdfFile = savePdf(CLOCKS_FORWARD_GIG_INVOICE, CLOCKS_FORWARD_GIG_PDF)
 
         // Assert
         assertEquals(listOf(A4_WIDTH_POINTS to A4_HEIGHT_POINTS), pageSizes(pdfFile))
@@ -115,7 +158,13 @@ class InvoicePdfWriterTest {
     }
 
     private fun writeInvoice(): ByteArray =
-        ByteArrayOutputStream().also { output -> writer.write(INVENTED_INVOICE, output) }.toByteArray()
+        ByteArrayOutputStream().also { output -> writer.write(PAST_MIDNIGHT_GIG_INVOICE, output) }.toByteArray()
+
+    /** Writes [invoice] into the file [fileName] in the app's own folder, where the script pulls it from. */
+    private fun savePdf(invoice: Invoice, fileName: String): File =
+        File(context.getExternalFilesDir(null), fileName).also { pdfFile ->
+            pdfFile.outputStream().use { output -> writer.write(invoice, output) }
+        }
 
     /**
      * The PDF's bytes as text, one character per byte. The dictionaries that name and embed the fonts are
