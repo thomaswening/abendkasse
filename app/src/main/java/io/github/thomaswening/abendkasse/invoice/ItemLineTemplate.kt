@@ -51,8 +51,11 @@ internal enum class ItemLinePlaceholder(val placeholderName: String) {
 private const val TOKEN_START = "{"
 private const val TOKEN_END = "}"
 
-/** Any text in curly braces, so that a misspelt placeholder is found, not printed on the invoice. */
-private val ANY_TOKEN = Regex("""\{[^{}]*}""")
+/**
+ * Any text in curly braces, so that a misspelt placeholder is found, not printed on the invoice. Both braces are
+ * escaped: Android's regular expressions refuse a bare closing brace, which the JVM of the unit tests accepts.
+ */
+private val ANY_TOKEN = Regex("""\{[^{}]*\}""")
 
 /**
  * The template the item line of an invoice is built from, with [ItemLinePlaceholder]s for the

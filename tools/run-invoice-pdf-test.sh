@@ -1,12 +1,14 @@
 #!/usr/bin/env bash
-# Runs the invoice PDF test on the connected phone or emulator and copies the PDF it wrote into
-# app/build/outputs/invoice-pdf/. What it checks and what to do when it fails:
+# Runs the invoice PDF test on the connected phone or emulator and copies the PDFs it wrote, one per
+# invented gig, into app/build/outputs/invoice-pdf/. What it checks and what to do when it fails:
 # https://github.com/thomaswening/abendkasse/blob/main/docs/development.md#invoice-pdf
 set -euo pipefail
 
 readonly APP_ID="io.github.thomaswening.abendkasse.debug"
 readonly TEST_RUNNER="$APP_ID.test/androidx.test.runner.AndroidJUnitRunner"
-readonly PDF_ON_DEVICE="/sdcard/Android/data/$APP_ID/files/invoice.pdf"
+readonly FOLDER_ON_DEVICE="/sdcard/Android/data/$APP_ID/files"
+# The PDFs InvoicePdfWriterTest writes, one per invented gig.
+readonly PDF_NAMES=(evening-gig.pdf past-midnight-gig.pdf hourly-gig.pdf)
 readonly OUTPUT_FOLDER="app/build/outputs/invoice-pdf"
 
 ./tools/gradle-with-retry.sh installDebug installDebugAndroidTest --console=plain
@@ -23,4 +25,6 @@ if ! grep -q "^OK (" <<<"$report"; then
 fi
 
 mkdir -p "$OUTPUT_FOLDER"
-adb pull "$PDF_ON_DEVICE" "$OUTPUT_FOLDER/"
+for pdf_name in "${PDF_NAMES[@]}"; do
+  adb pull "$FOLDER_ON_DEVICE/$pdf_name" "$OUTPUT_FOLDER/"
+done
