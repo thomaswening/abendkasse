@@ -199,7 +199,8 @@ abendkasse SHALL never issue the same number twice.
 abendkasse SHALL pre-fill the next number: the highest number issued in the invoice's year plus one.
 The performer SHALL be able to overwrite it.
 AFTER the performer has overwritten it, abendkasse SHALL count on from that number.
-IF a number has already been issued, THEN abendkasse SHALL refuse it and say why.
+abendkasse SHALL check the number while the performer types it and SHALL show any problem below the field at once.
+IF a number has already been issued, or does not have the form `YYYY-NNN`, THEN abendkasse SHALL refuse it and say why.
 
 - **Example:** continuing from invoices written before abendkasse; or, after making `2026-004` in Word on a computer, typing `2026-005` on the phone, which then proposes `2026-006` next.
 - **Rationale:** new invoices are made only on the phone.
@@ -235,7 +236,8 @@ WHEN abendkasse starts for the first time, THEN it SHALL lead the performer thro
 <a id="req-014"></a>**REQ-014 — One screen, one button (SHALL).**
 Creating an invoice SHALL take one screen with the [gig data](#gig-data) fields and one button that generates, saves and sends ([REQ-017](#req-017), [REQ-019](#req-019), [REQ-022](#req-022)).
 
-The venue field SHALL suggest known venues as the performer types, the most recently used first.
+WHEN the performer taps the venue field, THEN abendkasse SHALL list the known venues to pick from, the most recently used first, without any typing.
+As the performer types, the list SHALL narrow to the venues that match.
 WHEN the performer enters a new venue, THEN the fields for its city and client SHALL appear in the same form.
 The form SHALL show the item line ([REQ-006](#req-006)) as it will appear on the invoice, editable by tapping it.
 
@@ -602,4 +604,4 @@ Git has every earlier wording.
 | 0.7 | 12 Nov 2026 | Format | Brought to the new entry layout (claude-config PR 39): each requirement and open decision is a statement and a labelled list, one sentence per source line. Open decisions are phrased as questions. No requirement changed in substance. |
 | 0.8 | 13 Nov 2026 | Share and PDF spike | Resolved [OPEN-B](#open-b) as proposed in [ADR-0001](adr/0001-share-on-phones-gmail-compose-on-computers.md). Acceptance per kind of device ([REQ-014](#req-014)). Second copy as a download ([REQ-019](#req-019)). Email program chosen in the profile ([REQ-022](#req-022)). Note on the sending step ([REQ-024](#req-024)). |
 | 0.9 | 17 Dec 2026 | 3: native Android app for Thomas | Native Android app replaces the web app ([REQ-026](#req-026)); iOS out of scope ([REQ-004](#req-004)); desktop later ([REQ-044](#req-044), new). Counter only, editable ([REQ-012](#req-012), [REQ-038](#req-038)). Save dialog each time plus abendkasse's own copy ([REQ-019](#req-019), [REQ-021](#req-021)). Invoice list in the first release ([REQ-033](#req-033), moved from later releases); search later ([REQ-045](#req-045), new). Word export SHOULD, on demand ([REQ-043](#req-043)). Android's email step with the app chooser ([REQ-022](#req-022), [REQ-023](#req-023)). No network permission ([REQ-024](#req-024)). Android backup plus export file ([REQ-025](#req-025), [REQ-041](#req-041)). README privacy note instead of a website notice ([REQ-042](#req-042)). Releases as signed APKs ([REQ-028](#req-028)). Withdrew [REQ-029](#req-029). Fixed Drive folder later ([REQ-040](#req-040)). Resolved [OPEN-A](#open-a), [OPEN-B](#open-b) and [OPEN-E](#open-e) anew; method for [OPEN-F](#open-f); [OPEN-G](#open-g) recast for Android; added [OPEN-I](#open-i). |
-| 0.10 | 17 Dec 2026 | Phone flow | Start screen and first start ([REQ-046](#req-046), new). Form with venue suggestions and the item line ([REQ-014](#req-014)). Pre-fill by one switch per field, fee only at first ([REQ-015](#req-015)). Switchable preview, on at first ([REQ-047](#req-047), new). A cancelled save uses no number ([REQ-019](#req-019)). Editable email templates ([REQ-022](#req-022)). Resolved [OPEN-I](#open-i). |
+| 0.10 | 17 Dec 2026 | Phone flow | Start screen and first start ([REQ-046](#req-046), new). Form with venue suggestions and the item line ([REQ-014](#req-014)). Pre-fill by one switch per field, fee only at first ([REQ-015](#req-015)). Switchable preview, on at first ([REQ-047](#req-047), new). A cancelled save uses no number ([REQ-019](#req-019)). Editable email templates ([REQ-022](#req-022)). Known venues listed without typing ([REQ-014](#req-014)). Number checked while typing, in the form `YYYY-NNN` ([REQ-038](#req-038)). Resolved [OPEN-I](#open-i). |
