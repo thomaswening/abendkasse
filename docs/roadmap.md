@@ -23,7 +23,7 @@ Thomas reviews the behaviour of each slice, not its code.
 Every slice's pull request opens with a demo report:
 
 1. **Requirements delivered**, each with the screenshots of the screens it changes and, where it touches the invoice, the generated PDF as a picture.
-   CI renders both on the build machine: the screens with Roborazzi, the PDF from invented data.
+   CI renders both on the build machine: the screens with [Roborazzi](glossary.md#roborazzi), the PDF from invented data.
 2. **Try it:** where to download the [APK](glossary.md#apk) from the CI run and the few taps that show the slice on the phone.
    Trying it is optional; the pictures are the demo.
 3. **What CI verified:** the checks and the tests that ran, named by requirement.
@@ -78,7 +78,7 @@ Android's app info then shows that abendkasse has no internet permission.
 
 | Slice | Delivers | Requirements | What Thomas sees |
 |---|---|---|---|
-| 0.1 Empty app with CI | One Gradle module as in [Skip the Fluff](https://github.com/thomaswening/skip-the-fluff), the start screen in [Jetpack Compose](glossary.md#jetpack-compose) with its German texts kept in one place, and CI jobs for the build, the tests, the Konsist architecture tests, the manifest check and the Roborazzi screenshots. A placeholder PDF test proves the job that attaches PDFs works. | [REQ-026](requirements.md#req-026), [REQ-024](requirements.md#req-024), [REQ-009](requirements.md#req-009) (screen texts) | The start screen as a screenshot; the debug APK to install; the app info without internet permission |
+| 0.1 Empty app with CI | One Gradle module as in [Skip the Fluff](https://github.com/thomaswening/skip-the-fluff), the start screen in [Jetpack Compose](glossary.md#jetpack-compose) with its German texts kept in one place, and CI jobs for the build, the tests, the [Konsist](glossary.md#konsist) architecture tests, the manifest check and the Roborazzi screenshots. A placeholder PDF test proves the job that attaches PDFs works. | [REQ-026](requirements.md#req-026), [REQ-024](requirements.md#req-024), [REQ-009](requirements.md#req-009) (screen texts) | The start screen as a screenshot; the debug APK to install; the app info without internet permission |
 | 0.2 Docs check in CI | `tools/check_docs.py` and its workflows, with the globs for Kotlin sources and tests, so that requirement tags in code and tests are checked. | none (tooling) | A green docs check on the pull request |
 
 - Requirements: [REQ-024](requirements.md#req-024), [REQ-026](requirements.md#req-026), [REQ-009](requirements.md#req-009)
