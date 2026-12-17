@@ -1,0 +1,158 @@
+import com.android.build.api.artifact.SingleArtifact
+import javax.xml.parsers.DocumentBuilderFactory
+
+// The one Gradle module: the whole app ([ADR-0002](https://github.com/thomaswening/abendkasse/blob/main/docs/adr/0002-native-android-app-structure-and-build.md), point 1).
+plugins {
+    alias(libs.plugins.android.application)
+    alias(libs.plugins.kotlin.android)
+    alias(libs.plugins.kotlin.compose)
+    alias(libs.plugins.roborazzi)
+}
+
+android {
+    namespace = "io.github.thomaswening.abendkasse"
+    compileSdk = 36
+
+    defaultConfig {
+        // The app's identity together with the signing key. It never changes
+        // ([ADR-0002](https://github.com/thomaswening/abendkasse/blob/main/docs/adr/0002-native-android-app-structure-and-build.md), point 1).
+        applicationId = "io.github.thomaswening.abendkasse"
+        minSdk = 29 // Android 10 ([ADR-0002](https://github.com/thomaswening/abendkasse/blob/main/docs/adr/0002-native-android-app-structure-and-build.md), point 9)
+        targetSdk = 36
+        versionCode = 1
+        versionName = "0.1.0"
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+    }
+
+    signingConfigs {
+        // One debug key for every computer and every CI run, committed in app/debug.keystore, so that a
+        // test build from CI installs over the previous one. A debug key is not secret: the debug build
+        // has its own application ID, so it can never update a release.
+        getByName("debug") {
+            storeFile = file("debug.keystore")
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+        }
+    }
+
+    buildTypes {
+        debug {
+            // Its own ID lets a test build sit next to an installed release instead of replacing it.
+            applicationIdSuffix = ".debug"
+            versionNameSuffix = "-debug"
+        }
+    }
+
+    buildFeatures {
+        compose = true
+    }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+
+    testOptions {
+        // Robolectric renders the screens with the app's real resources (Roborazzi screenshots).
+        unitTests.isIncludeAndroidResources = true
+    }
+}
+
+kotlin {
+    compilerOptions {
+        jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
+    }
+}
+
+dependencies {
+    implementation(platform(libs.androidx.compose.bom))
+    implementation(libs.androidx.activity.compose)
+    implementation(libs.androidx.compose.material3)
+    implementation(libs.androidx.compose.ui)
+
+    debugImplementation(libs.androidx.compose.ui.test.manifest)
+
+    testImplementation(platform(libs.androidx.compose.bom))
+    testImplementation(libs.androidx.compose.ui.test.junit4)
+    testImplementation(libs.junit)
+    testImplementation(libs.konsist)
+    testImplementation(libs.robolectric)
+    testImplementation(libs.roborazzi)
+    testImplementation(libs.roborazzi.compose)
+    testImplementation(libs.roborazzi.junit.rule)
+
+    androidTestImplementation(libs.androidx.test.ext.junit)
+    androidTestImplementation(libs.androidx.test.runner)
+}
+
+/** The package of the Konsist architecture tests, which CI runs as a job of their own. */
+val architectureTestPackage = "io.github.thomaswening.abendkasse.architecture"
+
+// -PtestScope=unit runs every test except the architecture tests, -PtestScope=architecture only those.
+// Without the property, every test runs.
+val testScope = providers.gradleProperty("testScope").orNull
+tasks.withType<Test>().configureEach {
+    when (testScope) {
+        "unit" -> filter.excludeTestsMatching("$architectureTestPackage.*")
+        "architecture" -> filter.includeTestsMatching("$architectureTestPackage.*")
+        null -> Unit
+        else -> throw GradleException("testScope must be 'unit' or 'architecture', not '$testScope'")
+    }
+}
+
+// Every APK's merged manifest is checked for the internet permission before the APK is built
+// ([REQ-024](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-024), [ADR-0002](https://github.com/thomaswening/abendkasse/blob/main/docs/adr/0002-native-android-app-structure-and-build.md), point 8).
+// The merged manifest includes what the libraries add, so a new library cannot bring the permission in unnoticed.
+androidComponents {
+    onVariants { variant ->
+        val variantName = variant.name.replaceFirstChar(Char::uppercase)
+        val manifestCheck = tasks.register<CheckNoInternetPermission>("check${variantName}ManifestHasNoInternet") {
+            mergedManifest.set(variant.artifacts.get(SingleArtifact.MERGED_MANIFEST))
+            report.set(layout.buildDirectory.file("reports/manifest-check/${variant.name}.txt"))
+        }
+        tasks.matching { task -> task.name == "assemble$variantName" }.configureEach { dependsOn(manifestCheck) }
+        tasks.named("check") { dependsOn(manifestCheck) }
+    }
+}
+
+/** Fails if the merged manifest asks for a permission that lets the app use the network. */
+abstract class CheckNoInternetPermission : DefaultTask() {
+    @get:InputFile
+    abstract val mergedManifest: RegularFileProperty
+
+    @get:OutputFile
+    abstract val report: RegularFileProperty
+
+    @TaskAction
+    fun check() {
+        val manifestFile = mergedManifest.get().asFile
+        val networkPermissions = requestedPermissions(manifestFile).filter { it in NETWORK_PERMISSIONS }
+        if (networkPermissions.isNotEmpty()) {
+            throw GradleException(
+                "The merged manifest $manifestFile asks for $networkPermissions. abendkasse must not have " +
+                    "permission to use the network (REQ-024). Remove the permission, or the library that adds it.",
+            )
+        }
+        report.get().asFile.writeText("No network permission in $manifestFile\n")
+    }
+
+    private fun requestedPermissions(manifestFile: File): List<String> {
+        val document = DocumentBuilderFactory.newInstance()
+            .apply { isNamespaceAware = true }
+            .newDocumentBuilder()
+            .parse(manifestFile)
+        val permissionTags = listOf("uses-permission", "uses-permission-sdk-23")
+        return permissionTags.flatMap { tag ->
+            val elements = document.getElementsByTagName(tag)
+            (0 until elements.length).map { index ->
+                elements.item(index).attributes.getNamedItemNS(ANDROID_NAMESPACE, "name").nodeValue
+            }
+        }
+    }
+
+    private companion object {
+        const val ANDROID_NAMESPACE = "http://schemas.android.com/apk/res/android"
+        val NETWORK_PERMISSIONS = setOf("android.permission.INTERNET")
+    }
+}

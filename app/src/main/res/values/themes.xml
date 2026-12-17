@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!--
+        The window behind the Compose screens: light by day, dark at night, following the phone's
+        dark-mode setting. No action bar: the Compose screens draw their own title.
+    -->
+    <style name="Theme.Abendkasse" parent="android:Theme.DeviceDefault.DayNight">
+        <item name="android:windowActionBar">false</item>
+        <item name="android:windowNoTitle">true</item>
+    </style>
+</resources>
