@@ -47,7 +47,7 @@ A venue belongs to one client.
 Several venues may share a client.
 Client and venue are kept apart because the invoice goes to the client while the item text names the venue: the [reference invoice](glossary.md#reference-invoice) is addressed to a club's operating company, not to the club.
 
-<a id="gig-data"></a>**Gig data** = what changes from one invoice to the next: the venue (and with it the client), the event name, the date, the start and end time, and the fee.
+<a id="gig-data"></a>**Gig data** = what changes from one invoice to the next: the venue (and with it the client), the event name, the date, the start and end time, and the fee, either flat or from an hourly rate ([REQ-048](#req-048)).
 
 <a id="invoice-number"></a>**Invoice number** = the number that identifies an invoice uniquely for the performer.
 abendkasse builds it from the year and a counter, `YYYY-NNN` ([REQ-012](#req-012)).
@@ -177,7 +177,7 @@ Changing the profile SHALL change only invoices created afterwards.
 WHEN the performer creates an invoice for a new venue, THEN abendkasse SHALL ask for the venue's city and its [client](#client) (a known client or a new one with name and address).
 abendkasse SHALL remember both.
 WHEN the performer chooses a known venue, THEN the client SHALL be filled in without further input.
-The performer SHALL be able to edit a venue (name, city, client) and a client (name, address, email) at any time.
+The performer SHALL be able to edit a venue (name, city, client, optional hourly rate) and a client (name, address, email) at any time.
 As with the profile ([REQ-010](#req-010)), an edit SHALL change only invoices created afterwards.
 
 - **Example:** fixing a typo, or a wrong venue name whose address is right.
@@ -256,6 +256,8 @@ WHEN the performer picks a known venue, THEN abendkasse SHOULD pre-fill values f
 | Start and end time | off |
 | Event name | off |
 
+WHERE the venue has an hourly rate, the rate is pre-filled instead of the last flat fee ([REQ-048](#req-048)).
+
 - **Rationale:** Thomas writes invoices (i) right after the gig, often after midnight, (ii) the next day, or (iii) on any later day.
   For a gig that starts in the evening, the default is right in cases (i) and (ii).
   Case (iii) takes one change of the date.
@@ -271,8 +273,24 @@ The switch SHALL be on after installation.
 - **Rationale:** the performer checks the first invoices as PDFs and switches the preview off once they trust them.
 - **Decided:** Thomas, 17 December 2026 ([OPEN-I](#open-i)).
 
+<a id="req-048"></a>**REQ-048 — Flat fee or hourly rate (SHALL).**
+For each invoice, the fee SHALL be either a flat fee or an hourly rate times the gig's length.
+The length SHALL be taken from the start and end time to the minute, without any rounding.
+WHERE the venue has an hourly rate, abendkasse SHALL pre-fill it and show the calculated fee in the form.
+The performer SHALL always be able to override it with a flat fee for this one gig.
+WHEN the performer changes the rate in the form, THEN abendkasse SHALL offer a checkbox to keep the new rate for the venue, unticked by default.
+The invoice SHALL show only the total, not the hours or the rate.
+
+- **Example:** a rate of 50,00 EUR from 23:00 to 05:30 gives 6,5 h and 325,00 EUR; the invoice shows 325,00 EUR.
+- **Rationale:** some clubs pay by the hour, others a flat fee.
+  How the minutes past the booked end are counted is agreed with the booker before the gig, not by a fixed rule.
+  So the performer enters the end time to bill, for example 05:30 after playing until 05:20, and abendkasse calculates exactly.
+  A one-off deal leaves the venue's rate unchanged unless the performer ticks the box.
+- **Decided:** Thomas, 17 December 2026.
+- **Note:** a rounding rule in the app is a later COULD ([REQ-049](#req-049)).
+
 <a id="req-016"></a>**REQ-016 — Input checks (SHALL).**
-BEFORE generating, abendkasse SHALL refuse an empty required field, a fee of zero or less, and a gig date in the future, each with a message that names the field.
+BEFORE generating, abendkasse SHALL refuse an empty required field, a fee or hourly rate of zero or less, and a gig date in the future, each with a message that names the field.
 IF the profile lacks a mandatory detail of [REQ-005](#req-005), THEN abendkasse SHALL refuse to generate and SHALL say which one.
 
 - **Rationale:** an invoice missing a mandatory detail may be rejected by the client's bookkeeping.
@@ -480,6 +498,11 @@ They SHALL state that the performer is responsible for the correctness of the in
 Listed so that the first release leaves room for them.
 Not detailed until a release takes them on.
 
+<a id="req-049"></a>**REQ-049 — Rounding rule for hourly fees (COULD).**
+A later release COULD round the length of an hourly gig by a rule, for example to the next half hour, set in the profile and overridable per venue and per gig.
+
+- **Decided:** Thomas, 17 December 2026 (later, once the usual rule with bookers is clear).
+
 <a id="req-045"></a>**REQ-045 — Searching past invoices (COULD).**
 A later release COULD search and filter the invoice list ([REQ-033](#req-033)).
 
@@ -605,4 +628,4 @@ Git has every earlier wording.
 | 0.7 | 12 Nov 2026 | Format | Brought to the new entry layout (claude-config PR 39): each requirement and open decision is a statement and a labelled list, one sentence per source line. Open decisions are phrased as questions. No requirement changed in substance. |
 | 0.8 | 13 Nov 2026 | Share and PDF spike | Resolved [OPEN-B](#open-b) as proposed in [ADR-0001](adr/0001-share-on-phones-gmail-compose-on-computers.md). Acceptance per kind of device ([REQ-014](#req-014)). Second copy as a download ([REQ-019](#req-019)). Email program chosen in the profile ([REQ-022](#req-022)). Note on the sending step ([REQ-024](#req-024)). |
 | 0.9 | 17 Dec 2026 | 3: native Android app for Thomas | Native Android app replaces the web app ([REQ-026](#req-026)); iOS out of scope ([REQ-004](#req-004)); desktop later ([REQ-044](#req-044), new). Counter only, editable ([REQ-012](#req-012), [REQ-038](#req-038)). Save dialog each time plus abendkasse's own copy ([REQ-019](#req-019), [REQ-021](#req-021)). Invoice list in the first release ([REQ-033](#req-033), moved from later releases); search later ([REQ-045](#req-045), new). Word export SHOULD, on demand ([REQ-043](#req-043)). Android's email step with the app chooser ([REQ-022](#req-022), [REQ-023](#req-023)). No network permission ([REQ-024](#req-024)). Android backup plus export file ([REQ-025](#req-025), [REQ-041](#req-041)). README privacy note instead of a website notice ([REQ-042](#req-042)). Releases as signed APKs ([REQ-028](#req-028)). Withdrew [REQ-029](#req-029). Fixed Drive folder later ([REQ-040](#req-040)). Resolved [OPEN-A](#open-a), [OPEN-B](#open-b) and [OPEN-E](#open-e) anew; method for [OPEN-F](#open-f); [OPEN-G](#open-g) recast for Android; added [OPEN-I](#open-i). |
-| 0.10 | 17 Dec 2026 | Phone flow | Start screen and first start ([REQ-046](#req-046), new). Form with venue suggestions and the item line ([REQ-014](#req-014)). Pre-fill by one switch per field, fee only at first ([REQ-015](#req-015)). Switchable preview, on at first ([REQ-047](#req-047), new). A cancelled save uses no number ([REQ-019](#req-019)). Editable email templates ([REQ-022](#req-022)). Known venues listed without typing ([REQ-014](#req-014)). Number checked while typing, in the form `YYYY-NNN` ([REQ-038](#req-038)). Resolved [OPEN-I](#open-i). |
+| 0.10 | 17 Dec 2026 | Phone flow | Start screen and first start ([REQ-046](#req-046), new). Form with venue suggestions and the item line ([REQ-014](#req-014)). Pre-fill by one switch per field, fee only at first ([REQ-015](#req-015)). Switchable preview, on at first ([REQ-047](#req-047), new). A cancelled save uses no number ([REQ-019](#req-019)). Editable email templates ([REQ-022](#req-022)). Known venues listed without typing ([REQ-014](#req-014)). Number checked while typing, in the form `YYYY-NNN` ([REQ-038](#req-038)). Flat fee or hourly rate per venue ([REQ-048](#req-048), new; [REQ-011](#req-011), [REQ-016](#req-016)); rounding rule later ([REQ-049](#req-049), new). Resolved [OPEN-I](#open-i). |
