@@ -147,9 +147,17 @@ The edit SHALL NOT change the template.
 <a id="req-007"></a>**REQ-007 — Gigs past midnight (SHALL).**
 IF the end time is earlier than the start time, THEN the gig SHALL be taken to end on the following day.
 The item text SHALL then name both dates.
+IF the clocks change during the gig, THEN the item text SHALL mark its start and end time as winter time ([MEZ](glossary.md#mez)) or summer time ([MESZ](glossary.md#mesz)).
 
+- **Example:** "von 23:00 Uhr MEZ bis 29.03.2026 um 05:30 Uhr MESZ" for a gig through the night the clocks go forward.
+  A gig on any other night shows no such mark.
 - **Rationale:** most club gigs end after midnight.
   The reference invoice shows such a gig.
+  On the night the clocks change, the clock times alone do not say how long the gig lasted ([REQ-048](#req-048)).
+  The marks do.
+  The law calls the two times *mitteleuropäische Zeit* and *mitteleuropäische Sommerzeit* (§ 4 [EinhZeitG](https://www.gesetze-im-internet.de/me_einhg/__4.html)).
+  MEZ and MESZ are their usual abbreviations, not the law's.
+- **Decided:** Thomas, 17 December 2026 (the marks, in the review of slice 1.2).
 
 <a id="req-008"></a>**REQ-008 — Small-business note (SHALL).**
 The invoice SHALL carry the note "Gemäß § 19 UStG wird keine Umsatzsteuer berechnet (Steuerbefreiung für Kleinunternehmer)."
@@ -649,4 +657,4 @@ Git has every earlier wording.
 | 0.13 | 17 Dec 2026 | Click dummy | Tapping an invoice in the list opens its PDF, with the actions below it ([REQ-033](#req-033)). |
 | 0.14 | 17 Dec 2026 | Slice 0.1 | [REQ-024](#req-024)'s acceptance checks the merged manifest in CI. Android's app info does not list the internet permission. |
 | 0.15 | 17 Dec 2026 | Slice 0.2 | Editorial: the first use of *merged manifest* links the glossary, as the docs check asks. No requirement changed. |
-| 0.16 | 17 Dec 2026 | Slice 1.2 | An hourly fee follows the time that passes, also on a night when the clocks change ([REQ-048](#req-048)). |
+| 0.16 | 17 Dec 2026 | Slice 1.2 | An hourly fee follows the time that passes, also on a night when the clocks change ([REQ-048](#req-048)). The item text marks MEZ and MESZ on such a night ([REQ-007](#req-007)). |
