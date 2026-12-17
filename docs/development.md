@@ -107,6 +107,29 @@ In slice 0.1 the PDF is a placeholder of invented text. Phase 1 replaces it with
 - `adb: error: failed to stat remote object`: the test passed but wrote no PDF. Check the file name in the test and in the script.
 - The emulator does not start: rerun the job. Emulators on GitHub's machines fail now and then.
 
+### Download retry
+
+**A job that fails only because a download failed runs Gradle once more, a minute later** (every job, through `tools/gradle-with-retry.sh`).
+
+GitHub's machines share their network addresses.
+When all of them together download too much, Maven Central answers "Too Many Requests" ([Sonatype's explanation](https://central.sonatype.org/faq/429-error/)).
+The job then fails before any test runs.
+This happened in two of the first ten runs.
+
+The script runs the Gradle command it is given.
+If it fails, the script looks for one of Gradle's download messages in the output: `Could not GET`, `Could not HEAD`, `Could not download`, `Too Many Requests`, `could not resolve plugin artifact`, `Read timed out` or `Connection reset`.
+If one is there, it prints `A download failed. Running Gradle once more in 60 seconds.` as a warning on the run's summary page, waits and runs the command again.
+
+| Case | Runs again | Fails at once |
+|---|---|---|
+| Maven Central answers 429 | `Could not GET '...'. Received status code 429` | |
+| A plugin cannot be found | `could not resolve plugin artifact '...'` | |
+| A test fails | | `StartScreenTest > the button says Neue Rechnung FAILED` |
+| The manifest check fails | | `The merged manifest ... asks for [android.permission.INTERNET]` |
+
+**When it fails anyway:** the second run failed too.
+If its message is a download message again, rerun the job later from the run's page ("Re-run failed jobs").
+
 ## Docs check
 
 `tools/check_docs.py` checks the documents, and the requirement IDs and `docs/` links in the Kotlin code and tests, on every pull request (`.github/workflows/docs-check.yml`) and on `main` every Monday (`.github/workflows/docs-weekly.yml`).

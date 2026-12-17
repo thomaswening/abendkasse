@@ -24,7 +24,7 @@ jobs:
           java-version: "21"
       - uses: gradle/actions/setup-gradle@v4 # caches Gradle and the libraries between runs
       - name: Build the debug APK and check its manifest
-        run: ./gradlew assembleDebug --console=plain
+        run: ./tools/gradle-with-retry.sh assembleDebug --console=plain
       - name: Keep the debug APK
         uses: actions/upload-artifact@v4
         with:
@@ -42,7 +42,7 @@ jobs:
           java-version: "21"
       - uses: gradle/actions/setup-gradle@v4
       - name: Run the unit tests and save the screenshots
-        run: ./gradlew testDebugUnitTest -PtestScope=unit --console=plain
+        run: ./tools/gradle-with-retry.sh testDebugUnitTest -PtestScope=unit --console=plain
       - name: Keep the screenshots
         if: always()
         uses: actions/upload-artifact@v4
@@ -67,7 +67,7 @@ jobs:
           java-version: "21"
       - uses: gradle/actions/setup-gradle@v4
       - name: Run the Konsist architecture tests
-        run: ./gradlew testDebugUnitTest -PtestScope=architecture --console=plain
+        run: ./tools/gradle-with-retry.sh testDebugUnitTest -PtestScope=architecture --console=plain
       - name: Keep the test reports
         if: failure()
         uses: actions/upload-artifact@v4

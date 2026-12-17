@@ -9,7 +9,7 @@ readonly TEST_RUNNER="$APP_ID.test/androidx.test.runner.AndroidJUnitRunner"
 readonly PDF_ON_DEVICE="/sdcard/Android/data/$APP_ID/files/placeholder-invoice.pdf"
 readonly OUTPUT_FOLDER="app/build/outputs/invoice-pdf"
 
-./gradlew installDebug installDebugAndroidTest --console=plain
+./tools/gradle-with-retry.sh installDebug installDebugAndroidTest --console=plain
 
 # User 0 is the phone's main user. Without it, a phone with a second profile (a work profile, Samsung's
 # Secure Folder) refuses to run the tests.
