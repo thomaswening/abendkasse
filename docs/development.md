@@ -104,7 +104,7 @@ So these tests run on an emulator, started by the job, or on a connected phone.
 | `evening-gig.pdf` | 14.08.2026, 20:00 to 23:00, flat fee of 200,00 EUR | an item line with one date |
 | `past-midnight-gig.pdf` | 19.09.2026, 23:00 to 01:00, flat fee of 250,00 EUR | an item line with both dates ([REQ-007](requirements.md#req-007)) |
 | `hourly-gig.pdf` | 10.10.2026, 23:00 to 05:30, 50,00 EUR an hour | the fee of 325,00 EUR, without the rate ([REQ-048](requirements.md#req-048)) |
-| `clocks-forward-gig.pdf` | 28.03.2026, 23:00 to 05:30 through the night the clocks go forward, 50,00 EUR an hour | the times marked MEZ and MESZ ([REQ-007](requirements.md#req-007)) and the fee of 275,00 EUR for the 5,5 hours played ([REQ-048](requirements.md#req-048)) |
+| `clocks-forward-gig.pdf` | 28.03.2026, 23:00 to 05:30 through the night the clocks go forward, 50,00 EUR an hour | the start marked as winter time and the end as summer time ([REQ-007](requirements.md#req-007)) and the fee of 275,00 EUR for the 5,5 hours played ([REQ-048](requirements.md#req-048)) |
 
 The job then renders each page as a picture with `pdftoppm`, named like its PDF (`hourly-gig.png`).
 It lists each PDF's fonts with `pdffonts` in a file such as `hourly-gig-fonts.txt`, where the column `emb` says whether each font is embedded.
