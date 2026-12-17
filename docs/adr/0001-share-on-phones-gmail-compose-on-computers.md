@@ -1,6 +1,7 @@
 # ADR-0001: Phones share the PDF; computers save it, download it and open a pre-filled email (resolves OPEN-B)
 
-- **Status:** Proposed
+- **Status:** Rejected (Thomas, 17 December 2026): abendkasse became a native Android app for Thomas ([REQ-026](../requirements.md#req-026)), so the browser routes recorded here are no longer needed.
+  Android's own email step replaces them ([OPEN-B](../requirements.md#open-b)).
 - **Date:** 2026-11-13
 
 ## Context

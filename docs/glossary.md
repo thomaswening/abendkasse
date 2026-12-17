@@ -16,6 +16,9 @@ Fixed labels after an entry relate it to others: **Kind of** names the broader t
 <a id="adr"></a>**ADR** (architecture decision record) *(engineering)*: a short document that records one design decision, its context and the alternatives weighed.
 Example: a record "Generate the PDF with pdf-lib" that names the libraries compared and why one won.
 
+<a id="apk"></a>**APK** (Android package) *(engineering)*: the file that installs an app on Android, as an `.msi` does on Windows.
+A release of abendkasse is one signed APK on the GitHub releases page.
+
 <a id="client"></a>**client** (*Rechnungsempfänger*) *(project)*: who receives and pays the invoice.
 Example: the company that operates a club.
 
@@ -47,13 +50,13 @@ Example: a performer keeping a private client's address for an invoice may do so
 - Defined in: [requirements.md](requirements.md#gig-data)
 
 <a id="invoice-number"></a>**invoice number** *(project)*: the number that identifies an invoice uniquely for the performer.
-Either a timestamp number from the moment of issue or a yearly counter.
-Example: `2026-1112-1834`, or `2026-003`.
+The year and a counter that starts again each year.
+Example: `2026-003`.
 
 - Defined in: [requirements.md](requirements.md#invoice-number)
 
 <a id="number-range"></a>**number range** (Nummernkreis) *(domain)*: a series of invoice numbers, each issued once.
-German law allows any number of them, for example per year or per day.
+German law allows any number of them, for example one per year.
 Example: `2026-001`, `2026-002`, … is the range for 2026.
 
 - See also: [invoice number](#invoice-number)
