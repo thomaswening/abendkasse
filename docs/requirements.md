@@ -470,7 +470,7 @@ Distribution SHALL cost nothing.
 
 - **Rationale:** Thomas installs and updates by tapping the APK on the release page.
   No app store account is needed.
-  Skip the Fluff already releases this way.
+  [Skip the Fluff](https://github.com/thomaswening/skip-the-fluff), Thomas's other Android app, already releases this way.
 - **Decided:** Thomas, 17 December 2026 (as in Skip the Fluff; replaces hosting on GitHub Pages).
 
 <a id="req-029"></a>**REQ-029 — Platform differences behind one interface, withdrawn (SHALL).**

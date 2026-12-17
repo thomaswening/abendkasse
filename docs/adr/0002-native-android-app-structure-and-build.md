@@ -15,12 +15,12 @@ The requirements behind it:
 - Android's save dialog and its email step ([REQ-019](../requirements.md#req-019), [REQ-022](../requirements.md#req-022));
 - no network permission at all ([REQ-024](../requirements.md#req-024));
 - Android's automatic backup of the fixed data, without the PDF copies ([REQ-025](../requirements.md#req-025));
-- signed releases on GitHub, as in Skip the Fluff ([REQ-028](../requirements.md#req-028)).
+- signed releases on GitHub, as in [Skip the Fluff](https://github.com/thomaswening/skip-the-fluff), Thomas's other Android app ([REQ-028](../requirements.md#req-028)).
 
 Thomas does not review abendkasse's code: he reviews requirements, decisions and the app's behaviour.
 So the build must also produce evidence he can judge without reading Kotlin: pictures of the screens and the invoice itself.
 
-Thomas's other Android app, Skip the Fluff, settled the language, the build, the minimum Android version and the release once ([its decision records](https://github.com/thomaswening/skip-the-fluff/tree/main/docs/adr)).
+Skip the Fluff settled the language, the build, the minimum Android version and the release once ([its decision records](https://github.com/thomaswening/skip-the-fluff/tree/main/docs/adr)).
 This record reuses those choices where they fit.
 
 ## Decision
@@ -38,7 +38,7 @@ flowchart LR
   db -.-> backup["Android automatic backup<br/>(database and settings only)"]
 ```
 
-1. **Kotlin, Gradle, one module, as in Skip the Fluff.** One Gradle module `app/`, one package per building block under `io.github.thomaswening.abendkasse`, library versions in `gradle/libs.versions.toml`, built on Microsoft OpenJDK 21.
+1. **Kotlin, Gradle, one module, as in Skip the Fluff.** As its [record on structure and build](https://github.com/thomaswening/skip-the-fluff/blob/main/docs/adr/0006-structure-and-build.md) describes: one Gradle module `app/`, one package per building block under `io.github.thomaswening.abendkasse`, library versions in `gradle/libs.versions.toml`, built on Microsoft OpenJDK 21.
    Architecture tests with Konsist check the few dependency rules, above all that nothing uses the network.
    The application ID `io.github.thomaswening.abendkasse` never changes.
 2. **Screens in Jetpack Compose.** Compose describes screens in Kotlin code, roughly what XAML does in markup.
@@ -61,12 +61,12 @@ flowchart LR
    Both are like `Process.Start` with a verb: Android picks the app.
 8. **No network permission.** The manifest declares no `INTERNET` permission.
    A CI check fails the build if the merged manifest of the [APK](../glossary.md#apk) contains it ([REQ-024](../requirements.md#req-024)).
-9. **Android 10 and later.** `minSdk` is 29, as in Skip the Fluff.
+9. **Android 10 and later.** `minSdk` is 29, as in Skip the Fluff's [record on the minimum Android version](https://github.com/thomaswening/skip-the-fluff/blob/main/docs/adr/0004-minimum-android-10.md).
 10. **Pictures as evidence in every pull request.** CI renders the changed Compose screens to images on the build machine, without a phone, using Roborazzi screenshot tests.
     A test generates the invoice PDF from invented data.
     Both are attached to the CI run and shown in the pull request's demo report.
 11. **Releases as in Skip the Fluff.** A GitHub Actions job builds and signs the APK when a release is created, in a `release` environment that needs Thomas's approval.
-    abendkasse has its own signing key, generated and backed up by Thomas as in Skip the Fluff's record on its signing key.
+    abendkasse has its own signing key, generated and backed up by Thomas as in Skip the Fluff's [record on its signing key](https://github.com/thomaswening/skip-the-fluff/blob/main/docs/adr/0005-signing-key.md).
 
 The requirements change with this record (version 0.11): [OPEN-G](../requirements.md#open-g) is recorded, and [REQ-043](../requirements.md#req-043) says "the same content and a close layout".
 
@@ -76,7 +76,8 @@ The requirements change with this record (version 0.11): [OPEN-G](../requirement
   Most tutorials still show it, but Google recommends Compose.
   Compose screens are also easier to render to pictures on the build machine.
 - **.NET for Android or Flutter:** one language Thomas knows, or one codebase for a later desktop version ([REQ-044](../requirements.md#req-044)).
-  Set aside because Thomas does not review the code, and Skip the Fluff already has a working Kotlin build and release.
+  Set aside because Thomas does not review the code.
+  Skip the Fluff also has a working Kotlin build and release already.
   A desktop version can later reuse the Compose screens through Compose Multiplatform.
 - **A PDF library from the start (PDFBox for Android, OpenPDF):** more control, but one more dependency to keep up to date.
   Android's built-in drawing is enough for one page with a table; the library stays the fallback of point 5.
