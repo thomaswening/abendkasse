@@ -31,5 +31,5 @@ jobs:
         run: >-
           python tools/check_docs.py . --base "origin/${{ github.base_ref }}"
           --source "*.kts" "app/*.kts" "gradle/*.toml" "app/src/main/**/*.kt" "app/src/main/**/*.xml" "tools/*.sh"
-          --tests "app/src/test/**/*.kt" "app/src/androidTest/**/*.kt"
+          --tests "app/src/test/**/*.kt" "app/src/androidTest/**/*.kt" "app/src/sharedTest/**/*.kt"
           --repo-url "https://github.com/${{ github.repository }}"

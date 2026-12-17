@@ -53,6 +53,12 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
+    // Invented test data that the unit tests and the emulator tests share, such as the invented invoice.
+    sourceSets {
+        getByName("test").java.srcDir("src/sharedTest/java")
+        getByName("androidTest").java.srcDir("src/sharedTest/java")
+    }
+
     testOptions {
         // Robolectric renders the screens with the app's real resources (Roborazzi screenshots).
         unitTests.isIncludeAndroidResources = true

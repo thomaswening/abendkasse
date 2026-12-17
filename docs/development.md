@@ -39,7 +39,7 @@ flowchart LR
   trigger --> pdf["invoice-pdf<br/>emulator"]
   apk --> a1(["debug-apk"])
   unit --> a2(["screenshots"])
-  pdf --> a3(["invoice-pdf:<br/>PDF + picture"])
+  pdf --> a3(["invoice-pdf:<br/>PDF, picture, font list"])
 ```
 
 The rounded boxes are the files each job attaches to the run, under "Artifacts" on the run's summary page.
@@ -93,19 +93,49 @@ Move the text into `app/src/main/res/values/strings.xml`, or remove the network 
 
 ### Invoice PDF
 
-**The invoice PDF test passes on an Android emulator, and the PDF it writes is attached to the run** (job `invoice-pdf`).
+**The invoice PDF tests pass on an Android emulator, and the PDF they write is attached to the run** (job `invoice-pdf`).
 
 The PDF is drawn with Android's `PdfDocument`, which Robolectric cannot run.
-So this test runs on an emulator, started by the job, or on a connected phone.
-`tools/run-invoice-pdf-test.sh` installs the test build and its tests, runs them and pulls the PDF from the emulator.
-The job then renders the PDF's first page as a picture with `pdftoppm`.
-In slice 0.1 the PDF is a placeholder of invented text. Phase 1 replaces it with the real invoice.
+So these tests run on an emulator, started by the job, or on a connected phone.
+`tools/run-invoice-pdf-test.sh` installs the test build and its tests, runs them and pulls the PDF of the invented invoice from the emulator.
+The job then renders the page as a picture with `pdftoppm`.
+It lists the PDF's fonts with `pdffonts` in `invoice-fonts.txt`, where the column `emb` says whether each font is embedded.
+What sits where on the page is tested without an emulator, in `InvoiceLayoutTest` (job `unit-tests`).
+
+```mermaid
+flowchart LR
+  invoice["Invented invoice<br/>(test data)"] --> layout["Layout:<br/>what goes where"]
+  layout --> writer["PdfDocument<br/>with Noto Sans"]
+  writer --> tests["InvoicePdfWriterTest<br/>on the emulator"]
+  writer --> pdf(["invoice.pdf"])
+  pdf --> png(["invoice.png"])
+  pdf --> fonts(["invoice-fonts.txt"])
+```
+
+Each rule is one test in `InvoicePdfWriterTest`:
+
+| Rule | Reported | Accepted |
+|---|---|---|
+| The invoice is one A4 page ([REQ-018](requirements.md#req-018)) | a second page, or another page size | one page of 595 × 842 points |
+| Every font is Noto Sans ([REQ-017](requirements.md#req-017)) | a font of another name; a Type 3 font, whose letters are drawn as pictures | `AAAAAA+NotoSans-Bold` and `BAAAAA+NotoSans-Regular`: the prefix marks a subset, the letters the invoice uses |
+| Every font is embedded ([REQ-017](requirements.md#req-017)) | a font without its font file | one font file per font |
+| Two runs give the same PDF ([REQ-017](requirements.md#req-017)) | any other difference | a different creation date, modification date or document ID. Android writes none of the three today, so both PDFs are the same byte for byte |
+
+Android's `PdfDocument` embeds the fonts that abendkasse ships in `app/src/main/assets/fonts`, as subsets.
+It did not embed Roboto, the phone's own font, in a test: it drew Roboto as a Type 3 font instead.
+So the invoice is drawn only with the shipped fonts.
+The fallback of [ADR-0002](adr/0002-native-android-app-structure-and-build.md), point 5, PDFBox for Android, is not needed (tested 17 December 2026, Android 16 emulator).
 
 **When it fails:**
 
+- `invoicePdf_usesOnlyNotoSans` or `invoicePdf_embedsEveryFontItUses`: some text is drawn without the fonts of `InvoiceFonts`, so Android falls back to a font of the phone. Draw it with the invoice's text paints.
+- `invoicePdf_isTheSameOnASecondRun_exceptTimestampsAndId`: something on the page changes from run to run, such as the current time. If a new Android version writes a new timestamp or ID, add it to `VARYING_PARTS` in the test, and nothing else.
 - `The invoice PDF test failed. Its report is above.`: read the test's report in the job's log, just above the message.
-- `adb: error: failed to stat remote object`: the test passed but wrote no PDF. Check the file name in the test and in the script.
+- `adb: error: failed to stat remote object`: the tests passed but wrote no PDF. Check the file name in `InvoicePdfWriterTest` and in the script.
 - The emulator does not start: rerun the job. Emulators on GitHub's machines fail now and then.
+
+To run it on a computer with a phone and an emulator connected, name the emulator first, for example `ANDROID_SERIAL=emulator-5554 ./tools/run-invoice-pdf-test.sh`.
+Otherwise the script installs the test build on every connected device.
 
 ### Download retry
 
