@@ -1,17 +1,20 @@
 # abendkasse: Verifiable Product Requirements
-Version: 0.8 draft | 13 November 2026
+Version: 0.9 draft | 17 December 2026
 
 **Status:**
 
-- After the first elicitation pass and two review rounds by Thomas (11 and 12 November 2026).
+- After the third elicitation pass (17 December 2026), which turned abendkasse from a web app for many [performers](glossary.md#performer) into a native Android app for Thomas.
   Only the [first release](glossary.md#first-release) (the MVP) is detailed.
   Later capabilities are listed in [section 10](#10-later-releases) without detail.
 - The first release supports one tax case: the [small-business rule](glossary.md#small-business-rule) of §19 [UStG](glossary.md#ustg).
-  Its first platform is a Windows laptop.
-  Phones follow in the same release.
-- Sending the PDF as an email attachment from a browser was the biggest technical risk.
-  The [share and PDF spike](spikes/2026-11-12-share-and-pdf.md) measured it; [ADR-0001](adr/0001-share-on-phones-gmail-compose-on-computers.md) proposes how ([OPEN-B](#open-b)).
-  [Invoice numbers](glossary.md#invoice-number) are timestamps by default, or a classic counter for [performers](glossary.md#performer) with one device ([OPEN-A](#open-a)).
+  It runs on Thomas's Android phone ([REQ-026](#req-026)).
+  A desktop version is a later COULD ([REQ-044](#req-044)); iOS is out of scope.
+  On a computer, the Word export is the workaround ([REQ-043](#req-043)).
+- With one phone as the only source of truth, [invoice numbers](glossary.md#invoice-number) are a plain counter ([OPEN-A](#open-a)).
+  Sending is Android's own email step ([OPEN-B](#open-b)).
+  The web-app route of [ADR-0001](adr/0001-share-on-phones-gmail-compose-on-computers.md) is rejected.
+- Still open before design: how the PDF is drawn ([OPEN-G](#open-g)), settled in the [ADR](glossary.md#adr) on how the app is built.
+  Still open before the first release: the legal check ([OPEN-F](#open-f)) and the invoice flow on the phone ([OPEN-I](#open-i)).
 - Open decisions are collected in [section 11](#open-decisions); how the document got here is in the [revision history](#revision-history).
 
 ## Requirement conventions
@@ -26,7 +29,7 @@ Items marked **OPEN** require a decision before they can be treated as acceptanc
 Each requirement starts with what it requires.
 A list below it gives, where they apply, its acceptance test, an example, its rationale, the evidence behind it and who decided it when.
 
-<a id="first-release"></a>**The first release** = the MVP: the smallest version Thomas uses for his own gig invoices instead of his Word template.
+<a id="first-release"></a>**The first release** = the MVP: the smallest version Thomas uses on his phone for his own gig invoices instead of his Word template.
 
 <a id="performer"></a>**Performer** = the person who played the gig and issues the invoice.
 Example: a DJ who invoices a club.
@@ -46,21 +49,19 @@ Client and venue are kept apart because the invoice goes to the client while the
 <a id="gig-data"></a>**Gig data** = what changes from one invoice to the next: the venue (and with it the client), the event name, the date, the start and end time, and the fee.
 
 <a id="invoice-number"></a>**Invoice number** = the number that identifies an invoice uniquely for the performer.
-abendkasse builds it in one of two schemes ([REQ-012](#req-012)): a **timestamp number** from the moment the invoice is generated, `YYYY-MMDD-HHMM` (example: `2026-1112-1834`), or a **counter number**, the year and a counter, `YYYY-NNN` (example: `2026-003`).
+abendkasse builds it from the year and a counter, `YYYY-NNN` ([REQ-012](#req-012)).
+Example: `2026-003`.
 
 <a id="number-range"></a>**Number range** = a series (*Nummernkreis*) of invoice numbers, each issued once.
-A performer may keep any number of ranges, for example one per year, month or day (UStAE 14.5 (10)).
-Example: each timestamp number is the first number of the range for its minute; the counter numbers `2026-001`, `2026-002`, … form the range for 2026.
+Example: the numbers `2026-001`, `2026-002`, … form the range for 2026.
 
 <a id="reference-invoice"></a>**The reference invoice** = Thomas's current invoice, made from a Word template (`Rechnung_TANTE_THOMAS_Frau_Holle_2026_06_14.docx`, kept privately, not in this repository).
 It is a cross-check for layout and content, not a specification.
 Its personal data (address, IBAN, tax number) never appears in this repository, its examples or its tests ([REQ-024](#req-024)).
 
-<a id="reference-platforms"></a>**Reference platforms** (used by every platform requirement): Windows 11 with current Chrome, Edge and Firefox; macOS with current Safari and Chrome; Android with current Chrome and Firefox; iOS with current Safari.
-"Current" means the stable release at the time of testing.
-Windows 11 is the first platform: Thomas writes most invoices on his Windows laptop, with Gmail in the browser.
-He tests phones on Android with the Gmail app.
-No Apple device is available for testing yet ([OPEN-E](#open-e)).
+<a id="reference-platforms"></a>**Reference platform** (used by every platform requirement) = Thomas's Android phone with its current Android version and the Gmail app.
+"Current" means the version installed at the time of testing.
+The Word export is also opened in Microsoft Word on Thomas's Windows laptop ([REQ-043](#req-043)).
 
 ## 1. Purpose and users
 
@@ -76,12 +77,14 @@ The first release SHALL serve a DJ who invoices clubs and event companies in Ger
 
 - **Example:** Thomas, as the DJ Tante Thomas.
 - **Rationale:** it is Thomas's case.
-  Building for one real user first keeps the first release small.
-- **Decided:** Thomas, in the intake, 11 November 2026.
+  abendkasse is built for him first.
+- **Decided:** Thomas, in the intake, 11 November 2026; confirmed 17 December 2026.
 
 <a id="req-003"></a>**REQ-003 — Later users: other performers (COULD).**
 A later release COULD serve other performers (live musicians, hosts, lighting artists) and performers who charge VAT.
 The first release SHALL NOT make choices that rule them out: item text, units and tax handling are data, not code ([REQ-030](#req-030)).
+
+- **Decided:** Thomas, 17 December 2026 (kept after the move to an app for himself).
 
 <a id="req-004"></a>**REQ-004 — Out of scope for the first release (OUT OF SCOPE).**
 For the first release, the following are out of scope:
@@ -89,14 +92,17 @@ For the first release, the following are out of scope:
 - invoices with VAT;
 - several items per invoice;
 - credit notes and cancellation invoices;
-- invoice history and search;
+- searching past invoices;
 - payment tracking and reminders;
 - e-invoices (XRechnung, ZUGFeRD);
 - a logo or custom layout;
 - languages other than German on the invoice;
-- any server, account or synchronisation between devices.
+- any server, account or synchronisation between devices;
+- any platform other than Android, in particular iOS.
 
-Each of these is listed in [section 10](#10-later-releases) if a later release may want it.
+Each of these except iOS is listed in [section 10](#10-later-releases) if a later release may want it.
+
+- **Decided:** Thomas, 17 December 2026 (iOS out of scope).
 
 ## 2. Invoice content
 
@@ -132,7 +138,7 @@ The edit SHALL NOT change the template.
 - **Rationale:** this is the reference invoice's wording.
   It states the date of the service ([REQ-005](#req-005) (f)) without a separate field.
   Some gigs need a different wording, for example a set split in two.
-  Editing the line is the cheap way to allow that without an editable document ([REQ-043](#req-043)).
+  Editing the line covers that on the phone; the Word export covers bigger changes ([REQ-043](#req-043)).
 - **Decided:** Thomas, 12 November 2026 (the editable line).
 
 <a id="req-007"></a>**REQ-007 — Gigs past midnight (SHALL).**
@@ -156,7 +162,7 @@ Their texts SHOULD be kept in one place, so that a later release can add English
 
 - **Example:** `19.09.2026`, `50,00 EUR`.
 - **Rationale:** the clients are German businesses.
-  The first users are performers in Germany.
+  The first user is a performer in Germany.
 - **Decided:** Thomas, 11 November 2026.
 
 ## 3. Fixed data
@@ -178,43 +184,30 @@ As with the profile ([REQ-010](#req-010)), an edit SHALL change only invoices cr
   The client's address is the field most tedious to retype.
 - **Decided:** Thomas, 11 November 2026 (editing).
 
-<a id="req-012"></a>**REQ-012 — Invoice number schemes (SHALL).**
-abendkasse SHALL offer two schemes for the [invoice number](#invoice-number), chosen in the profile:
+<a id="req-012"></a>**REQ-012 — Invoice numbers count up (SHALL).**
+abendkasse SHALL number invoices with a counter per year, `YYYY-NNN`, starting at `001` each year.
+abendkasse SHALL never issue the same number twice.
 
-| Scheme | Example | For whom |
-|---|---|---|
-| Timestamp (default) | `2026-1112-1834` | Any number of devices. |
-| Counter | `2026-003` | One device only. |
-
-A timestamp number SHALL be taken from the device's clock when the PDF is first generated, in local time.
-IF the same device has already issued that number, THEN abendkasse SHALL append a suffix (`2026-1112-1834-2`).
-WHEN the performer chooses the counter scheme, THEN abendkasse SHALL explain that it suits one device only: two devices count independently and would issue the same numbers.
-The performer SHALL be able to switch schemes at any time.
-abendkasse SHALL never issue the same number twice on one device.
-
+- **Example:** `2026-001`, `2026-002`, … then `2027-001`.
 - **Rationale:** invoice numbers must be unique (§14 (4) no. 4 UStG).
-  abendkasse has no server to count centrally, so a counter is safe only on one device.
-  A timestamp needs no coordination between devices.
-  Its order is the order in time, across all devices.
-  Two devices collide only if both issue an invoice in the same minute, which one person writing invoices does not do.
-  The two schemes cannot produce the same number.
-- **Evidence:** a number range per day or shorter period is allowed ([number range](#number-range)); the research is in [OPEN-A](#open-a).
-- **Decided:** Thomas, 12 November 2026, accepting the same-minute case.
+  The phone is the only device that issues invoices, so a counter on it is unique without any coordination.
+  A counter is what the reference invoice and most invoicing tools use.
+- **Decided:** Thomas, 17 December 2026 ([OPEN-A](#open-a)).
 
-<a id="req-038"></a>**REQ-038 — Number proposed, editable, checked (SHALL).**
-abendkasse SHALL pre-fill the next number of the chosen scheme.
-The counter SHALL start at 001 each year.
-The performer SHALL be able to overwrite the number.
-IF a number already exists on this device or in the invoice folder, THEN abendkasse SHALL refuse it and say why.
-WHERE the invoice folder is readable ([REQ-019](#req-019)), abendkasse SHALL check the numbers found there.
+<a id="req-038"></a>**REQ-038 — Number proposed, editable (SHALL).**
+abendkasse SHALL pre-fill the next number: the highest number issued in the invoice's year plus one.
+The performer SHALL be able to overwrite it.
+AFTER the performer has overwritten it, abendkasse SHALL count on from that number.
+IF a number has already been issued, THEN abendkasse SHALL refuse it and say why.
 
-- **Example:** continuing from invoices written before abendkasse, or keeping track of numbers oneself.
-- **Rationale:** an own number is the counter scheme with its proposal overwritten, so it needs no third scheme.
-- **Decided:** Thomas, 12 November 2026.
+- **Example:** continuing from invoices written before abendkasse; or, after making `2026-004` in Word on a computer, typing `2026-005` on the phone, which then proposes `2026-006` next.
+- **Rationale:** new invoices are made only on the phone.
+  The override covers the rare exception without a second device that counts.
+- **Decided:** Thomas, 17 December 2026.
 
 <a id="req-039"></a>**REQ-039 — Correcting an invoice (SHALL).**
-abendkasse SHALL let the performer correct the most recent invoice issued on this device and regenerate it.
-By default the corrected invoice SHALL keep its number and replace the old PDF.
+abendkasse SHALL let the performer correct the most recent invoice and regenerate it.
+By default the corrected invoice SHALL keep its number and replace the old PDF in abendkasse's own copy ([REQ-019](#req-019)).
 The performer SHALL be able to choose instead that the correction takes the next number.
 The old PDF SHALL then be kept.
 
@@ -230,12 +223,11 @@ The performer SHALL be able to change it.
 ## 4. Creating an invoice
 
 <a id="req-014"></a>**REQ-014 — One screen, one button (SHALL).**
-Creating an invoice SHALL take one screen with the [gig data](#gig-data) fields and one button that generates, saves and sends ([REQ-017](#req-017), [REQ-019](#req-019)).
+Creating an invoice SHALL take one screen with the [gig data](#gig-data) fields and one button that generates, saves and sends ([REQ-017](#req-017), [REQ-019](#req-019), [REQ-022](#req-022)).
 
 - **Acceptance:** for a known venue, the performer fills in at most six fields (venue, event name, date, start time, end time, fee) and presses one button.
-  On a phone or tablet, the share or email screen then opens with the PDF attached.
-  On a computer, the email opens pre-filled, and the PDF is one drag away in the browser's download pop-up.
-- **Rationale:** on a computer no tested way attaches the PDF to Gmail in the browser without that drag ([ADR-0001](adr/0001-share-on-phones-gmail-compose-on-computers.md)).
+  After the save step, the email opens with the PDF attached.
+- **Open:** how the flow should feel on the phone, to be discussed separately ([OPEN-I](#open-i)).
 
 <a id="req-015"></a>**REQ-015 — Sensible defaults (SHOULD).**
 The gig date SHOULD default to today WHEN the invoice is started at or after 18:00, and to yesterday otherwise.
@@ -245,6 +237,7 @@ The fee and the times SHOULD default to the values of the last invoice for the s
   For a gig that starts in the evening, the default is right in cases (i) and (ii).
   Case (iii) takes one change of the date.
 - **Decided:** Thomas, 11 November 2026 (the three cases).
+- **Open:** part of the phone flow ([OPEN-I](#open-i)).
 
 <a id="req-016"></a>**REQ-016 — Input checks (SHALL).**
 BEFORE generating, abendkasse SHALL refuse an empty required field, a fee of zero or less, and a gig date in the future, each with a message that names the field.
@@ -253,15 +246,14 @@ IF the profile lacks a mandatory detail of [REQ-005](#req-005), THEN abendkasse 
 - **Rationale:** an invoice missing a mandatory detail may be rejected by the client's bookkeeping.
   The performer then has to write a corrected one.
 
-## 5. PDF
+## 5. PDF and Word document
 
-<a id="req-017"></a>**REQ-017 — PDF generated on the device (SHALL).**
-abendkasse SHALL generate the invoice as a PDF on the performer's device, without sending any data to a server.
+<a id="req-017"></a>**REQ-017 — PDF generated on the phone (SHALL).**
+abendkasse SHALL generate the invoice as a PDF on the phone, without sending any data to a server.
 The PDF SHALL embed its fonts.
-It SHALL look the same on every [reference platform](#reference-platforms).
 
-- **Acceptance:** the PDF generated from the same input on two reference platforms is identical except for its creation timestamp and document ID.
-- **Open:** how the PDF is made in the browser ([OPEN-G](#open-g)).
+- **Acceptance:** the PDF generated twice from the same input is identical except for its creation timestamp and document ID.
+- **Open:** how the PDF is drawn ([OPEN-G](#open-g)).
 
 <a id="req-018"></a>**REQ-018 — Layout (SHALL).**
 The PDF SHALL follow the reference invoice's layout on one A4 page:
@@ -273,149 +265,172 @@ The PDF SHALL follow the reference invoice's layout on one A4 page:
 - the small-business note and a closing line;
 - the bank details and tax number in the footer.
 
+<a id="req-043"></a>**REQ-043 — Word document on demand (SHOULD).**
+For any invoice in the list ([REQ-033](#req-033)), the performer SHOULD be able to save a Word document (`.docx`) with the same content and layout as its PDF.
+The PDF SHALL stay the invoice that is sent and archived.
+
+- **Example:** a detail needs changing that the item line cannot hold.
+  The performer exports the `.docx`, edits it in Word on the computer and exports a new PDF there.
+- **Rationale:** this is the workaround for working on a computer, in place of a desktop app ([REQ-044](#req-044)).
+  Making it only on demand keeps fewer copies that can drift from the PDF.
+- **Decided:** Thomas, 11 November 2026 (an editable export); 17 December 2026 (SHOULD for the first release, on demand).
+- **Note:** an edited copy can drift from abendkasse's own copy under the same number.
+  abendkasse does not know about edits made in Word.
+
 ## 6. Saving and archive
 
 <a id="req-019"></a>**REQ-019 — The PDF is saved before it is sent (SHALL).**
-WHEN the performer presses the button of [REQ-014](#req-014), THEN abendkasse SHALL save the PDF before it opens the sending step.
-On platforms that let a web app write to a chosen folder, the performer SHALL choose that folder once.
-abendkasse SHALL then save there without asking again.
-The performer SHALL be able to choose another folder at any time.
-On the other platforms, abendkasse SHALL hand the file to the platform's save or download step.
+WHEN the performer presses the button of [REQ-014](#req-014), THEN abendkasse SHALL open Android's save dialog for the PDF before it opens the email.
+The performer SHALL choose the place in that dialog each time, for example a folder in Google Drive.
+abendkasse SHALL also keep its own copy of every PDF it generated.
 
-- **Rationale:** the saved PDFs are the performer's archive.
+- **Rationale:** the PDFs saved where the performer chose are the archive.
   A PDF only attached to an email can be lost with the email.
-- **Decided:** Thomas, 11 November 2026 (changing the folder).
-- **Note:** writing to a chosen folder works on desktop Chrome and Edge ([File System Access API](glossary.md#file-system-access-api)), not in Firefox, Safari or on phones.
-  In Firefox the PDF goes through the download step.
-  The folder check of [REQ-038](#req-038) is then not available.
-- **Note:** on a computer, abendkasse also downloads the PDF it wrote to the folder, so that it can be dragged into the email ([ADR-0001](adr/0001-share-on-phones-gmail-compose-on-computers.md)).
+  Saving through the dialog reaches Google Drive without abendkasse signing in to anything ([REQ-024](#req-024)).
+  abendkasse's own copy lets the list re-send and export an invoice offline ([REQ-033](#req-033)).
+- **Decided:** Thomas, 17 December 2026 (the dialog each time; abendkasse's own copy).
+- **Note:** Android's save dialog usually opens where the last file was saved, so the choice is often one tap.
+  Saving into a fixed Drive folder without the dialog is a later COULD ([REQ-040](#req-040)).
 
 <a id="req-020"></a>**REQ-020 — File name (SHALL).**
 The performer SHALL choose the file-name scheme in the profile, from these presets:
 
 | Preset | Example |
 |---|---|
-| Invoice, number, venue (default) | `Rechnung_2026-1112-1834_Club-Example.pdf` |
-| Stage name, number, venue | `Tante-Example_2026-1112-1834_Club-Example.pdf` |
+| Invoice, number, venue (default) | `Rechnung_2026-003_Club-Example.pdf` |
+| Stage name, number, venue | `Tante-Example_2026-003_Club-Example.pdf` |
 | Own pattern | `{nummer}_{datum}_{venue}.pdf` |
 
+The save dialog ([REQ-019](#req-019)) SHALL propose this name.
 An own pattern SHALL contain `{nummer}`; abendkasse SHALL refuse one that does not.
 The stage-name preset SHALL use the legal name where no stage name is set.
 Umlauts, `ß` and characters not allowed in file names SHALL be replaced: `ä` → `ae`, `ö` → `oe`, `ü` → `ue` (capitals likewise, `Ä` → `Ae`), `ß` → `ss`, other accented letters by their base letter (`é` → `e`), spaces by `-`.
-The PDFs SHALL go into a folder per year of the invoice date (`2026/`).
 
 - **Example:** "Großer Saal Köln" → `Grosser-Saal-Koeln`.
-- **Rationale:** every scheme contains the invoice number, so abendkasse can read the numbers back from the folder ([REQ-038](#req-038)).
+- **Rationale:** a number in every name makes each file easy to find in the archive.
 - **Decided:** Thomas, 11 November 2026 (the presets and the default; [OPEN-D](#open-d)).
 
 <a id="req-021"></a>**REQ-021 — Retention is the performer's (SHALL).**
 abendkasse SHALL tell the performer, in its documentation and once when the first invoice is saved, that invoices must be kept for eight years (§14b UStG).
-It SHALL say that abendkasse does not keep them.
+It SHALL say that abendkasse's own copy is not an archive.
 
-- **Rationale:** abendkasse has no server ([REQ-024](#req-024)).
-  Browser storage can be cleared by the browser or the user.
-  The saved PDF files are the archive.
+- **Rationale:** abendkasse's own copy is lost when the app is uninstalled or its data deleted.
+  The PDFs saved where the performer chose are the archive.
+
+<a id="req-033"></a>**REQ-033 — Invoice list (SHALL).**
+abendkasse SHALL list the invoices it generated, newest first, with number, date, venue and fee.
+From the list, the performer SHALL be able to send an invoice again, save it again and export it as a Word document ([REQ-043](#req-043)).
+The most recent invoice SHALL also be correctable from there ([REQ-039](#req-039)).
+
+- **Rationale:** re-sending and the Word export need a way to pick an invoice.
+- **Decided:** Thomas, 17 December 2026 (a simple list in the first release; search later, [REQ-045](#req-045)).
 
 ## 7. Sending
 
 <a id="req-022"></a>**REQ-022 — Email pre-filled with the PDF attached (SHALL).**
-AFTER the PDF is saved, abendkasse SHALL open the platform's sending step with the PDF attached, a subject and a body text pre-filled from templates in the profile.
+AFTER the PDF is saved, abendkasse SHALL open an email with the PDF attached, a subject and a body text pre-filled from templates in the profile.
+Android SHALL let the performer pick the email app; with "Always", the email opens directly in that app afterwards.
 The performer SHALL review and send it.
 abendkasse SHALL NOT send anything itself.
-On a computer, the performer SHALL choose in the profile whether the email opens in Gmail in the browser (the default) or in the computer's default email program.
 
-- **Example:** the default subject "Rechnung 2026-1112-1834 – Example Night, 19.09.2026".
+- **Example:** the default subject "Rechnung 2026-003 – Example Night, 19.09.2026".
 - **Rationale:** sending stays under the performer's control.
   abendkasse needs no email account.
-- **Decided:** how the attachment reaches the email on each platform: [ADR-0001](adr/0001-share-on-phones-gmail-compose-on-computers.md) (proposed, resolves [OPEN-B](#open-b)).
+  The chooser keeps working if the performer changes email apps.
+- **Decided:** Thomas, 17 December 2026 (Android's email step with the app chooser; [OPEN-B](#open-b)).
 
 <a id="req-023"></a>**REQ-023 — Client email address (SHOULD).**
-abendkasse SHOULD store an email address per client and pre-fill it as the recipient where the platform allows.
+abendkasse SHOULD store an optional email address per client.
+WHERE it is set, abendkasse SHOULD pre-fill it as the recipient.
 
-- **Note:** the [share sheet](glossary.md#share-sheet) on phones takes no recipient.
-  The performer then picks it in the email app.
-  On a computer, the pre-filled email carries the recipient.
+- **Rationale:** the recipient is then one tap less.
+  Not every client gives an email address for invoices, so the field stays optional.
+- **Decided:** Thomas, 17 December 2026.
 
 ## 8. Data and privacy
 
-<a id="req-024"></a>**REQ-024 — No server, no tracking (SHALL).**
-All profile, client, venue and invoice data SHALL stay on the performer's device.
-abendkasse SHALL NOT send any of it over the network.
+<a id="req-024"></a>**REQ-024 — No network, no tracking (SHALL).**
+All profile, client, venue and invoice data SHALL stay on the phone, except where the performer sends or saves it themselves ([REQ-019](#req-019), [REQ-022](#req-022)) and in the phone's own backup ([REQ-025](#req-025)).
+abendkasse SHALL NOT have permission to use the network.
 It SHALL contain no analytics or tracking.
-It SHALL load all its code and fonts from its own host and SHALL make no requests to third parties, such as font or script CDNs.
 The repository, its examples and its tests SHALL use invented data only.
 
+- **Acceptance:** the installed app lists no internet permission in Android's app info.
 - **Rationale:** invoices hold the performer's bank details, tax number and address.
-  A free project without a server costs nothing to run.
+  Without the permission, the app cannot send data even by mistake.
 - **Decided:** Thomas, in the intake, 11 November 2026 (no server).
-- **Note:** the performer's own sending step ([REQ-022](#req-022)) is not abendkasse sending data.
-  It opens on the performer's press and carries the recipient, subject and body to the email program they chose.
-  With Gmail in the browser, these reach Google when the compose window opens ([ADR-0001](adr/0001-share-on-phones-gmail-compose-on-computers.md)).
+- **Note:** the email step and the save dialog belong to the email app and the place the performer chose.
+  Android's backup belongs to the performer's Google account.
+  Neither is abendkasse sending data.
 
 <a id="req-025"></a>**REQ-025 — Backup of the fixed data (SHALL).**
-abendkasse SHALL export the profile, the clients, the venues and the counter to one file, and import it again on the same or another device.
-It SHOULD ask the browser for persistent storage.
+abendkasse SHALL let Android's automatic backup include the profile, the clients, the venues and the record of issued numbers.
+abendkasse's own copies of the PDFs SHALL NOT be part of it.
+abendkasse SHOULD also export the same data to one file and import it again.
 
-- **Rationale:** browser storage can be cleared.
-  In the counter scheme, losing the counter risks a duplicate invoice number.
+- **Rationale:** losing the record of issued numbers risks a duplicate invoice number.
   Losing the profile and clients brings back the friction abendkasse removes.
+  The automatic backup needs no action from the performer.
+  The export file is the fallback when a restore fails.
+  The PDFs stay out because the archive is where the performer saved them.
+- **Decided:** Thomas, 17 December 2026.
 
-<a id="req-041"></a>**REQ-041 — Moving to a new device (SHALL).**
-abendkasse SHALL let the performer move to a new device by exporting the backup of [REQ-025](#req-025) on the old device and importing it on the new one.
-In the counter scheme, the old device SHALL refuse to issue invoices after the export.
-The new device SHALL then continue the counter.
+<a id="req-041"></a>**REQ-041 — Moving to a new phone (SHALL).**
+WHEN abendkasse is installed on a new phone, THEN it SHALL take over the data of [REQ-025](#req-025) from Android's backup or from an imported file.
+The counter SHALL continue from the highest number issued.
 
 - **Rationale:** a performer replacing a phone wants to carry on without retyping anything.
-  In the counter scheme, locking the old device keeps two devices from counting in parallel.
-  The timestamp scheme needs no hand-over.
-- **Decided:** Thomas, 11 November 2026.
+- **Decided:** Thomas, 11 November 2026; simplified to one phone, 17 December 2026.
 
 <a id="req-042"></a>**REQ-042 — Data protection (SHALL).**
-abendkasse SHALL publish a privacy notice (*Datenschutzerklärung*).
-It SHALL state that the app keeps data only on the device, that the hosting provider (GitHub Pages) logs visitors' IP addresses, and that abendkasse itself collects nothing.
 The performer SHALL be able to delete a client or venue.
-Invoices already saved SHALL be kept, because the law requires keeping them ([REQ-021](#req-021)).
-The performer SHALL be able to delete all of abendkasse's data on the device.
+Invoices already issued SHALL be kept in the list, because the law requires keeping them ([REQ-021](#req-021)).
+The performer SHALL be able to delete all of abendkasse's data on the phone.
+The README SHALL contain a short privacy note: abendkasse keeps data only on the phone, has no network permission and collects nothing.
+The note SHALL also say that the phone's backup goes to the performer's Google account.
 
-- **Rationale:** the [GDPR](glossary.md#gdpr) (*DSGVO*) applies to the website through the hosting logs.
-  It also applies to the performer, who stores clients' names and addresses, sometimes those of private persons.
+- **Rationale:** the [GDPR](glossary.md#gdpr) (*DSGVO*) applies to the performer, who stores clients' names and addresses, sometimes those of private persons.
   abendkasse keeps that easy to honour.
-- **Decided:** Thomas asked for it, 11 November 2026.
-- **Open:** whether the website also needs a legal notice (*Impressum*) ([OPEN-F](#open-f)).
+  The privacy note tells anyone who installs abendkasse from GitHub what it does with their data.
+- **Decided:** Thomas, 11 November 2026; README note instead of a website notice, 17 December 2026.
 
-## 9. Platforms, installation and distribution
+## 9. Platform, installation and distribution
 
-<a id="req-026"></a>**REQ-026 — Installable web app (SHALL).**
-abendkasse SHALL be a [progressive web app](glossary.md#pwa): a website that can be installed like an app on every [reference platform](#reference-platforms), from one codebase.
+<a id="req-026"></a>**REQ-026 — Native Android app (SHALL).**
+abendkasse SHALL be a native Android app.
 
-- **Rationale:** it avoids app stores, code signing and paid developer accounts.
-  This technique is a requirement because it is what keeps the project free to publish.
-- **Decided:** Thomas, in the intake, 11 November 2026.
+- **Rationale:** the app is for Thomas, who writes invoices on his phone.
+  A native app stores its data reliably, saves files and hands them to Gmail through Android's own steps.
+  A web app's storage can be cleared by the browser, and its sending path differed per platform ([spike](spikes/2026-11-12-share-and-pdf.md)).
+  How it is built is decided in an architecture decision record.
+- **Decided:** Thomas, 17 December 2026 (replaces the web app decided in the intake on 11 November 2026).
 
 <a id="req-027"></a>**REQ-027 — Works offline (SHALL).**
-After the first visit, abendkasse SHALL create, save and hand over an invoice without a network connection.
+abendkasse SHALL create, save and hand over an invoice without a network connection.
 
 - **Rationale:** an invoice is often written backstage or on the way home.
+- **Note:** saving into Google Drive and sending the email complete once the phone is online again; that is Drive's and Gmail's part.
 
-<a id="req-028"></a>**REQ-028 — Free hosting (SHALL).**
-abendkasse SHALL be hosted on GitHub Pages.
-It SHALL cost its users and its maintainer nothing.
+<a id="req-028"></a>**REQ-028 — Free distribution through GitHub releases (SHALL).**
+Each release SHALL publish a signed installation file for Android ([APK](glossary.md#apk)) on the repository's GitHub releases page.
+Building and signing SHALL run in CI and SHALL need Thomas's approval for each release.
+Distribution SHALL cost nothing.
 
-- **Decided:** Thomas, in the intake, 11 November 2026.
+- **Rationale:** Thomas installs and updates by tapping the APK on the release page.
+  No app store account is needed.
+  Skip the Fluff already releases this way.
+- **Decided:** Thomas, 17 December 2026 (as in Skip the Fluff; replaces hosting on GitHub Pages).
 
-<a id="req-029"></a>**REQ-029 — Platform differences behind one interface (SHALL).**
-Saving and sending differ by platform ([REQ-019](#req-019), [REQ-022](#req-022)).
-Those differences SHALL sit behind one small interface, so that the invoice flow does not depend on the platform.
-
-- **Acceptance:** adding a fallback for one platform changes only that interface's implementations.
-- **Decided:** Thomas, in the intake, 11 November 2026.
+<a id="req-029"></a>**REQ-029 — Platform differences behind one interface, withdrawn (SHALL).**
+Withdrawn by Thomas on 17 December 2026: with one platform, there are no platform differences to hide.
 
 <a id="req-030"></a>**REQ-030 — Tax handling as data (SHALL).**
 The invoice data SHALL record the tax case (first release: small-business rule only), the net amount, the VAT rate and the VAT amount, even though the first release fixes the rate at zero.
 
 - **Acceptance:** adding VAT in a later release changes the PDF layout and the input screen, not the stored data model.
 - **Rationale:** the small-business limits since 2025 (€25,000 turnover in the previous year, €100,000 in the current one, counting all self-employed turnover) mean many DJs charge VAT.
-- **Decided:** Thomas, in the intake, 11 November 2026.
+  Thomas may pass them himself.
+- **Decided:** Thomas, in the intake, 11 November 2026; kept 17 December 2026.
 
 <a id="req-031"></a>**REQ-031 — Open source (SHALL).**
 abendkasse SHALL be published under GPL-3.0 in the public repository [thomaswening/abendkasse](https://github.com/thomaswening/abendkasse).
@@ -431,11 +446,10 @@ They SHALL state that the performer is responsible for the correctness of the in
 Listed so that the first release leaves room for them.
 Not detailed until a release takes them on.
 
-<a id="req-033"></a>**REQ-033 — Invoice history from the PDFs (COULD).**
-A later release COULD list and search past invoices.
+<a id="req-045"></a>**REQ-045 — Searching past invoices (COULD).**
+A later release COULD search and filter the invoice list ([REQ-033](#req-033)).
 
-- **Note:** idea from the intake: each PDF embeds its invoice data (as a PDF attachment or metadata).
-  The folder of PDFs is then the archive, with no separate database or CSV.
+- **Note:** idea from the intake: each PDF embeds its invoice data (as a PDF attachment or metadata), so that the archive can be read back without a separate database.
 
 <a id="req-034"></a>**REQ-034 — VAT (COULD).**
 A later release COULD issue invoices with VAT for performers outside the small-business rule ([REQ-030](#req-030)).
@@ -449,20 +463,20 @@ A later release COULD add items besides the fee.
 - **Example:** the common extras for DJs: travel costs (flat or per kilometre), accommodation, equipment hire, extra time, a deposit deducted, and several gigs for one client on one invoice.
 - **Note:** the first release's data model already holds a list of items.
 
-<a id="req-043"></a>**REQ-043 — Editable document export (COULD).**
-A later release COULD also save the invoice as an editable document (Word `.docx` or LibreOffice `.odt`), so that the performer can change details freely.
-The PDF SHALL stay the invoice that is sent and archived.
-
-- **Decided:** Thomas, 11 November 2026.
-- **Note:** an edited copy can drift from the archived PDF under the same number.
-
-<a id="req-040"></a>**REQ-040 — Invoice folder in the cloud on phones (COULD).**
-A later release COULD read and write the invoice folder in a cloud drive (for example Google Drive) directly from a phone, so that phones can check numbers against the folder ([REQ-038](#req-038)) as desktops do.
-
-- **Note:** it needs a sign-in with the cloud provider and a registered app there.
-
 <a id="req-037"></a>**REQ-037 — Cancellation invoices (COULD).**
 A later release COULD issue a cancellation invoice (*Stornorechnung*) that refers to a wrong invoice.
+
+<a id="req-040"></a>**REQ-040 — Fixed folder in Google Drive (COULD).**
+A later release COULD save each PDF into a fixed Google Drive folder without the save dialog ([REQ-019](#req-019)).
+
+- **Note:** it needs a sign-in with Google, a registered app there and the network permission that [REQ-024](#req-024) rules out for the first release.
+- **Decided:** Thomas, 17 December 2026 (the dialog in the first release instead).
+
+<a id="req-044"></a>**REQ-044 — Desktop version (COULD).**
+A later release COULD run abendkasse on a computer.
+
+- **Rationale:** until then, the Word export is the workaround on a computer ([REQ-043](#req-043)).
+- **Decided:** Thomas, 17 December 2026.
 
 <a id="open-decisions"></a>
 ## 11. Deferred capabilities and unresolved decisions
@@ -477,32 +491,19 @@ A settled decision stays in this section, marked **Resolved** or **Recorded**.
 It states the question, what holds now, who decided it and when, and why.
 How it got there is in the [revision history](#revision-history) and in git.
 
-<a id="open-a"></a>**OPEN-A — Invoice numbers on several devices.** [REQ-012](#req-012), [REQ-038](#req-038), [REQ-041](#req-041).
-How do invoice numbers stay unique when one performer invoices from several devices without a server?
+<a id="open-a"></a>**OPEN-A — Invoice numbers.** [REQ-012](#req-012), [REQ-038](#req-038), [REQ-041](#req-041).
+How do invoice numbers stay unique?
 
-- **Resolved** (Thomas, 12 November 2026): timestamp numbers (`2026-1112-1834`) by default, a classic counter (`2026-003`) for performers with one device, and an editable number in both.
-- **Rationale:** every scheme that guarantees uniqueness without a server needs devices to exchange data at setup, and its codes grow (`A`, `B`, `BA`, …).
-  Per-device letters also break the order: `2026-002` from the laptop, then `2026-A001` from the phone, says nothing about which came first.
-  A timestamp keeps the order in time across devices and needs no setup.
-  Its one gap, two devices in the same minute, does not arise for one person.
-- **Evidence** (12 November 2026): German guidance allows any number of ranges by period, down to a day ([UStAE 14.5](https://www.steuerschroeder.de/steuergesetze/ustae/14.5), [IHK Ostwestfalen](https://www.ostwestfalen.ihk.de/fileadmin/Dokumente/Recht/Merkblaetter-Steuern/Pflichtangaben_fuer_Rechnungen.pdf)).
-  Cloud apps such as [Lexware Office](https://help.lexware.de/de-form/articles/548053-nummernkreise-einstellen-und-rechnungsnummern-vergeben) count on their server (`RE-2026-0001`).
-  Offline apps reserve number blocks per device.
+- **Resolved** (Thomas, 17 December 2026): a counter per year on the phone, pre-filled and editable, counting on from any number the performer types.
+- **Rationale:** the phone is the only device that issues invoices, so a counter there cannot collide.
+  The timestamp scheme of v0.6 existed only for several devices without a server.
 
 <a id="open-b"></a>**OPEN-B — How the PDF reaches the email.** [REQ-022](#req-022).
-How does the PDF get into the performer's email as an attachment, on each reference platform?
+How does the PDF get into the performer's email as an attachment?
 
-- **Candidates:** the [Web Share API](glossary.md#web-share-api), which opens the [share sheet](glossary.md#share-sheet) with the PDF, subject and text.
-  It works on Android and iOS; on Windows Chrome and Edge it is uncertain.
-  A `mailto:` link alone cannot attach a file.
-- **Candidates:** fallback 1: save the PDF, open a pre-filled `mailto:` email and let the performer drag the PDF in.
-- **Candidates:** fallback 2: an email draft file (`.eml`) with the PDF attached, which a desktop email program opens.
-- **Needed by:** the sending flow.
-  A spike on the [reference platforms](#reference-platforms) settles it.
-- **Resolved** (proposed, pending review; [ADR-0001](adr/0001-share-on-phones-gmail-compose-on-computers.md)): phones and tablets share the PDF through the share sheet.
-  Computers save and download the PDF and open a pre-filled email in Gmail or the default email program; the performer drags the PDF in.
-  The `.eml` draft is out.
-  Evidence: the [share and PDF spike](spikes/2026-11-12-share-and-pdf.md).
+- **Resolved** (Thomas, 17 December 2026): Android's email step, with recipient, subject, body and the PDF attached, through the app chooser.
+- **Rationale:** on Android this is the standard way to hand a file to an email app.
+  The browser route measured in the [share and PDF spike](spikes/2026-11-12-share-and-pdf.md) and proposed in [ADR-0001](adr/0001-share-on-phones-gmail-compose-on-computers.md) is rejected with the move to a native app ([REQ-026](#req-026)).
 
 <a id="open-c"></a>**OPEN-C — Correcting an invoice already generated.** [REQ-039](#req-039).
 Does a correction keep the invoice's number?
@@ -516,31 +517,28 @@ How are the PDFs named?
 
 - **Resolved** (Thomas, 11 November 2026): the performer chooses from presets, default `Rechnung_<number>_<venue>.pdf`, every preset containing the number.
 - **Rationale:** performers name files differently.
-  The number in every name lets abendkasse check numbers against the folder.
+  The number in every name makes each file easy to find.
 
-<a id="open-e"></a>**OPEN-E — Test devices.** [Reference platforms](#reference-platforms).
+<a id="open-e"></a>**OPEN-E — Test devices.** [Reference platform](#reference-platforms).
 Which devices and email programs does Thomas test on?
 
-- **Resolved** (Thomas, 11 November 2026): a Windows laptop with Chrome, Edge and Gmail in the browser; an Android phone with Chrome and the Gmail app.
-  macOS and iOS stay reference platforms but are untested until someone with an Apple device tests them.
+- **Resolved** (Thomas, 17 December 2026): his Android phone with the Gmail app; Word on his Windows laptop for the Word export.
 - **Rationale:** these are the devices Thomas uses for invoices.
 
-<a id="open-f"></a>**OPEN-F — Legal check of the mandatory details.** [REQ-005](#req-005), [REQ-008](#req-008), [REQ-012](#req-012), [REQ-021](#req-021), [REQ-042](#req-042).
+<a id="open-f"></a>**OPEN-F — Legal check of the mandatory details.** [REQ-005](#req-005), [REQ-008](#req-008), [REQ-012](#req-012), [REQ-021](#req-021).
 Do the cited legal texts, as in force now, say what these requirements assume?
 
-- **Candidates:** the texts to check: the mandatory details in §14 (4) UStG and §34a UStDV, the retention period in §14b UStG, the limits in §19 UStG, and the permission for several number ranges in UStAE 14.5 (10), each as in force on 1 January 2025.
-  The same check covers data protection: the privacy notice, and whether the website needs a legal notice under §5 [DDG](glossary.md#ddg) ([REQ-042](#req-042)).
+- **Candidates:** the texts to check: the mandatory details in §14 (4) UStG and §34a UStDV, the retention period in §14b UStG and the limits in §19 UStG, each as in force on 1 January 2025.
+- **Resolved** (Thomas, 17 December 2026, the method): Claude reads the current texts and writes a table of requirement, what the law says and a link; Thomas checks the table and decides.
+  The check itself is still to do.
 - **Needed by:** the first release.
 
-<a id="open-g"></a>**OPEN-G — PDF generation in the browser.** [REQ-017](#req-017), [REQ-018](#req-018).
-How does abendkasse make the PDF in the browser?
+<a id="open-g"></a>**OPEN-G — PDF generation on the phone.** [REQ-017](#req-017), [REQ-018](#req-018), [REQ-043](#req-043).
+How does abendkasse draw the PDF, and the Word document from the same content?
 
-- **Candidates:** (1) draw the PDF with a JavaScript PDF library, for example pdf-lib or jsPDF.
-- **Candidates:** (2) lay the invoice out in HTML and convert it.
-  Layout is easy, but conversion in the browser is unreliable.
-- **Candidates:** (3) fill in a PDF template with form fields.
-- **Needed by:** the PDF implementation.
-  Settled with the sending spike or an [ADR](glossary.md#adr).
+- **Candidates:** (1) Android's built-in PDF drawing, with a Word document filled from a template.
+- **Candidates:** (2) a PDF library for Android or Java.
+- **Needed by:** the architecture decision record on how the app is built.
 
 <a id="open-h"></a>**OPEN-H — Licence.** [REQ-031](#req-031).
 MIT or GPL-3.0?
@@ -548,6 +546,13 @@ MIT or GPL-3.0?
 - **Resolved** (Thomas, 11 November 2026): GPL-3.0.
 - **Rationale:** distributed forks stay open source, so nobody can turn abendkasse into a closed paid app.
   Thomas's project Tante uses the same licence.
+
+<a id="open-i"></a>**OPEN-I — The invoice flow on the phone.** [REQ-014](#req-014), [REQ-015](#req-015).
+How should creating an invoice feel on the phone: screens, defaults, shortcuts?
+
+- **Still open:** Thomas wants to discuss it separately (17 December 2026).
+  Until then, [REQ-014](#req-014) and [REQ-015](#req-015) hold as written.
+- **Needed by:** the phase that builds the invoice screen.
 
 <a id="revision-history"></a>
 ## 12. Revision history
@@ -566,3 +571,4 @@ Git has every earlier wording.
 | 0.6 | 12 Nov 2026 | Second review of PR 1 | Timestamp and counter schemes replace per-device letters: rewrote [REQ-012](#req-012), [REQ-038](#req-038), [REQ-041](#req-041), the defined terms [invoice number](#invoice-number) and [number range](#number-range). Simplified [REQ-025](#req-025) and [REQ-039](#req-039). Resolved [OPEN-A](#open-a). |
 | 0.7 | 12 Nov 2026 | Format | Brought to the new entry layout (claude-config PR 39): each requirement and open decision is a statement and a labelled list, one sentence per source line. Open decisions are phrased as questions. No requirement changed in substance. |
 | 0.8 | 13 Nov 2026 | Share and PDF spike | Resolved [OPEN-B](#open-b) as proposed in [ADR-0001](adr/0001-share-on-phones-gmail-compose-on-computers.md). Acceptance per kind of device ([REQ-014](#req-014)). Second copy as a download ([REQ-019](#req-019)). Email program chosen in the profile ([REQ-022](#req-022)). Note on the sending step ([REQ-024](#req-024)). |
+| 0.9 | 17 Dec 2026 | 3: native Android app for Thomas | Native Android app replaces the web app ([REQ-026](#req-026)); iOS out of scope ([REQ-004](#req-004)); desktop later ([REQ-044](#req-044), new). Counter only, editable ([REQ-012](#req-012), [REQ-038](#req-038)). Save dialog each time plus abendkasse's own copy ([REQ-019](#req-019), [REQ-021](#req-021)). Invoice list in the first release ([REQ-033](#req-033), moved from later releases); search later ([REQ-045](#req-045), new). Word export SHOULD, on demand ([REQ-043](#req-043)). Android's email step with the app chooser ([REQ-022](#req-022), [REQ-023](#req-023)). No network permission ([REQ-024](#req-024)). Android backup plus export file ([REQ-025](#req-025), [REQ-041](#req-041)). README privacy note instead of a website notice ([REQ-042](#req-042)). Releases as signed APKs ([REQ-028](#req-028)). Withdrew [REQ-029](#req-029). Fixed Drive folder later ([REQ-040](#req-040)). Resolved [OPEN-A](#open-a), [OPEN-B](#open-b) and [OPEN-E](#open-e) anew; method for [OPEN-F](#open-f); [OPEN-G](#open-g) recast for Android; added [OPEN-I](#open-i). |
