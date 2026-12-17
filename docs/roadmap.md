@@ -1,0 +1,191 @@
+# abendkasse: Implementation Roadmap
+Draft | 17 December 2026 | Based on [requirements](requirements.md) v0.13
+
+This roadmap says in which order the [first release](glossary.md#first-release) is built.
+Each phase is split into slices.
+A slice is one pull request that Thomas can judge in a ten-minute demo, without reading code.
+How the app is built is decided in [ADR-0002](adr/0002-native-android-app-structure-and-build.md); this roadmap only orders the work.
+
+## Principles
+
+- **Risky foundations first.** The parts that could invalidate the rest come first: a build that proves the app has no network permission, and a PDF with its font embedded.
+  Everything after them depends on both.
+- **Every phase ends with something runnable.** Each slice leaves an app that installs and starts, with pictures of what changed.
+- **Open decisions are resolved just before the phase that needs them.** All of them are resolved already (see [open decisions by phase](#open-decisions-by-phase)).
+- **Guardrails are verified automatically on every change.** From the first slice on, CI builds the app, runs the tests and checks that the manifest has no `INTERNET` permission ([REQ-024](requirements.md#req-024)).
+  Each slice adds tests for its requirements, tagged with their IDs.
+- **Two requirements constrain every phase.** Item text, units and tax handling are data, not code ([REQ-003](requirements.md#req-003), [REQ-030](requirements.md#req-030)).
+  The repository, its examples and its tests use invented data only ([REQ-024](requirements.md#req-024)).
+
+## How each slice is reviewed (client mode)
+
+Thomas reviews the behaviour of each slice, not its code.
+Every slice's pull request opens with a demo report:
+
+1. **Requirements delivered**, each with the screenshots of the screens it changes and, where it touches the invoice, the generated PDF as a picture.
+   CI renders both on the build machine: the screens with Roborazzi, the PDF from invented data.
+2. **Try it:** where to download the [APK](glossary.md#apk) from the CI run and the few taps that show the slice on the phone.
+   Trying it is optional; the pictures are the demo.
+3. **What CI verified:** the checks and the tests that ran, named by requirement.
+4. **What was not verified:** what only a phone or a person can check, for example how Gmail shows the attachment.
+5. **What Claude decided alone:** details below the level of the requirements, such as a label or the order of fields.
+6. **What needs Thomas:** a question, a decision or an action, such as generating the signing key.
+
+Every code file of a slice is in the **skip** tier of the attention table: CI vouches for it.
+The demo report, and any change to a document under `docs/`, is what Thomas reads.
+Thomas merges each slice himself after the demo.
+A change of behaviour that the requirements do not cover goes into a requirements pull request first.
+
+```mermaid
+flowchart TD
+  next(["Next slice from this roadmap"]) --> build["Claude builds the slice on a branch"]
+  build --> ci{"CI green?"}
+  ci -- "no" --> fix["Claude fixes the build or the tests"]
+  fix --> ci
+  ci -- "yes" --> report["Pull request opens with the demo report"]
+  report --> demo["Thomas reads the demo:<br/>screenshots, PDF, optionally the APK"]
+  demo --> ok{"Demo OK?"}
+  ok -- "yes" --> merge["Thomas merges"]
+  merge --> next
+  ok -- "changes needed" --> req{"Does the change<br/>alter a requirement?"}
+  req -- "no" --> build
+  req -- "yes" --> reqpr["Requirements pull request,<br/>reviewed line by line"]
+  reqpr --> build
+```
+
+## Phases at a glance
+
+```mermaid
+flowchart LR
+  p0["Phase 0<br/>Foundations"] --> p1["Phase 1<br/>Invoice PDF"]
+  p1 --> p2["Phase 2<br/>Profile and stored data"]
+  p2 --> p3["Phase 3<br/>Invoice flow"]
+  p3 --> p4["Phase 4<br/>List, correction, Word"]
+  p4 --> p5["Phase 5<br/>Signed release"]
+  p0 -.- m0(["First APK on the phone"])
+  p3 -.- m3(["First complete invoice<br/>from a test build"])
+  p5 -.- m5(["v0.1.0: Thomas's invoices<br/>from now on"])
+```
+
+## Milestone 1: the first release
+
+### Phase 0: Foundations
+
+The empty app and its CI.
+The app has one screen: the start screen with the button "Neue Rechnung", which does nothing yet.
+It is the first APK Thomas installs on his phone (decided by Thomas, 17 December 2026).
+Android's app info then shows that abendkasse has no internet permission.
+
+| Slice | Delivers | Requirements | What Thomas sees |
+|---|---|---|---|
+| 0.1 Empty app with CI | One Gradle module as in [Skip the Fluff](https://github.com/thomaswening/skip-the-fluff), the start screen in [Jetpack Compose](glossary.md#jetpack-compose) with its German texts kept in one place, and CI jobs for the build, the tests, the Konsist architecture tests, the manifest check and the Roborazzi screenshots. A placeholder PDF test proves the job that attaches PDFs works. | [REQ-026](requirements.md#req-026), [REQ-024](requirements.md#req-024), [REQ-009](requirements.md#req-009) (screen texts) | The start screen as a screenshot; the debug APK to install; the app info without internet permission |
+| 0.2 Docs check in CI | `tools/check_docs.py` and its workflows, with the globs for Kotlin sources and tests, so that requirement tags in code and tests are checked. | none (tooling) | A green docs check on the pull request |
+
+- Requirements: [REQ-024](requirements.md#req-024), [REQ-026](requirements.md#req-026), [REQ-009](requirements.md#req-009)
+- Resolves: nothing
+- Needs: nothing
+
+[REQ-031](requirements.md#req-031) is already met: the repository is public under GPL-3.0.
+
+### Phase 1: Invoice PDF
+
+The invoice itself, before any screen that fills it.
+A test generates the PDF from invented data on the build machine.
+It checks that Noto Sans is embedded and that two runs give the same PDF ([REQ-017](requirements.md#req-017)).
+That test decides the fallback of [ADR-0002](adr/0002-native-android-app-structure-and-build.md) point 5: IF the font is not embedded, THEN PDFBox for Android replaces Android's PDF drawing within this phase.
+Thomas compares the rendered PDF with his [reference invoice](glossary.md#reference-invoice), which stays private.
+
+| Slice | Delivers | Requirements | What Thomas sees |
+|---|---|---|---|
+| 1.1 PDF from invented data | The invoice data with its tax case, net amount, VAT rate and VAT amount; the A4 layout with header, window address, number and date, item table, the small-business note, closing line and footer; German date and amount formats. | [REQ-005](requirements.md#req-005), [REQ-008](requirements.md#req-008), [REQ-009](requirements.md#req-009) (invoice), [REQ-017](requirements.md#req-017), [REQ-018](requirements.md#req-018), [REQ-030](requirements.md#req-030) | The PDF as a picture and as a file; the test result for the embedded font |
+| 1.2 Item line and fee | The item line from a template and the [gig data](glossary.md#gig-data), with both dates for a gig past midnight; the fee from an hourly rate to the minute. | [REQ-006](requirements.md#req-006), [REQ-007](requirements.md#req-007), [REQ-048](requirements.md#req-048) (calculation) | PDFs of three invented gigs: an evening gig, a gig past midnight, an hourly gig from 23:00 to 05:30 |
+
+- Requirements: [REQ-005](requirements.md#req-005) to [REQ-009](requirements.md#req-009), [REQ-017](requirements.md#req-017), [REQ-018](requirements.md#req-018), [REQ-030](requirements.md#req-030), [REQ-048](requirements.md#req-048)
+- Resolves: nothing ([OPEN-G](requirements.md#open-g) is recorded; this phase only tests its fallback)
+- Needs: nothing
+
+### Phase 2: Profile and stored data
+
+Where the data lives, and the first screens that fill it.
+The requirements put the [profile](glossary.md#profile) setup here: on first start, the app leads through it before the list ([REQ-046](requirements.md#req-046)).
+An invoice can only be refused for a missing detail once a profile exists ([REQ-016](requirements.md#req-016)).
+The setup also gives this phase something Thomas can see.
+
+| Slice | Delivers | Requirements | What Thomas sees |
+|---|---|---|---|
+| 2.1 Profile on first start | The setup on first start, stored in [DataStore](glossary.md#datastore): name, stage name, address, contact, one of the three tax numbers, bank details. The settings with the switches, the email templates and the file-name scheme. The PDF of Phase 1 now uses the stored profile. | [REQ-046](requirements.md#req-046) (first start), [REQ-010](requirements.md#req-010), [REQ-005](requirements.md#req-005) (i), [REQ-016](requirements.md#req-016) (profile) | Screenshots of the setup, including the message for a missing tax number; an APK |
+| 2.2 Database and counter | [Room](glossary.md#room) tables for invoices, issued numbers, [venues](glossary.md#venue) and [clients](glossary.md#client); the next [invoice number](glossary.md#invoice-number) per year; a test that an older database still opens. | [REQ-012](requirements.md#req-012), [REQ-030](requirements.md#req-030) (stored) | The tests by name, as a plain-English list; no new screen |
+| 2.3 Backup, export, delete | Android's backup with the database and settings but without the PDF copies; export to one JSON file and import; deleting all data. | [REQ-025](requirements.md#req-025), [REQ-041](requirements.md#req-041), [REQ-042](requirements.md#req-042) (delete all) | A sample export file of invented data; the try-it path export, uninstall, reinstall, import |
+
+- Requirements: [REQ-005](requirements.md#req-005), [REQ-010](requirements.md#req-010), [REQ-012](requirements.md#req-012), [REQ-016](requirements.md#req-016), [REQ-025](requirements.md#req-025), [REQ-030](requirements.md#req-030), [REQ-041](requirements.md#req-041), [REQ-042](requirements.md#req-042), [REQ-046](requirements.md#req-046)
+- Resolves: nothing
+- Needs: nothing
+
+### Phase 3: Invoice flow
+
+The form, the one button and everything after it, as decided in [OPEN-I](requirements.md#open-i).
+At the end of this phase a test build makes a complete invoice: form, preview, save dialog, email.
+The list on the start screen shows the new invoice in this phase already, because the app returns to it after saving ([REQ-046](requirements.md#req-046)).
+Opening an entry comes in Phase 4.
+
+| Slice | Delivers | Requirements | What Thomas sees |
+|---|---|---|---|
+| 3.1 The form | Venue field with known venues, most recent first; city and client fields for a new venue; event name, date and times with their defaults; the item line, editable by tapping it; the invoice date. | [REQ-014](requirements.md#req-014), [REQ-011](requirements.md#req-011) (new venue), [REQ-013](requirements.md#req-013), [REQ-015](requirements.md#req-015) (date), [REQ-006](requirements.md#req-006) (editing) | Screenshots of the form empty, with a known venue and with a new venue |
+| 3.2 Number and fee | The number field, checked while typing; flat fee or hourly rate with the calculated fee and the "keep for this venue" box; the input checks. | [REQ-038](requirements.md#req-038), [REQ-048](requirements.md#req-048) (form), [REQ-016](requirements.md#req-016) | Screenshots of each error message under its field |
+| 3.3 Preview and save | The preview while its switch is on; Android's save dialog with the proposed file name; abendkasse's own copy; a cancelled save uses no number; the retention notice on the first save; the new invoice in the list. | [REQ-047](requirements.md#req-047), [REQ-019](requirements.md#req-019), [REQ-020](requirements.md#req-020), [REQ-021](requirements.md#req-021) (notice), [REQ-033](requirements.md#req-033) (rows), [REQ-027](requirements.md#req-027) | Screenshots of the preview and the list; the try-it path to save a test invoice into a Drive folder |
+| 3.4 Email and shortcuts | Android's email step with recipient, subject, body and the PDF attached; the client's email address; pre-filling from the last invoice per venue by switch; "Neue Rechnung" on a long press of the app icon. | [REQ-022](requirements.md#req-022), [REQ-023](requirements.md#req-023), [REQ-015](requirements.md#req-015) (pre-fill), [REQ-046](requirements.md#req-046) (shortcut), [REQ-001](requirements.md#req-001) | The try-it path from the gig data to an open Gmail draft, sent to Thomas himself |
+
+- Requirements: [REQ-001](requirements.md#req-001), [REQ-006](requirements.md#req-006), [REQ-011](requirements.md#req-011), [REQ-013](requirements.md#req-013) to [REQ-016](requirements.md#req-016), [REQ-019](requirements.md#req-019) to [REQ-023](requirements.md#req-023), [REQ-027](requirements.md#req-027), [REQ-033](requirements.md#req-033), [REQ-038](requirements.md#req-038), [REQ-046](requirements.md#req-046) to [REQ-048](requirements.md#req-048)
+- Resolves: nothing
+- Needs: nothing
+
+### Phase 4: List, correction and Word export
+
+What happens to an invoice after it is sent, and the upkeep of venues and clients.
+Editing and deleting venues and clients sit here because they need the list and the form to exist.
+
+| Slice | Delivers | Requirements | What Thomas sees |
+|---|---|---|---|
+| 4.1 Opening an invoice | Tapping an entry opens its PDF from abendkasse's own copy, with "send again" and "save again" below it. | [REQ-033](requirements.md#req-033) | Screenshots of an opened invoice and its actions |
+| 4.2 Correcting the latest invoice | Correct and regenerate the most recent invoice, under the same number by default or under the next one. | [REQ-039](requirements.md#req-039) | The PDF before and after a correction; the list in both cases |
+| 4.3 Word export | The `.docx` filled from the template, saved through the save dialog. | [REQ-043](requirements.md#req-043) | The Word file next to the PDF of the same invented invoice; the try-it path to open it in Word on the laptop |
+| 4.4 Venues and clients | Editing a venue (name, city, client, hourly rate) and a client (name, address, email); deleting either while their invoices stay in the list. | [REQ-011](requirements.md#req-011) (editing), [REQ-042](requirements.md#req-042) (deleting) | Screenshots of the edit screens; the list after deleting a venue |
+
+- Requirements: [REQ-011](requirements.md#req-011), [REQ-033](requirements.md#req-033), [REQ-039](requirements.md#req-039), [REQ-042](requirements.md#req-042), [REQ-043](requirements.md#req-043)
+- Resolves: nothing
+- Needs: nothing
+
+### Phase 5: Signed release
+
+The release pipeline comes last (decided by Thomas, 17 December 2026).
+Until then, every APK is a test build signed with a throwaway debug key.
+Moving from a test build to the signed release means reinstalling, which loses the test data unless it is exported first ([REQ-025](requirements.md#req-025)).
+So Thomas's real invoices start with v0.1.0.
+Before this phase, Thomas generates abendkasse's signing key and backs it up, as for Skip the Fluff.
+
+| Slice | Delivers | Requirements | What Thomas sees |
+|---|---|---|---|
+| 5.1 Signed release in CI | The release job from Skip the Fluff: build and sign the APK when a release is created, in a `release` environment that needs Thomas's approval. | [REQ-028](requirements.md#req-028) | A test release on the GitHub releases page; the approval step |
+| 5.2 README and notices | The README's privacy note, the statement that abendkasse is not tax advice, in the README and in the app, and the retention notice in the documentation. | [REQ-042](requirements.md#req-042) (note), [REQ-032](requirements.md#req-032), [REQ-021](requirements.md#req-021) (documentation) | The README; a screenshot of the notice in the app |
+
+- Requirements: [REQ-021](requirements.md#req-021), [REQ-028](requirements.md#req-028), [REQ-032](requirements.md#req-032), [REQ-042](requirements.md#req-042)
+- Resolves: nothing
+- Needs: nothing
+
+### First release (v0.1.0)
+
+v0.1.0 is the first signed release, published on the GitHub releases page with Thomas's approval.
+It covers sections 1 to 9 of the requirements for Thomas's case: one DJ under the [small-business rule](glossary.md#small-business-rule) ([REQ-002](requirements.md#req-002)).
+Thomas installs it and makes his own invoices with it from then on, instead of his Word template.
+
+Not in it: everything [REQ-004](requirements.md#req-004) leaves out and section 10 lists, such as search, VAT, a rounding rule for hourly fees or a fixed Drive folder.
+
+## Open decisions by phase
+
+None remain.
+Every open decision in the requirements is resolved or recorded ([section 11](requirements.md#open-decisions)).
+A decision that comes up while building a slice is added there first, with a **Needed by** note that names its phase.
+
+| Decision | Needed before |
+|---|---|
+| none | — |
