@@ -1,5 +1,5 @@
 # abendkasse: Verifiable Product Requirements
-Version: 0.14 draft | 17 December 2026
+Version: 0.15 draft | 17 December 2026
 
 **Status:**
 
@@ -414,7 +414,7 @@ abendkasse SHALL NOT have permission to use the network.
 It SHALL contain no analytics or tracking.
 The repository, its examples and its tests SHALL use invented data only.
 
-- **Acceptance:** the merged manifest of every [APK](glossary.md#apk), the app's manifest together with those of all its libraries, asks for no internet permission.
+- **Acceptance:** the [merged manifest](glossary.md#merged-manifest) of every [APK](glossary.md#apk), the app's manifest together with those of all its libraries, asks for no internet permission.
   A CI check fails the build otherwise ([ADR-0002](adr/0002-native-android-app-structure-and-build.md), point 8).
   Android's app info cannot show this: it lists only the permissions a user can allow or refuse, never the internet permission.
 - **Rationale:** invoices hold the performer's bank details, tax number and address.
@@ -642,3 +642,4 @@ Git has every earlier wording.
 | 0.12 | 17 Dec 2026 | Legal check | Resolved [OPEN-F](#open-f) with the [legal check](spikes/2026-12-17-legal-check.md). Tax number, VAT ID or small-business ID mandatory ([REQ-005](#req-005)). Note names the exemption ([REQ-008](#req-008)). |
 | 0.13 | 17 Dec 2026 | Click dummy | Tapping an invoice in the list opens its PDF, with the actions below it ([REQ-033](#req-033)). |
 | 0.14 | 17 Dec 2026 | Slice 0.1 | [REQ-024](#req-024)'s acceptance checks the merged manifest in CI. Android's app info does not list the internet permission. |
+| 0.15 | 17 Dec 2026 | Slice 0.2 | Editorial: the first use of *merged manifest* links the glossary, as the docs check asks. No requirement changed. |

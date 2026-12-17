@@ -39,7 +39,7 @@ flowchart LR
 ```
 
 1. **Kotlin, Gradle, one module, as in Skip the Fluff.** As its [record on structure and build](https://github.com/thomaswening/skip-the-fluff/blob/main/docs/adr/0006-structure-and-build.md) describes: one Gradle module `app/`, one package per building block under `io.github.thomaswening.abendkasse`, library versions in `gradle/libs.versions.toml`, built on Microsoft OpenJDK 21.
-   Architecture tests with Konsist check the few dependency rules, above all that nothing uses the network.
+   Architecture tests with [Konsist](../glossary.md#konsist) check the few dependency rules, above all that nothing uses the network.
    The application ID `io.github.thomaswening.abendkasse` never changes.
 2. **Screens in Jetpack Compose.** Compose describes screens in Kotlin code, roughly what XAML does in markup.
    It is Google's recommended way to build Android screens.
@@ -60,9 +60,9 @@ flowchart LR
    Sending opens Android's send step (`ACTION_SEND`) with recipient, subject, body and the PDF attached, handed over through a `FileProvider`.
    Both are like `Process.Start` with a verb: Android picks the app.
 8. **No network permission.** The manifest declares no `INTERNET` permission.
-   A CI check fails the build if the merged manifest of the [APK](../glossary.md#apk) contains it ([REQ-024](../requirements.md#req-024)).
+   A CI check fails the build if the [merged manifest](../glossary.md#merged-manifest) of the [APK](../glossary.md#apk) contains it ([REQ-024](../requirements.md#req-024)).
 9. **Android 10 and later.** `minSdk` is 29, as in Skip the Fluff's [record on the minimum Android version](https://github.com/thomaswening/skip-the-fluff/blob/main/docs/adr/0004-minimum-android-10.md).
-10. **Pictures as evidence in every pull request.** CI renders the changed Compose screens to images on the build machine, without a phone, using Roborazzi screenshot tests.
+10. **Pictures as evidence in every pull request.** CI renders the changed Compose screens to images on the build machine, without a phone, using [Roborazzi](../glossary.md#roborazzi) screenshot tests.
     A test generates the invoice PDF from invented data.
     Both are attached to the CI run and shown in the pull request's demo report.
 11. **Releases as in Skip the Fluff.** A GitHub Actions job builds and signs the APK when a release is created, in a `release` environment that needs Thomas's approval.

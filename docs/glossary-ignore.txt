@@ -15,3 +15,5 @@ XAML  # .NET UI markup, used only for comparison
 JSON  # general computing vocabulary
 XML  # general computing vocabulary
 POI  # part of the library name Apache POI
+SDK  # general computing vocabulary, used in "Android SDK"
+UTC  # time standard, used only in "06:00 UTC"

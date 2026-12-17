@@ -17,6 +17,7 @@ The SDK's folder goes into `local.properties` (`sdk.dir=...`), which Android Stu
 | Every test that runs without a phone | `./gradlew testDebugUnitTest` |
 | Invoice PDF test on a connected phone or emulator | `./tools/run-invoice-pdf-test.sh` |
 | Install the test build on a connected phone | `./gradlew installDebug` |
+| Docs check, with the code globs of `docs-check.yml` | `python tools/check_docs.py . --base origin/main` |
 
 The screenshots land in `app/build/outputs/roborazzi/`, the PDF in `app/build/outputs/invoice-pdf/`.
 
@@ -128,3 +129,29 @@ If one is there, it prints `A download failed. Running Gradle once more in 60 se
 
 **When it fails anyway:** the second run failed too.
 If its message is a download message again, rerun the job later from the run's page ("Re-run failed jobs").
+
+## Docs check
+
+`tools/check_docs.py` checks the documents, and the requirement IDs and `docs/` links in the Kotlin code and tests, on every pull request (`.github/workflows/docs-check.yml`) and on `main` every Monday (`.github/workflows/docs-weekly.yml`).
+It is a copy from Thomas's claude-config, whose `skills/project-docs/references/docs-check.md` documents every rule and fix for the version that `head -1 tools/check_docs.py` names.
+
+### Weekly external-link check
+
+Every Monday at 06:00 UTC, `docs-weekly.yml` runs `tools/check_docs.py --main` on `main`.
+Then [lychee](https://github.com/lycheeverse/lychee) follows every external link in `README.md` and `docs/`.
+A failure blocks nothing.
+It opens the issue "Weekly docs check failed", or comments on the one still open.
+
+**Rule: every external link answers with a success status within 60 seconds, unless [lychee.toml](../lychee.toml) excludes it.**
+Cited pages move or vanish without anyone changing the repository.
+Some sites refuse automated requests although the page is there.
+Those are excluded by pattern in `lychee.toml`, each with the reason and the date it was checked by hand.
+
+| Link | Result | Why |
+|---|---|---|
+| a page that answers 200, also after a redirect | accepted | |
+| a page that answers 404, or a host that stays unreachable | reported | the link is broken |
+| `https://github.com/…` | accepted | the workflow passes a token, so GitHub's limit for anonymous requests does not apply |
+| a host that times out or answers 5xx once | reported that week | a lasting breakage must still be found |
+
+No site is excluded yet.
