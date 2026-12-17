@@ -6,8 +6,10 @@ If a decision changes, a new record supersedes the old one.
 The old one's status is updated to point to it.
 
 Status values: **Proposed** (direction chosen, not yet validated), **Accepted**, **Rejected** (proposed, then dropped before it was accepted), **Superseded by ADR-NNNN**.
-A rejected record stays, with the reason, so that its question is not asked again from scratch.
-Each record is proposed in its own pull request and accepted by merging it, so `main` holds only accepted records.
+Each record is proposed in its own pull request and accepted by merging it.
+A proposal dropped in its pull request is closed unmerged and never reaches `main`.
+A record already on `main` that is dropped before it was accepted is marked Rejected, with the reason, so that its question is not asked again from scratch.
+[ADR-0001](0001-share-on-phones-gmail-compose-on-computers.md) is the one such case: it was merged as Proposed before this rule.
 
 A record that settles an open decision of [requirements.md](../requirements.md) names it in its title and links it.
 The decision's entry in the requirements points back here.
