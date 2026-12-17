@@ -60,6 +60,13 @@ Example: `2026-003`.
 
 <a id="jetpack-compose"></a>**Jetpack Compose** *(engineering)*: Android's toolkit for drawing screens in Kotlin code, roughly what XAML does in markup.
 
+<a id="konsist"></a>**Konsist** *(engineering)*: a library that reads Kotlin source code in a test and checks rules about it, comparable to ArchUnitNET in .NET.
+Example: a test that fails if any file imports `java.net`.
+
+<a id="merged-manifest"></a>**merged manifest** *(engineering)*: the app's manifest after the build has merged in the manifests of every library, as it goes into the [APK](#apk).
+The manifest lists, among other things, the permissions the app asks for.
+Example: a library that needs the network adds `INTERNET` to the merged manifest, though the app's own manifest does not have it.
+
 <a id="number-range"></a>**number range** (Nummernkreis) *(domain)*: a series of invoice numbers, each issued once.
 German law allows any number of them, for example one per year.
 Example: `2026-001`, `2026-002`, … is the range for 2026.
@@ -84,6 +91,12 @@ Example: abendkasse, opened once from GitHub Pages and added to the phone's home
 A cross-check for layout and content, not a specification.
 
 - Defined in: [requirements.md](requirements.md#reference-invoice)
+
+<a id="robolectric"></a>**Robolectric** *(engineering)*: a library that simulates Android on the build machine, so that tests of Android code run without a phone.
+It does not have all of Android: drawing a PDF, for example, needs a phone or an emulator.
+
+<a id="roborazzi"></a>**Roborazzi** *(engineering)*: a library that draws a screen inside [Robolectric](#robolectric) and saves it as a picture.
+abendkasse uses the pictures as the screenshots of each pull request's demo report.
 
 <a id="room"></a>**Room** *(engineering)*: Android's library for an SQLite database on the phone, comparable to Entity Framework Core.
 abendkasse keeps invoices, venues and clients in it.

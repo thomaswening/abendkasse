@@ -1,0 +1,14 @@
+# Gradle and Android Studio
+.gradle/
+.kotlin/
+build/
+local.properties
+.idea/
+*.iml
+
+# Keystores, so that the release key can never be committed by mistake. The shared debug key is the
+# one exception (app/build.gradle.kts, signingConfigs).
+*.p12
+*.jks
+*.keystore
+!app/debug.keystore

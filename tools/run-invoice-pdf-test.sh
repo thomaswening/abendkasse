@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+# Runs the invoice PDF test on the connected phone or emulator and copies the PDF it wrote into
+# app/build/outputs/invoice-pdf/. What it checks and what to do when it fails:
+# https://github.com/thomaswening/abendkasse/blob/main/docs/development.md#invoice-pdf
+set -euo pipefail
+
+readonly APP_ID="io.github.thomaswening.abendkasse.debug"
+readonly TEST_RUNNER="$APP_ID.test/androidx.test.runner.AndroidJUnitRunner"
+readonly PDF_ON_DEVICE="/sdcard/Android/data/$APP_ID/files/placeholder-invoice.pdf"
+readonly OUTPUT_FOLDER="app/build/outputs/invoice-pdf"
+
+./gradlew installDebug installDebugAndroidTest --console=plain
+
+# User 0 is the phone's main user. Without it, a phone with a second profile (a work profile, Samsung's
+# Secure Folder) refuses to run the tests.
+report=$(adb shell am instrument -w --user 0 "$TEST_RUNNER")
+echo "$report"
+
+# am instrument exits with 0 even when a test fails, so its report decides.
+if ! grep -q "^OK (" <<<"$report"; then
+  echo "The invoice PDF test failed. Its report is above." >&2
+  exit 1
+fi
+
+mkdir -p "$OUTPUT_FOLDER"
+adb pull "$PDF_ON_DEVICE" "$OUTPUT_FOLDER/"

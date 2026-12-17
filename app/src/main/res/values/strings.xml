@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Every text of the app's screens, in German (REQ-009). A later release adds English as
+    values-en/strings.xml next to this file.
+-->
+<resources>
+    <string name="app_name">abendkasse</string>
+
+    <!-- Start screen -->
+    <string name="start_no_invoices">Noch keine Rechnungen</string>
+    <string name="start_new_invoice">Neue Rechnung</string>
+</resources>
