@@ -1,5 +1,5 @@
 # abendkasse: Verifiable Product Requirements
-Version: 0.12 draft | 17 December 2026
+Version: 0.13 draft | 17 December 2026
 
 **Status:**
 
@@ -375,11 +375,13 @@ It SHALL say that abendkasse's own copy is not an archive.
 
 <a id="req-033"></a>**REQ-033 — Invoice list (SHALL).**
 abendkasse SHALL list the invoices it generated, newest first, with number, date, venue and fee.
-From the list, the performer SHALL be able to send an invoice again, save it again and export it as a Word document ([REQ-043](#req-043)).
+WHEN the performer taps an invoice in the list, THEN abendkasse SHALL open its PDF from abendkasse's own copy ([REQ-019](#req-019)).
+From there, the performer SHALL be able to send the invoice again, save it again and export it as a Word document ([REQ-043](#req-043)).
 The most recent invoice SHALL also be correctable from there ([REQ-039](#req-039)).
 
-- **Rationale:** re-sending and the Word export need a way to pick an invoice.
-- **Decided:** Thomas, 17 December 2026 (a simple list in the first release; search later, [REQ-045](#req-045)).
+- **Rationale:** a list entry that can be seen is expected to open.
+  Looking at the invoice also comes before re-sending it or exporting it as Word.
+- **Decided:** Thomas, 17 December 2026 (a simple list in the first release; search later, [REQ-045](#req-045)); opening an invoice by tapping it, after trying the click dummy.
 
 ## 7. Sending
 
@@ -636,3 +638,4 @@ Git has every earlier wording.
 | 0.10 | 17 Dec 2026 | Phone flow | Start screen and first start ([REQ-046](#req-046), new). Form with venue suggestions and the item line ([REQ-014](#req-014)). Pre-fill by one switch per field, fee only at first ([REQ-015](#req-015)). Switchable preview, on at first ([REQ-047](#req-047), new). A cancelled save uses no number ([REQ-019](#req-019)). Editable email templates ([REQ-022](#req-022)). Known venues listed without typing ([REQ-014](#req-014)). Number checked while typing, in the form `YYYY-NNN` ([REQ-038](#req-038)). Flat fee or hourly rate per venue ([REQ-048](#req-048), new; [REQ-011](#req-011), [REQ-016](#req-016)); rounding rule later ([REQ-049](#req-049), new). Resolved [OPEN-I](#open-i). |
 | 0.11 | 17 Dec 2026 | Design | Recorded [OPEN-G](#open-g) in [ADR-0002](adr/0002-native-android-app-structure-and-build.md). Word file with the same content and a close layout ([REQ-043](#req-043)). |
 | 0.12 | 17 Dec 2026 | Legal check | Resolved [OPEN-F](#open-f) with the [legal check](spikes/2026-12-17-legal-check.md). Tax number, VAT ID or small-business ID mandatory ([REQ-005](#req-005)). Note names the exemption ([REQ-008](#req-008)). |
+| 0.13 | 17 Dec 2026 | Click dummy | Tapping an invoice in the list opens its PDF, with the actions below it ([REQ-033](#req-033)). |
