@@ -1,6 +1,7 @@
 package io.github.thomaswening.abendkasse.invoice
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -37,7 +38,7 @@ class InvoiceLayoutTest {
     @Test
     fun `the page names the performer with their address`() {
         // Act
-        val page = layOutInvoice(INVENTED_INVOICE, FAKE_MEASURER)
+        val page = layOutInvoice(PAST_MIDNIGHT_GIG_INVOICE, FAKE_MEASURER)
 
         // Assert
         assertTrue(pageText(page).contains("Max Mustermann (DJ Example) Musterstraße 12 20095 Hamburg"))
@@ -47,7 +48,7 @@ class InvoiceLayoutTest {
     @Test
     fun `the page names the client with their address`() {
         // Act
-        val page = layOutInvoice(INVENTED_INVOICE, FAKE_MEASURER)
+        val page = layOutInvoice(PAST_MIDNIGHT_GIG_INVOICE, FAKE_MEASURER)
 
         // Assert
         assertTrue(pageText(page).contains("Example Events GmbH Beispielweg 5 50667 Köln"))
@@ -57,37 +58,57 @@ class InvoiceLayoutTest {
     @Test
     fun `the info block shows the invoice number and the invoice date`() {
         // Act
-        val page = layOutInvoice(INVENTED_INVOICE, FAKE_MEASURER)
+        val page = layOutInvoice(PAST_MIDNIGHT_GIG_INVOICE, FAKE_MEASURER)
 
         // Assert
-        assertEquals(listOf("2026-001", "21.09.2026"), valuesBeside(page, InvoiceTexts.NUMBER_LABEL, InvoiceTexts.INVOICE_DATE_LABEL))
+        assertEquals(listOf("2026-002", "21.09.2026"), valuesBeside(page, InvoiceTexts.NUMBER_LABEL, InvoiceTexts.INVOICE_DATE_LABEL))
     }
 
     /** [REQ-005](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-005) (e) and (f) */
     @Test
     fun `the item line describes the service with its date`() {
         // Act
-        val page = layOutInvoice(INVENTED_INVOICE, FAKE_MEASURER)
+        val page = layOutInvoice(PAST_MIDNIGHT_GIG_INVOICE, FAKE_MEASURER)
 
         // Assert
-        assertTrue(pageText(page).contains(INVENTED_INVOICE.itemDescription))
+        assertTrue(pageText(page).contains(PAST_MIDNIGHT_GIG_INVOICE.itemDescription))
     }
 
     /** [REQ-005](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-005) (g), [REQ-008](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-008) */
     @Test
     fun `the only amounts on the page are the fee and the same fee as the total`() {
         // Act
-        val page = layOutInvoice(INVENTED_INVOICE, FAKE_MEASURER)
+        val page = layOutInvoice(PAST_MIDNIGHT_GIG_INVOICE, FAKE_MEASURER)
 
         // Assert
         assertEquals(listOf("250,00 EUR", "250,00 EUR"), euroAmounts(page))
+    }
+
+    /** [REQ-048](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-048) */
+    @Test
+    fun `an hourly gig's invoice shows the calculated fee as its amounts`() {
+        // Act
+        val page = layOutInvoice(HOURLY_GIG_INVOICE, FAKE_MEASURER)
+
+        // Assert
+        assertEquals(listOf("325,00 EUR", "325,00 EUR"), euroAmounts(page))
+    }
+
+    /** [REQ-048](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-048) */
+    @Test
+    fun `an hourly gig's invoice does not show the hourly rate`() {
+        // Act
+        val page = layOutInvoice(HOURLY_GIG_INVOICE, FAKE_MEASURER)
+
+        // Assert
+        assertFalse(pageText(page).contains(formatEuro(HOURLY_RATE.rateCents)))
     }
 
     /** [REQ-008](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-008) */
     @Test
     fun `the total line shows the fee`() {
         // Act
-        val page = layOutInvoice(INVENTED_INVOICE, FAKE_MEASURER)
+        val page = layOutInvoice(PAST_MIDNIGHT_GIG_INVOICE, FAKE_MEASURER)
 
         // Assert
         assertEquals(listOf("250,00 EUR"), valuesBeside(page, InvoiceTexts.TOTAL_LABEL))
@@ -97,7 +118,7 @@ class InvoiceLayoutTest {
     @Test
     fun `the page carries the small-business note word for word`() {
         // Act
-        val page = layOutInvoice(INVENTED_INVOICE, FAKE_MEASURER)
+        val page = layOutInvoice(PAST_MIDNIGHT_GIG_INVOICE, FAKE_MEASURER)
 
         // Assert
         assertTrue(pageText(page).contains("Gemäß § 19 UStG wird keine Umsatzsteuer berechnet (Steuerbefreiung für Kleinunternehmer)."))
@@ -107,7 +128,7 @@ class InvoiceLayoutTest {
     @Test
     fun `the footer shows the tax number under its label`() {
         // Act
-        val page = layOutInvoice(INVENTED_INVOICE, FAKE_MEASURER)
+        val page = layOutInvoice(PAST_MIDNIGHT_GIG_INVOICE, FAKE_MEASURER)
 
         // Assert
         assertEquals(listOf("Steuernummer:", "12/345/67890"), footerTexts(page).takeLast(2))
@@ -117,7 +138,7 @@ class InvoiceLayoutTest {
     @Test
     fun `the footer shows the bank details`() {
         // Act
-        val page = layOutInvoice(INVENTED_INVOICE, FAKE_MEASURER)
+        val page = layOutInvoice(PAST_MIDNIGHT_GIG_INVOICE, FAKE_MEASURER)
 
         // Assert
         assertTrue(footerTexts(page).contains("IBAN: DE89 3704 0044 0532 0130 00"))
@@ -127,7 +148,7 @@ class InvoiceLayoutTest {
     @Test
     fun `the header shows the performer's stage name in large type`() {
         // Act
-        val page = layOutInvoice(INVENTED_INVOICE, FAKE_MEASURER)
+        val page = layOutInvoice(PAST_MIDNIGHT_GIG_INVOICE, FAKE_MEASURER)
 
         // Assert
         assertEquals(TextStyle.STAGE_NAME, runOf(page, "DJ Example").style)
@@ -137,7 +158,7 @@ class InvoiceLayoutTest {
     @Test
     fun `the client's address sits in the window of a DIN 5008 envelope`() {
         // Act
-        val page = layOutInvoice(INVENTED_INVOICE, FAKE_MEASURER)
+        val page = layOutInvoice(PAST_MIDNIGHT_GIG_INVOICE, FAKE_MEASURER)
 
         // Assert
         assertEquals(emptyList<PageElement.TextRun>(), clientAddressOutsideWindow(page))
@@ -147,7 +168,7 @@ class InvoiceLayoutTest {
     @Test
     fun `everything fits on one A4 page`() {
         // Act
-        val page = layOutInvoice(INVENTED_INVOICE, FAKE_MEASURER)
+        val page = layOutInvoice(PAST_MIDNIGHT_GIG_INVOICE, FAKE_MEASURER)
 
         // Assert
         assertEquals(emptyList<PageElement>(), elementsOutsidePage(page))
@@ -156,7 +177,7 @@ class InvoiceLayoutTest {
     @Test
     fun `a long item line wraps inside the description column`() {
         // Arrange
-        val invoice = INVENTED_INVOICE.copy(itemDescription = LONG_ITEM_DESCRIPTION)
+        val invoice = PAST_MIDNIGHT_GIG_INVOICE.copy(itemDescription = LONG_ITEM_DESCRIPTION)
 
         // Act
         val page = layOutInvoice(invoice, FAKE_MEASURER)
@@ -168,7 +189,7 @@ class InvoiceLayoutTest {
     @Test
     fun `a wrapped item line keeps every word`() {
         // Arrange
-        val invoice = INVENTED_INVOICE.copy(itemDescription = LONG_ITEM_DESCRIPTION)
+        val invoice = PAST_MIDNIGHT_GIG_INVOICE.copy(itemDescription = LONG_ITEM_DESCRIPTION)
 
         // Act
         val page = layOutInvoice(invoice, FAKE_MEASURER)
@@ -201,8 +222,8 @@ class InvoiceLayoutTest {
         textRuns(page).filter { run -> run.topMm > FOOTER_RULE_MM }.map { run -> run.content }
 
     private fun clientAddressOutsideWindow(page: List<PageElement>): List<PageElement.TextRun> {
-        val address = INVENTED_INVOICE.client.address
-        val addressLines = listOf(INVENTED_INVOICE.client.name, address.street, "${address.postalCode} ${address.city}")
+        val address = PAST_MIDNIGHT_GIG_INVOICE.client.address
+        val addressLines = listOf(PAST_MIDNIGHT_GIG_INVOICE.client.name, address.street, "${address.postalCode} ${address.city}")
         return addressLines.map { line -> runOf(page, line) }.filterNot { run -> isInWindow(run) }
     }
 
