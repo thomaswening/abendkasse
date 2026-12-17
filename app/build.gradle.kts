@@ -111,7 +111,8 @@ androidComponents {
             mergedManifest.set(variant.artifacts.get(SingleArtifact.MERGED_MANIFEST))
             report.set(layout.buildDirectory.file("reports/manifest-check/${variant.name}.txt"))
         }
-        tasks.matching { task -> task.name == "assemble$variantName" }.configureEach { dependsOn(manifestCheck) }
+        // On the packaging task, not on assemble: installDebug packages an APK without running assemble.
+        tasks.matching { task -> task.name == "package$variantName" }.configureEach { dependsOn(manifestCheck) }
         tasks.named("check") { dependsOn(manifestCheck) }
     }
 }

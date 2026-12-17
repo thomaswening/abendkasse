@@ -50,7 +50,7 @@ The rounded boxes are the files each job attaches to the run, under "Artifacts" 
 Without the permission, Android refuses every network connection of the app, even one a library makes by mistake.
 The merged manifest is checked, not `app/src/main/AndroidManifest.xml`, because a library can add the permission to it.
 
-The Gradle task `checkDebugManifestHasNoInternet` (job `apk`) runs before the APK is built.
+The Gradle task `checkDebugManifestHasNoInternet` runs before any APK is packaged: in job `apk`, in job `invoice-pdf` and in `installDebug` on a computer.
 It reads every `uses-permission` in the merged manifest and fails with:
 
 ```text
