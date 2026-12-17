@@ -68,4 +68,24 @@ class FeeTest {
         // Assert
         assertEquals(1L, cents)
     }
+
+    /** [REQ-048](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-048) */
+    @Test
+    fun `50 EUR an hour from 23-00 to 05-30 on the night the clocks go forward is 275 EUR`() {
+        // Act
+        val cents = HOURLY_RATE.centsFor(CLOCKS_FORWARD_GIG)
+
+        // Assert
+        assertEquals(27_500L, cents)
+    }
+
+    /** [REQ-048](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-048) */
+    @Test
+    fun `50 EUR an hour from 23-00 to 05-30 on the night the clocks go back is 375 EUR`() {
+        // Act
+        val cents = HOURLY_RATE.centsFor(CLOCKS_BACK_GIG)
+
+        // Assert
+        assertEquals(37_500L, cents)
+    }
 }

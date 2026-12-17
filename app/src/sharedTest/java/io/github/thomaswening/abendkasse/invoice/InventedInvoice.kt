@@ -70,6 +70,18 @@ internal val HOURLY_GIG = Gig(
     end = LocalTime.of(5, 30),
 )
 
+/**
+ * The hourly gig's clock times on the night the clocks go forward in Germany, 29 March 2026 at 02:00, so that
+ * 5,5 hours pass.
+ */
+internal val CLOCKS_FORWARD_GIG = HOURLY_GIG.copy(date = LocalDate.of(2026, 3, 28))
+
+/**
+ * The hourly gig's clock times on the night the clocks go back in Germany, 25 October 2026 at 03:00, so that
+ * 7,5 hours pass.
+ */
+internal val CLOCKS_BACK_GIG = HOURLY_GIG.copy(date = LocalDate.of(2026, 10, 24))
+
 /** 50,00 EUR an hour, the rate of the example in REQ-048. */
 internal val HOURLY_RATE = Fee.Hourly(rateCents = 5_000)
 

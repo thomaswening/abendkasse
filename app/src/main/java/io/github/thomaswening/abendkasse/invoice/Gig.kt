@@ -3,6 +3,14 @@ package io.github.thomaswening.abendkasse.invoice
 import java.time.Duration
 import java.time.LocalDate
 import java.time.LocalTime
+import java.time.ZoneId
+
+/**
+ * The time zone the gig's clock times are read in. abendkasse serves performers in Germany
+ * ([REQ-002](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-002)), and a fixed zone
+ * keeps the fee the same whatever time zone the phone is set to.
+ */
+private val GIG_TIME_ZONE: ZoneId = ZoneId.of("Europe/Berlin")
 
 /**
  * The [gig data](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#gig-data) that the
@@ -33,8 +41,9 @@ internal data class Gig(
     /**
      * How long the gig lasts, from [start] to [end], to the minute and without rounding
      * ([REQ-048](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-048)).
-     * Taken from the dates and times alone, so a change to or from summer time that night does not count.
+     * It is the time that passed, not the difference of the clock times: on the night the clocks go forward,
+     * 23:00 to 05:30 lasts 5,5 hours, on the night they go back 7,5 hours. Decided by Thomas, 17 December 2026.
      */
     val length: Duration
-        get() = Duration.between(date.atTime(start), endDate.atTime(end))
+        get() = Duration.between(date.atTime(start).atZone(GIG_TIME_ZONE), endDate.atTime(end).atZone(GIG_TIME_ZONE))
 }

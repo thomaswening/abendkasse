@@ -64,4 +64,24 @@ class GigTest {
         // Assert
         assertEquals(Duration.ofMinutes(67), length)
     }
+
+    /** [REQ-048](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-048) */
+    @Test
+    fun `a gig through the night the clocks go forward lasts an hour less than its clock times`() {
+        // Act
+        val length = CLOCKS_FORWARD_GIG.length
+
+        // Assert
+        assertEquals(Duration.ofMinutes(330), length)
+    }
+
+    /** [REQ-048](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-048) */
+    @Test
+    fun `a gig through the night the clocks go back lasts an hour more than its clock times`() {
+        // Act
+        val length = CLOCKS_BACK_GIG.length
+
+        // Assert
+        assertEquals(Duration.ofMinutes(450), length)
+    }
 }
