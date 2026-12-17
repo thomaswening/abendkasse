@@ -147,7 +147,7 @@ The edit SHALL NOT change the template.
 <a id="req-007"></a>**REQ-007 — Gigs past midnight (SHALL).**
 IF the end time is earlier than the start time, THEN the gig SHALL be taken to end on the following day.
 The item text SHALL then name both dates.
-IF the clocks change during the gig, THEN the item text SHALL mark its start and end time as winter time ([MEZ](glossary.md#mez)) or summer time ([MESZ](glossary.md#mesz)).
+WHEN the clocks change during the gig, THEN the item text SHALL mark its start and end time as winter time ([MEZ](glossary.md#mez)) or summer time ([MESZ](glossary.md#mesz)).
 
 - **Example:** "von 23:00 Uhr MEZ bis 29.03.2026 um 05:30 Uhr MESZ" for a gig through the night the clocks go forward.
   A gig on any other night shows no such mark.
