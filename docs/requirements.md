@@ -205,7 +205,8 @@ IF a number has already been issued, or does not have the form `YYYY-NNN`, THEN 
 - **Example:** continuing from invoices written before abendkasse; or, after making `2026-004` in Word on a computer, typing `2026-005` on the phone, which then proposes `2026-006` next.
 - **Rationale:** new invoices are made only on the phone.
   The override covers the rare exception without a second device that counts.
-- **Decided:** Thomas, 17 December 2026.
+  One fixed form keeps the counting reliable.
+- **Decided:** Thomas, 17 December 2026 (including the form `YYYY-NNN` only).
 
 <a id="req-039"></a>**REQ-039 — Correcting an invoice (SHALL).**
 abendkasse SHALL let the performer correct the most recent invoice and regenerate it.
