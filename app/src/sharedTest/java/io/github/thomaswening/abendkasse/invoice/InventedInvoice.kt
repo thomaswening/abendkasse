@@ -106,6 +106,13 @@ internal val HOURLY_GIG_INVOICE = inventedInvoice(
     fee = HOURLY_RATE,
 )
 
+internal val CLOCKS_FORWARD_GIG_INVOICE = inventedInvoice(
+    number = "2026-004",
+    invoiceDate = LocalDate.of(2026, 3, 30),
+    gig = CLOCKS_FORWARD_GIG,
+    fee = HOURLY_RATE,
+)
+
 /**
  * The invoice for [gig] with the default item line and the [fee] it earns, as the form will build it.
  * The service date is the day the gig starts.

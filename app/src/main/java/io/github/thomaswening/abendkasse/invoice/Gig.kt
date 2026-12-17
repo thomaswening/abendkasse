@@ -4,6 +4,7 @@ import java.time.Duration
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
+import java.time.ZonedDateTime
 
 /**
  * The time zone the gig's clock times are read in. abendkasse serves performers in Germany
@@ -45,5 +46,28 @@ internal data class Gig(
      * 23:00 to 05:30 lasts 5,5 hours, on the night they go back 7,5 hours. Decided by Thomas, 17 December 2026.
      */
     val length: Duration
-        get() = Duration.between(date.atTime(start).atZone(GIG_TIME_ZONE), endDate.atTime(end).atZone(GIG_TIME_ZONE))
+        get() = Duration.between(startMoment, endMoment)
+
+    /**
+     * Whether the clocks change between [start] and [end], so that the item line names summer or winter time
+     * for each ([REQ-007](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-007)).
+     */
+    val spansClockChange: Boolean
+        get() = startMoment.offset != endMoment.offset
+
+    /** Whether summer time applies at the gig's start. */
+    val startsInSummerTime: Boolean
+        get() = isSummerTime(startMoment)
+
+    /** Whether summer time applies at the gig's end. */
+    val endsInSummerTime: Boolean
+        get() = isSummerTime(endMoment)
+
+    private val startMoment: ZonedDateTime
+        get() = date.atTime(start).atZone(GIG_TIME_ZONE)
+
+    private val endMoment: ZonedDateTime
+        get() = endDate.atTime(end).atZone(GIG_TIME_ZONE)
+
+    private fun isSummerTime(moment: ZonedDateTime): Boolean = moment.zone.rules.isDaylightSavings(moment.toInstant())
 }

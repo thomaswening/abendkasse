@@ -40,14 +40,14 @@ class ItemLineTemplateTest {
         val itemLine = template.fill(PAST_MIDNIGHT_GIG)
 
         // Assert
-        assertEquals("bis 20.09.2026 um 01:00", itemLine)
+        assertEquals("bis 20.09.2026 um 01:00 Uhr", itemLine)
     }
 
     /** [REQ-003](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-003) */
     @Test
     fun `another performer's template gives their own wording`() {
         // Arrange
-        val template = ItemLineTemplate("Livemusik am {Datum} ab {Beginn} Uhr im {Veranstaltungsort}, {Stadt}")
+        val template = ItemLineTemplate("Livemusik am {Datum} ab {Beginn} im {Veranstaltungsort}, {Stadt}")
 
         // Act
         val itemLine = template.fill(EVENING_GIG)
@@ -74,5 +74,44 @@ class ItemLineTemplateTest {
     fun `a misspelt placeholder is refused`() {
         // Act and assert
         assertThrows(IllegalArgumentException::class.java) { ItemLineTemplate("DJ-Tätigkeit am {Dartum}") }
+    }
+
+    /** [REQ-007](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-007) */
+    @Test
+    fun `a gig through the night the clocks go forward starts in MEZ and ends in MESZ`() {
+        // Arrange
+        val template = ItemLineTemplate("von {Beginn} bis {Ende}")
+
+        // Act
+        val itemLine = template.fill(CLOCKS_FORWARD_GIG)
+
+        // Assert
+        assertEquals("von 23:00 Uhr MEZ bis 29.03.2026 um 05:30 Uhr MESZ", itemLine)
+    }
+
+    /** [REQ-007](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-007) */
+    @Test
+    fun `a gig through the night the clocks go back starts in MESZ and ends in MEZ`() {
+        // Arrange
+        val template = ItemLineTemplate("von {Beginn} bis {Ende}")
+
+        // Act
+        val itemLine = template.fill(CLOCKS_BACK_GIG)
+
+        // Assert
+        assertEquals("von 23:00 Uhr MESZ bis 25.10.2026 um 05:30 Uhr MEZ", itemLine)
+    }
+
+    /** [REQ-007](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-007) */
+    @Test
+    fun `a gig in summer time that crosses no change names no time zone`() {
+        // Arrange
+        val template = ItemLineTemplate("von {Beginn} bis {Ende}")
+
+        // Act
+        val itemLine = template.fill(HOURLY_GIG)
+
+        // Assert
+        assertEquals("von 23:00 Uhr bis 11.10.2026 um 05:30 Uhr", itemLine)
     }
 }

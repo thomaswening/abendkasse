@@ -1,5 +1,7 @@
 package io.github.thomaswening.abendkasse.invoice
 
+import java.time.LocalTime
+
 /**
  * A placeholder in the item line's template, written in curly braces, `{Datum}`. Its name is German, because
  * the performer will edit the template in the profile.
@@ -8,12 +10,15 @@ internal enum class ItemLinePlaceholder(val placeholderName: String) {
     /** The day the gig starts, `19.09.2026`. */
     DATE("Datum"),
 
-    /** The start time, `23:00`. */
+    /**
+     * The start time, `23:00 Uhr`. On a gig through a change of the clocks it names winter or summer time,
+     * `23:00 Uhr MEZ` ([REQ-007](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-007)).
+     */
     START("Beginn"),
 
     /**
-     * The end time, `01:00`. For a gig past midnight it is preceded by the day it ends, `20.09.2026 um 01:00`,
-     * so the line names both dates
+     * The end time, `01:00 Uhr`. For a gig past midnight it is preceded by the day it ends,
+     * `20.09.2026 um 01:00 Uhr`, so the line names both dates. It names winter or summer time as [START] does
      * ([REQ-007](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-007)).
      */
     END("Ende"),
@@ -35,7 +40,7 @@ internal enum class ItemLinePlaceholder(val placeholderName: String) {
     /** What the placeholder stands for in the item line of [gig]. */
     fun valueFor(gig: Gig): String = when (this) {
         DATE -> formatGermanDate(gig.date)
-        START -> formatGermanTime(gig.start)
+        START -> clockTime(gig.start, isSummerTime = gig.startsInSummerTime, isLabelled = gig.spansClockChange)
         END -> endOf(gig)
         EVENT -> gig.eventName
         VENUE -> gig.venueName
@@ -43,8 +48,15 @@ internal enum class ItemLinePlaceholder(val placeholderName: String) {
     }
 
     private fun endOf(gig: Gig): String {
-        val endTime = formatGermanTime(gig.end)
-        return if (gig.endsNextDay) "${formatGermanDate(gig.endDate)} um $endTime" else endTime
+        val endTime = clockTime(gig.end, isSummerTime = gig.endsInSummerTime, isLabelled = gig.spansClockChange)
+        return if (gig.endsNextDay) "${formatGermanDate(gig.endDate)} ${InvoiceTexts.DATE_TIME_JOINER} $endTime" else endTime
+    }
+
+    /** `23:00 Uhr`, or `23:00 Uhr MEZ` when [isLabelled]. The time is shown as entered, even in a skipped hour. */
+    private fun clockTime(time: LocalTime, isSummerTime: Boolean, isLabelled: Boolean): String {
+        val clockTime = "${formatGermanTime(time)} ${InvoiceTexts.CLOCK_SUFFIX}"
+        val label = if (isSummerTime) InvoiceTexts.SUMMER_TIME_LABEL else InvoiceTexts.STANDARD_TIME_LABEL
+        return if (isLabelled) "$clockTime $label" else clockTime
     }
 }
 
@@ -91,7 +103,7 @@ internal data class ItemLineTemplate(val text: String) {
          * ([REQ-006](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-006), example).
          */
         val DEFAULT = ItemLineTemplate(
-            "DJ-Tätigkeit am {Datum}, von {Beginn} Uhr bis {Ende} Uhr, „{Veranstaltung}“, {Veranstaltungsort}, {Stadt}",
+            "DJ-Tätigkeit am {Datum}, von {Beginn} bis {Ende}, „{Veranstaltung}“, {Veranstaltungsort}, {Stadt}",
         )
     }
 }

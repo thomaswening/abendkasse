@@ -8,7 +8,7 @@ readonly APP_ID="io.github.thomaswening.abendkasse.debug"
 readonly TEST_RUNNER="$APP_ID.test/androidx.test.runner.AndroidJUnitRunner"
 readonly FOLDER_ON_DEVICE="/sdcard/Android/data/$APP_ID/files"
 # The PDFs InvoicePdfWriterTest writes, one per invented gig.
-readonly PDF_NAMES=(evening-gig.pdf past-midnight-gig.pdf hourly-gig.pdf)
+readonly PDF_NAMES=(evening-gig.pdf past-midnight-gig.pdf hourly-gig.pdf clocks-forward-gig.pdf)
 readonly OUTPUT_FOLDER="app/build/outputs/invoice-pdf"
 
 ./tools/gradle-with-retry.sh installDebug installDebugAndroidTest --console=plain
