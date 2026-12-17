@@ -1,0 +1,18 @@
+# Copied from claude-config, skills/project-docs/assets/lychee.toml.
+# Settings for the external-link check of the weekly docs run (.github/workflows/docs-weekly.yml).
+# lychee reads this file from the repository root. docs/development.md, "Weekly external-link
+# check", says why each exclusion is here and when to remove it.
+
+# Slow academic servers can take longer than lychee's default of 20 seconds.
+timeout = 60
+max_retries = 3
+
+# Sites that answer every automated request with 403 Forbidden, although the page is there in a
+# browser. Add one pattern per site, with a comment giving the reason and the date it was checked
+# by hand. Only for a 403 that comes back every week: a one-off timeout or 5xx is not a reason.
+# Tante's lychee.toml is the example, such as:
+#   # DOIs of APS (10.1103): doi.org redirects to the publisher, whose bot protection refuses
+#   # the request. Checked by hand on 9 November 2026.
+#   '^https://doi\.org/10\.1103/',
+exclude = [
+]
