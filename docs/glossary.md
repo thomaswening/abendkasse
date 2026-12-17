@@ -67,6 +67,16 @@ Example: a test that fails if any file imports `java.net`.
 The manifest lists, among other things, the permissions the app asks for.
 Example: a library that needs the network adds `INTERNET` to the merged manifest, though the app's own manifest does not have it.
 
+<a id="mesz"></a>**MESZ** (*mitteleuropäische Sommerzeit*) *(domain)*: Germany's summer time, two hours ahead of UTC (§ 4 EinhZeitG).
+It runs from the last Sunday in March at 02:00 to the last Sunday in October at 03:00.
+
+- See also: [MEZ](#mez)
+
+<a id="mez"></a>**MEZ** (*mitteleuropäische Zeit*) *(domain)*: Germany's legal time outside summer time, one hour ahead of UTC (§ 4 EinhZeitG).
+On the night it returns, the hour from 02:00 to 03:00 happens twice.
+
+- See also: [MESZ](#mesz)
+
 <a id="number-range"></a>**number range** (Nummernkreis) *(domain)*: a series of invoice numbers, each issued once.
 German law allows any number of them, for example one per year.
 Example: `2026-001`, `2026-002`, … is the range for 2026.

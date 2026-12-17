@@ -1,5 +1,5 @@
 # abendkasse: Verifiable Product Requirements
-Version: 0.15 draft | 17 December 2026
+Version: 0.16 draft | 17 December 2026
 
 **Status:**
 
@@ -145,11 +145,19 @@ The edit SHALL NOT change the template.
 - **Decided:** Thomas, 12 November 2026 (the editable line).
 
 <a id="req-007"></a>**REQ-007 — Gigs past midnight (SHALL).**
-IF the end time is earlier than the start time, THEN the gig SHALL be taken to end on the following day.
+WHEN the end time is earlier than the start time, THEN the gig SHALL be taken to end on the following day.
 The item text SHALL then name both dates.
+WHEN the clocks change during the gig, THEN the item text SHALL mark its start and end time as winter time ([MEZ](glossary.md#mez)) or summer time ([MESZ](glossary.md#mesz)).
 
+- **Example:** "von 23:00 Uhr MEZ bis 29.03.2026 um 05:30 Uhr MESZ" for a gig through the night the clocks go forward.
+  A gig on any other night shows no such mark.
 - **Rationale:** most club gigs end after midnight.
   The reference invoice shows such a gig.
+  On the night the clocks change, the clock times alone do not say how long the gig lasted ([REQ-048](#req-048)).
+  The marks do.
+  The law calls the two times *mitteleuropäische Zeit* and *mitteleuropäische Sommerzeit* (§ 4 [EinhZeitG](https://www.gesetze-im-internet.de/me_einhg/__4.html)).
+  MEZ and MESZ are their usual abbreviations, not the law's.
+- **Decided:** Thomas, 17 December 2026 (the marks, in the review of slice 1.2).
 
 <a id="req-008"></a>**REQ-008 — Small-business note (SHALL).**
 The invoice SHALL carry the note "Gemäß § 19 UStG wird keine Umsatzsteuer berechnet (Steuerbefreiung für Kleinunternehmer)."
@@ -281,17 +289,23 @@ The switch SHALL be on after installation.
 <a id="req-048"></a>**REQ-048 — Flat fee or hourly rate (SHALL).**
 For each invoice, the fee SHALL be either a flat fee or an hourly rate times the gig's length.
 The length SHALL be taken from the start and end time to the minute, without any rounding.
+The length SHALL be the time that passes between start and end, also on a night when the clocks change.
+The item line SHALL still show the clock times.
 WHERE the venue has an hourly rate, abendkasse SHALL pre-fill it and show the calculated fee in the form.
 The performer SHALL always be able to override it with a flat fee for this one gig.
 WHEN the performer changes the rate in the form, THEN abendkasse SHALL offer a checkbox to keep the new rate for the venue, unticked by default.
 The invoice SHALL show only the total, not the hours or the rate.
 
 - **Example:** a rate of 50,00 EUR from 23:00 to 05:30 gives 6,5 h and 325,00 EUR; the invoice shows 325,00 EUR.
+- **Example:** on the night the clocks go forward, 23:00 to 05:30 lasts 5,5 h and gives 275,00 EUR.
+  On the night they go back, it lasts 7,5 h and gives 375,00 EUR.
+  The item line says "von 23:00 Uhr bis … um 05:30 Uhr" either way.
 - **Rationale:** some clubs pay by the hour, others a flat fee.
   How the minutes past the booked end are counted is agreed with the booker before the gig, not by a fixed rule.
   So the performer enters the end time to bill, for example 05:30 after playing until 05:20, and abendkasse calculates exactly.
   A one-off deal leaves the venue's rate unchanged unless the performer ticks the box.
-- **Decided:** Thomas, 17 December 2026.
+  A change of the clocks changes neither what the performer plays nor what the club owes, so the fee follows the time played.
+- **Decided:** Thomas, 17 December 2026; the length across a change of the clocks in the review of slice 1.2, the same day.
 - **Note:** a rounding rule in the app is a later COULD ([REQ-049](#req-049)).
 
 <a id="req-016"></a>**REQ-016 — Input checks (SHALL).**
@@ -643,3 +657,4 @@ Git has every earlier wording.
 | 0.13 | 17 Dec 2026 | Click dummy | Tapping an invoice in the list opens its PDF, with the actions below it ([REQ-033](#req-033)). |
 | 0.14 | 17 Dec 2026 | Slice 0.1 | [REQ-024](#req-024)'s acceptance checks the merged manifest in CI. Android's app info does not list the internet permission. |
 | 0.15 | 17 Dec 2026 | Slice 0.2 | Editorial: the first use of *merged manifest* links the glossary, as the docs check asks. No requirement changed. |
+| 0.16 | 17 Dec 2026 | Slice 1.2 | An hourly fee follows the time that passes, also on a night when the clocks change ([REQ-048](#req-048)). The item text marks MEZ and MESZ on such a night ([REQ-007](#req-007)). |
