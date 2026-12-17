@@ -16,6 +16,7 @@ Requirements stage, not usable yet.
 The [first release](docs/glossary.md#first-release) serves German [performers](docs/glossary.md#performer) under the [small-business rule](docs/glossary.md#small-business-rule) (§19 UStG).
 
 - [Requirements](docs/requirements.md): what the first release must do, and the decisions still open.
+- [Roadmap](docs/roadmap.md): the order in which the first release is built, phase by phase.
 - [Glossary](docs/glossary.md): the terms these documents use.
 
 abendkasse is not tax advice.
