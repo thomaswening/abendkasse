@@ -13,7 +13,7 @@ internal object InvoiceTexts {
     const val INVOICE_DATE_LABEL = "Rechnungsdatum:"
     const val SERVICE_DATE_LABEL = "Leistungsdatum:"
 
-    const val SALUTATION = "Sehr geehrte Damen und Herren,"
+    const val SALUTATION = "Guten Tag,"
     const val INTRODUCTION = "für meine Leistung stelle ich Ihnen in Rechnung:"
 
     const val POSITION_HEADING = "Pos."
