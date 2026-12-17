@@ -1,5 +1,5 @@
 # abendkasse: Verifiable Product Requirements
-Version: 0.10 draft | 17 December 2026
+Version: 0.11 draft | 17 December 2026
 
 **Status:**
 
@@ -14,7 +14,7 @@ Version: 0.10 draft | 17 December 2026
   Sending is Android's own email step ([OPEN-B](#open-b)).
   The web-app route of [ADR-0001](adr/0001-share-on-phones-gmail-compose-on-computers.md) is rejected.
 - The invoice flow on the phone is settled ([OPEN-I](#open-i)): the list as start screen, one form, an optional preview, then the save dialog and the email.
-- Still open before design: how the PDF is drawn ([OPEN-G](#open-g)), settled in the [ADR](glossary.md#adr) on how the app is built.
+- How the app is built, including the PDF and the Word file, is recorded in [ADR-0002](adr/0002-native-android-app-structure-and-build.md) ([OPEN-G](#open-g)).
   Still open before the first release: the legal check ([OPEN-F](#open-f)).
 - Open decisions are collected in [section 11](#open-decisions); how the document got here is in the [revision history](#revision-history).
 
@@ -316,14 +316,14 @@ The PDF SHALL follow the reference invoice's layout on one A4 page:
 - the bank details and tax number in the footer.
 
 <a id="req-043"></a>**REQ-043 — Word document on demand (SHOULD).**
-For any invoice in the list ([REQ-033](#req-033)), the performer SHOULD be able to save a Word document (`.docx`) with the same content and layout as its PDF.
+For any invoice in the list ([REQ-033](#req-033)), the performer SHOULD be able to save a Word document (`.docx`) with the same content as its PDF and a close layout.
 The PDF SHALL stay the invoice that is sent and archived.
 
 - **Example:** a detail needs changing that the item line cannot hold.
   The performer exports the `.docx`, edits it in Word on the computer and exports a new PDF there.
 - **Rationale:** this is the workaround for working on a computer, in place of a desktop app ([REQ-044](#req-044)).
   Making it only on demand keeps fewer copies that can drift from the PDF.
-- **Decided:** Thomas, 11 November 2026 (an editable export); 17 December 2026 (SHOULD for the first release, on demand).
+- **Decided:** Thomas, 11 November 2026 (an editable export); 17 December 2026 (SHOULD for the first release, on demand, a close rather than identical layout; [ADR-0002](adr/0002-native-android-app-structure-and-build.md)).
 - **Note:** an edited copy can drift from abendkasse's own copy under the same number.
   abendkasse does not know about edits made in Word.
 
@@ -454,7 +454,7 @@ abendkasse SHALL be a native Android app.
 - **Rationale:** the app is for Thomas, who writes invoices on his phone.
   A native app stores its data reliably, saves files and hands them to Gmail through Android's own steps.
   A web app's storage can be cleared by the browser, and its sending path differed per platform ([spike](spikes/2026-11-12-share-and-pdf.md)).
-  How it is built is decided in an architecture decision record.
+  How it is built is recorded in [ADR-0002](adr/0002-native-android-app-structure-and-build.md).
 - **Decided:** Thomas, 17 December 2026 (replaces the web app decided in the intake on 11 November 2026).
 
 <a id="req-027"></a>**REQ-027 — Works offline (SHALL).**
@@ -470,7 +470,7 @@ Distribution SHALL cost nothing.
 
 - **Rationale:** Thomas installs and updates by tapping the APK on the release page.
   No app store account is needed.
-  Skip the Fluff already releases this way.
+  [Skip the Fluff](https://github.com/thomaswening/skip-the-fluff), Thomas's other Android app, already releases this way.
 - **Decided:** Thomas, 17 December 2026 (as in Skip the Fluff; replaces hosting on GitHub Pages).
 
 <a id="req-029"></a>**REQ-029 — Platform differences behind one interface, withdrawn (SHALL).**
@@ -593,9 +593,8 @@ Do the cited legal texts, as in force now, say what these requirements assume?
 <a id="open-g"></a>**OPEN-G — PDF generation on the phone.** [REQ-017](#req-017), [REQ-018](#req-018), [REQ-043](#req-043).
 How does abendkasse draw the PDF, and the Word document from the same content?
 
-- **Candidates:** (1) Android's built-in PDF drawing, with a Word document filled from a template.
-- **Candidates:** (2) a PDF library for Android or Java.
-- **Needed by:** the architecture decision record on how the app is built.
+- **Recorded** (accepted by Thomas, 17 December 2026; [ADR-0002](adr/0002-native-android-app-structure-and-build.md)): Android's built-in PDF drawing with embedded Noto Sans, PDFBox for Android as the fallback; the Word file filled from a `.docx` template.
+- **Rationale:** one A4 page with a table needs no library; a template needs no Word library on the phone.
 
 <a id="open-h"></a>**OPEN-H — Licence.** [REQ-031](#req-031).
 MIT or GPL-3.0?
@@ -629,3 +628,4 @@ Git has every earlier wording.
 | 0.8 | 13 Nov 2026 | Share and PDF spike | Resolved [OPEN-B](#open-b) as proposed in [ADR-0001](adr/0001-share-on-phones-gmail-compose-on-computers.md). Acceptance per kind of device ([REQ-014](#req-014)). Second copy as a download ([REQ-019](#req-019)). Email program chosen in the profile ([REQ-022](#req-022)). Note on the sending step ([REQ-024](#req-024)). |
 | 0.9 | 17 Dec 2026 | 3: native Android app for Thomas | Native Android app replaces the web app ([REQ-026](#req-026)); iOS out of scope ([REQ-004](#req-004)); desktop later ([REQ-044](#req-044), new). Counter only, editable ([REQ-012](#req-012), [REQ-038](#req-038)). Save dialog each time plus abendkasse's own copy ([REQ-019](#req-019), [REQ-021](#req-021)). Invoice list in the first release ([REQ-033](#req-033), moved from later releases); search later ([REQ-045](#req-045), new). Word export SHOULD, on demand ([REQ-043](#req-043)). Android's email step with the app chooser ([REQ-022](#req-022), [REQ-023](#req-023)). No network permission ([REQ-024](#req-024)). Android backup plus export file ([REQ-025](#req-025), [REQ-041](#req-041)). README privacy note instead of a website notice ([REQ-042](#req-042)). Releases as signed APKs ([REQ-028](#req-028)). Withdrew [REQ-029](#req-029). Fixed Drive folder later ([REQ-040](#req-040)). Resolved [OPEN-A](#open-a), [OPEN-B](#open-b) and [OPEN-E](#open-e) anew; method for [OPEN-F](#open-f); [OPEN-G](#open-g) recast for Android; added [OPEN-I](#open-i). |
 | 0.10 | 17 Dec 2026 | Phone flow | Start screen and first start ([REQ-046](#req-046), new). Form with venue suggestions and the item line ([REQ-014](#req-014)). Pre-fill by one switch per field, fee only at first ([REQ-015](#req-015)). Switchable preview, on at first ([REQ-047](#req-047), new). A cancelled save uses no number ([REQ-019](#req-019)). Editable email templates ([REQ-022](#req-022)). Known venues listed without typing ([REQ-014](#req-014)). Number checked while typing, in the form `YYYY-NNN` ([REQ-038](#req-038)). Flat fee or hourly rate per venue ([REQ-048](#req-048), new; [REQ-011](#req-011), [REQ-016](#req-016)); rounding rule later ([REQ-049](#req-049), new). Resolved [OPEN-I](#open-i). |
+| 0.11 | 17 Dec 2026 | Design | Recorded [OPEN-G](#open-g) in [ADR-0002](adr/0002-native-android-app-structure-and-build.md). Word file with the same content and a close layout ([REQ-043](#req-043)). |

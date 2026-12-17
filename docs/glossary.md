@@ -25,6 +25,9 @@ Example: the company that operates a club.
 - Not to be confused with: [venue](#venue)
 - Defined in: [requirements.md](requirements.md#client)
 
+<a id="datastore"></a>**DataStore** *(engineering)*: Android's store for settings and small typed data, comparable to .NET's `ApplicationSettingsBase`.
+abendkasse keeps the profile and the switches in it.
+
 <a id="ddg"></a>**DDG** (*Digitale-Dienste-Gesetz*) *(domain)*: the German Digital Services Act.
 Its §5 says which websites must carry a legal notice (*Impressum*) naming who runs them.
 Example: a shop website must; whether a free open-source project page must is checked in [OPEN-F](requirements.md#open-f).
@@ -55,6 +58,8 @@ Example: `2026-003`.
 
 - Defined in: [requirements.md](requirements.md#invoice-number)
 
+<a id="jetpack-compose"></a>**Jetpack Compose** *(engineering)*: Android's toolkit for drawing screens in Kotlin code, roughly what XAML does in markup.
+
 <a id="number-range"></a>**number range** (Nummernkreis) *(domain)*: a series of invoice numbers, each issued once.
 German law allows any number of them, for example one per year.
 Example: `2026-001`, `2026-002`, … is the range for 2026.
@@ -79,6 +84,9 @@ Example: abendkasse, opened once from GitHub Pages and added to the phone's home
 A cross-check for layout and content, not a specification.
 
 - Defined in: [requirements.md](requirements.md#reference-invoice)
+
+<a id="room"></a>**Room** *(engineering)*: Android's library for an SQLite database on the phone, comparable to Entity Framework Core.
+abendkasse keeps invoices, venues and clients in it.
 
 <a id="share-sheet"></a>**share sheet** *(engineering)*: the operating system's "Share" panel, which hands a file or text to another app the user picks.
 Example: on Android, tapping "Share" and picking Gmail opens a new email with the PDF attached.
