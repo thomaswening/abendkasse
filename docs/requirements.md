@@ -15,7 +15,8 @@ Version: 0.12 draft | 17 December 2026
   The web-app route of [ADR-0001](adr/0001-share-on-phones-gmail-compose-on-computers.md) is rejected.
 - The invoice flow on the phone is settled ([OPEN-I](#open-i)): the list as start screen, one form, an optional preview, then the save dialog and the email.
 - How the app is built, including the PDF and the Word file, is recorded in [ADR-0002](adr/0002-native-android-app-structure-and-build.md) ([OPEN-G](#open-g)).
-  The [legal check](spikes/2026-12-17-legal-check.md) is done ([OPEN-F](#open-f)): a tax number is now mandatory ([REQ-005](#req-005)), and the small-business note names the exemption ([REQ-008](#req-008)).
+  The [legal check](spikes/2026-12-17-legal-check.md) is done ([OPEN-F](#open-f)): a tax number is now mandatory ([REQ-005](#req-005)).
+  The small-business note names the exemption ([REQ-008](#req-008)).
   No open decision blocks the first release.
 - Open decisions are collected in [section 11](#open-decisions); how the document got here is in the [revision history](#revision-history).
 
