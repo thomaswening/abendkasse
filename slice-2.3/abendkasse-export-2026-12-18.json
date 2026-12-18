@@ -1,0 +1,159 @@
+{
+    "format": "abendkasse-export",
+    "version": 1,
+    "exportedOn": "2026-12-18",
+    "profile": {
+        "performer.name": "Max Mustermann",
+        "performer.stageName": "DJ Example",
+        "performer.street": "Musterstraße 12",
+        "performer.postalCode": "20095",
+        "performer.city": "Hamburg",
+        "performer.email": "max@example.com",
+        "performer.phone": "+49 40 1234567",
+        "performer.taxIdentifier.kind": "TAX_NUMBER",
+        "performer.taxIdentifier.value": "12/345/67890",
+        "performer.bank.holder": "Max Mustermann",
+        "performer.bank.iban": "DE89 3704 0044 0532 0130 00",
+        "performer.bank.bic": "COBADEFFXXX",
+        "performer.bank.name": "Beispielbank",
+        "performer.bank.holderLabel": "NEUTRAL",
+        "itemLineTemplate": "DJ-Tätigkeit am {Datum}, von {Beginn} bis {Ende}, „{Veranstaltung}“, {Veranstaltungsort}, {Stadt}",
+        "email.subject": "Rechnung {Nummer} – {Veranstaltung}, {Datum}",
+        "email.body": "Guten Tag,\n\nanbei erhalten Sie meine Rechnung {Nummer} für „{Veranstaltung}“, {Veranstaltungsort}, am {Datum}.\n\nMit freundlichen Grüßen",
+        "fileName.scheme": "NUMBER_AND_VENUE",
+        "fileName.pattern": "",
+        "switch.preview": true,
+        "switch.prefill.fee": true,
+        "switch.prefill.times": false,
+        "switch.prefill.eventName": false
+    },
+    "clients": [
+        {
+            "id": 1,
+            "name": "Example Events GmbH",
+            "address": {
+                "street": "Beispielweg 5",
+                "postalCode": "50667",
+                "city": "Köln"
+            },
+            "email": "buchhaltung@example.com"
+        }
+    ],
+    "venues": [
+        {
+            "id": 1,
+            "name": "Club Example",
+            "city": "Hamburg",
+            "clientId": 1,
+            "hourlyRateCents": 6000
+        }
+    ],
+    "issuedNumbers": [
+        "2026-001",
+        "2026-014"
+    ],
+    "invoices": [
+        {
+            "number": "2026-001",
+            "invoiceDate": "2026-09-21",
+            "serviceDate": "2026-09-19",
+            "venueId": 1,
+            "performer": {
+                "name": "Max Mustermann",
+                "stageName": "DJ Example",
+                "address": {
+                    "street": "Musterstraße 12",
+                    "postalCode": "20095",
+                    "city": "Hamburg"
+                },
+                "email": "max@example.com",
+                "phone": "+49 40 1234567",
+                "taxIdentifierKind": "TAX_NUMBER",
+                "taxIdentifier": "12/345/67890",
+                "accountHolder": "Max Mustermann",
+                "iban": "DE89 3704 0044 0532 0130 00",
+                "bic": "COBADEFFXXX",
+                "bankName": "Beispielbank",
+                "accountHolderLabel": "NEUTRAL"
+            },
+            "client": {
+                "name": "Example Events GmbH",
+                "address": {
+                    "street": "Beispielweg 5",
+                    "postalCode": "50667",
+                    "city": "Köln"
+                }
+            },
+            "gig": {
+                "eventName": "Example Night",
+                "venueName": "Club Example",
+                "city": "Hamburg",
+                "date": "2026-09-19",
+                "start": "23:00",
+                "end": "01:00"
+            },
+            "fee": {
+                "kind": "FLAT",
+                "cents": 25000
+            },
+            "itemDescription": "DJ-Tätigkeit am 19.09.2026, von 23:00 Uhr bis 20.09.2026 um 01:00 Uhr, „Example Night“, Club Example, Hamburg",
+            "amounts": {
+                "taxCase": "SMALL_BUSINESS",
+                "netCents": 25000,
+                "vatRatePercent": 0,
+                "vatCents": 0
+            }
+        },
+        {
+            "number": "2026-014",
+            "invoiceDate": "2026-10-12",
+            "serviceDate": "2026-10-10",
+            "venueId": 1,
+            "performer": {
+                "name": "Max Mustermann",
+                "stageName": "DJ Example",
+                "address": {
+                    "street": "Musterstraße 12",
+                    "postalCode": "20095",
+                    "city": "Hamburg"
+                },
+                "email": "max@example.com",
+                "phone": "+49 40 1234567",
+                "taxIdentifierKind": "TAX_NUMBER",
+                "taxIdentifier": "12/345/67890",
+                "accountHolder": "Max Mustermann",
+                "iban": "DE89 3704 0044 0532 0130 00",
+                "bic": "COBADEFFXXX",
+                "bankName": "Beispielbank",
+                "accountHolderLabel": "NEUTRAL"
+            },
+            "client": {
+                "name": "Example Events GmbH",
+                "address": {
+                    "street": "Beispielweg 5",
+                    "postalCode": "50667",
+                    "city": "Köln"
+                }
+            },
+            "gig": {
+                "eventName": "Example Warehouse Rave",
+                "venueName": "Halle Example",
+                "city": "Berlin",
+                "date": "2026-10-10",
+                "start": "23:00",
+                "end": "05:30"
+            },
+            "fee": {
+                "kind": "HOURLY",
+                "cents": 5000
+            },
+            "itemDescription": "DJ-Tätigkeit am 10.10.2026, von 23:00 Uhr bis 11.10.2026 um 05:30 Uhr, „Example Warehouse Rave“, Halle Example, Berlin",
+            "amounts": {
+                "taxCase": "SMALL_BUSINESS",
+                "netCents": 32500,
+                "vatRatePercent": 0,
+                "vatCents": 0
+            }
+        }
+    ]
+}
