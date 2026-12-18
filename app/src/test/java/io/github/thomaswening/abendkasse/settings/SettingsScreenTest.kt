@@ -13,6 +13,7 @@ import com.github.takahirom.roborazzi.captureScreenRoboImage
 import com.github.takahirom.roborazzi.captureRoboImage
 import io.github.thomaswening.abendkasse.invoice.INVENTED_PROFILE
 import io.github.thomaswening.abendkasse.shell.AbendkasseTheme
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -26,7 +27,14 @@ import org.robolectric.annotation.GraphicsMode
 private const val SCREENSHOT_FOLDER = "build/outputs/roborazzi"
 
 /** A tall phone, so that one screenshot shows the whole settings page. */
-private const val TALL_SCREEN = "w411dp-h1350dp"
+private const val TALL_SCREEN = "w411dp-h1700dp"
+
+/** What the delete question says happens to the counter without the record of issued numbers (REQ-042). */
+private const val COUNTER_CONSEQUENCE =
+    "Ohne sie beginnt der Zähler wieder bei 001 und kann eine Nummer vorschlagen, die eine Rechnung schon hat."
+
+/** The delete question's hint that a different number can be typed (REQ-042, REQ-038). */
+private const val OWN_NUMBER_HINT = "Du kannst dann aber selbst eine andere Nummer eintragen."
 
 private val DEFAULT_DRAFT = SettingsDraft.of(INVENTED_PROFILE)
 private val OWN_PATTERN_WITHOUT_NUMBER = DEFAULT_DRAFT.copy(fileNameChoice = FileNameChoice.OWN, fileNamePattern = "{Datum}_{Veranstaltungsort}")
@@ -168,7 +176,116 @@ class SettingsScreenTest {
         captureScreenRoboImage("$SCREENSHOT_FOLDER/settings-discard-question.png")
     }
 
-    private fun showSettings(draft: SettingsDraft, hasUnsavedChanges: Boolean = false, onBack: () -> Unit = {}) {
+    /** [REQ-025](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-025) */
+    @Test
+    fun `the settings offer the export`() {
+        // Act
+        showSettings(DEFAULT_DRAFT)
+
+        // Assert
+        composeRule.onNodeWithText("Daten exportieren").performScrollTo().assertExists()
+    }
+
+    /** [REQ-041](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-041) */
+    @Test
+    fun `the settings offer the import`() {
+        // Act
+        showSettings(DEFAULT_DRAFT)
+
+        // Assert
+        composeRule.onNodeWithText("Daten aus Datei übernehmen").performScrollTo().assertExists()
+    }
+
+    /** [REQ-042](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-042) */
+    @Test
+    fun `deleting all data asks first and names the consequence for the counter`() {
+        // Arrange
+        showSettings(DEFAULT_DRAFT)
+
+        // Act
+        composeRule.onNodeWithText("Alle Daten löschen").performScrollTo().performClick()
+
+        // Assert
+        composeRule.onNodeWithText(COUNTER_CONSEQUENCE, substring = true).assertExists()
+    }
+
+    /** [REQ-042](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-042) */
+    @Test
+    fun `the delete question says that a different number can be typed`() {
+        // Arrange
+        showSettings(DEFAULT_DRAFT)
+
+        // Act
+        composeRule.onNodeWithText("Alle Daten löschen").performScrollTo().performClick()
+
+        // Assert
+        composeRule.onNodeWithText(OWN_NUMBER_HINT, substring = true).assertExists()
+    }
+
+    /** [REQ-042](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-042) */
+    @Test
+    fun `keeping the numbers deletes the rest and keeps the record`() {
+        // Arrange
+        val deletions = mutableListOf<Boolean>()
+        showSettings(DEFAULT_DRAFT, onDeleteAll = { keepsNumbers -> deletions += keepsNumbers })
+        composeRule.onNodeWithText("Alle Daten löschen").performScrollTo().performClick()
+
+        // Act
+        composeRule.onNodeWithText("Nummern behalten und löschen").performClick()
+
+        // Assert
+        assertEquals(listOf(true), deletions)
+    }
+
+    /** [REQ-042](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-042) */
+    @Test
+    fun `deleting the numbers too deletes the record`() {
+        // Arrange
+        val deletions = mutableListOf<Boolean>()
+        showSettings(DEFAULT_DRAFT, onDeleteAll = { keepsNumbers -> deletions += keepsNumbers })
+        composeRule.onNodeWithText("Alle Daten löschen").performScrollTo().performClick()
+
+        // Act
+        composeRule.onNodeWithText("Auch Nummern löschen").performClick()
+
+        // Assert
+        assertEquals(listOf(false), deletions)
+    }
+
+    /** [REQ-042](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-042) */
+    @Test
+    fun `cancelling the delete question deletes nothing`() {
+        // Arrange
+        val deletions = mutableListOf<Boolean>()
+        showSettings(DEFAULT_DRAFT, onDeleteAll = { keepsNumbers -> deletions += keepsNumbers })
+        composeRule.onNodeWithText("Alle Daten löschen").performScrollTo().performClick()
+
+        // Act
+        composeRule.onNodeWithText("Abbrechen").performClick()
+
+        // Assert
+        composeRule.onNodeWithText("Alle Daten löschen?").assertDoesNotExist()
+        assertEquals(emptyList<Boolean>(), deletions)
+    }
+
+    @OptIn(ExperimentalRoborazziApi::class)
+    @Test
+    fun `screenshot of the question before deleting all data`() {
+        // Arrange
+        showSettings(DEFAULT_DRAFT)
+        composeRule.onNodeWithText("Alle Daten löschen").performScrollTo().performClick()
+        composeRule.waitForIdle()
+
+        // Act and assert: the dialog is a window of its own, so the whole screen is captured.
+        captureScreenRoboImage("$SCREENSHOT_FOLDER/settings-delete-all-question.png")
+    }
+
+    private fun showSettings(
+        draft: SettingsDraft,
+        hasUnsavedChanges: Boolean = false,
+        onBack: () -> Unit = {},
+        onDeleteAll: (Boolean) -> Unit = {},
+    ) {
         composeRule.setContent {
             AbendkasseTheme {
                 SettingsScreen(
@@ -179,6 +296,7 @@ class SettingsScreenTest {
                     onEditProfile = {},
                     onBack = onBack,
                     hasUnsavedChanges = hasUnsavedChanges,
+                    dataActions = DataActions(onExport = {}, onImport = {}, onDeleteAll = onDeleteAll),
                 )
             }
         }

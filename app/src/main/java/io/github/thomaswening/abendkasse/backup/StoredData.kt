@@ -1,0 +1,119 @@
+package io.github.thomaswening.abendkasse.backup
+
+import android.database.SQLException
+import androidx.room.withTransaction
+import io.github.thomaswening.abendkasse.database.AbendkasseDatabase
+import io.github.thomaswening.abendkasse.profile.ProfileStore
+import kotlinx.serialization.json.Json
+import java.time.LocalDate
+
+/** The export file's JSON: indented for a person to read, and with every field written, also an empty one. */
+private val EXPORT_JSON = Json {
+    prettyPrint = true
+    encodeDefaults = true
+}
+
+/** What became of an import. */
+internal sealed interface ImportResult {
+    /** The file's data is stored; the counter continues from its highest number. */
+    data object Imported : ImportResult
+
+    /** Refused, nothing changed: a client, venue, invoice or issued number is stored already. */
+    data object DataExists : ImportResult
+
+    /** Nothing changed yet: a profile is stored, and the performer is asked before the file's replaces it. */
+    data object ProfileExists : ImportResult
+
+    /** Refused, nothing changed: the file is not an export of abendkasse, or is damaged. */
+    data object NotAnExport : ImportResult
+
+    /** Refused, nothing changed: the file comes from a later version of abendkasse. */
+    data object NewerVersion : ImportResult
+}
+
+/**
+ * Everything abendkasse stores on the phone, taken as a whole: exported to one file, imported from one, or deleted
+ * ([REQ-025](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-025),
+ * [REQ-041](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-041),
+ * [REQ-042](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-042)).
+ * abendkasse's own PDF copies are never part of it.
+ */
+internal class StoredData(private val database: AbendkasseDatabase, private val profileStore: ProfileStore) {
+
+    /** True if a client, venue, invoice or issued number is stored, so that an import would be refused. */
+    suspend fun holdsData(): Boolean = database.storedData().holdsAny()
+
+    /** The export file, as JSON text, of everything stored, dated [today]. */
+    suspend fun export(today: LocalDate): String {
+        val file = database.withTransaction {
+            ExportFile(
+                format = EXPORT_FORMAT,
+                version = EXPORT_VERSION,
+                exportedOn = today.toString(),
+                profile = exportedProfile(profileStore.entries()),
+                clients = database.clients().all().map { client -> client.exported() },
+                venues = database.venues().all().map { venue -> venue.exported() },
+                issuedNumbers = database.invoices().allNumbers().map { number -> number.exported() },
+                invoices = database.invoices().allInvoices().map { invoice -> invoice.exported() },
+            )
+        }
+        return EXPORT_JSON.encodeToString(ExportFile.serializer(), file)
+    }
+
+    /**
+     * Stores the data of the export file [text], all of it or nothing. Refused while a client, venue, invoice or
+     * issued number is stored. A stored profile is replaced only if [replacesProfile]; otherwise the result is
+     * [ImportResult.ProfileExists] and nothing changes
+     * ([REQ-041](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-041)).
+     */
+    suspend fun import(text: String, replacesProfile: Boolean): ImportResult {
+        if (holdsData()) return ImportResult.DataExists
+        val file = parsed(text) ?: return ImportResult.NotAnExport
+        if (file.format != EXPORT_FORMAT) return ImportResult.NotAnExport
+        if (file.version > EXPORT_VERSION) return ImportResult.NewerVersion
+        if (!replacesProfile && profileStore.entries().isNotEmpty()) return ImportResult.ProfileExists
+        return try {
+            store(file)
+            ImportResult.Imported
+        } catch (problem: IllegalArgumentException) {
+            ImportResult.NotAnExport
+        } catch (problem: SQLException) {
+            // A venue without its client, or an invoice without its issued number: the file was changed by hand.
+            ImportResult.NotAnExport
+        }
+    }
+
+    /**
+     * Deletes the profile, the clients, the venues and the invoices. The record of issued numbers goes too unless
+     * [keepsNumbers]; kept, the counter continues from its highest number
+     * ([REQ-042](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-042)).
+     */
+    suspend fun deleteAll(keepsNumbers: Boolean) {
+        database.withTransaction {
+            database.invoices().deleteInvoices()
+            database.venues().deleteAll()
+            database.clients().deleteAll()
+            if (!keepsNumbers) database.invoices().deleteNumbers()
+        }
+        // Last, because the app shows the setup as soon as the profile is gone.
+        profileStore.clear()
+    }
+
+    /** The file's rows and profile, in one transaction: a refused profile leaves the database as it was. */
+    private suspend fun store(file: ExportFile) {
+        database.withTransaction {
+            database.clients().insertAll(file.clients.map { client -> client.toRow() })
+            database.venues().insertAll(file.venues.map { venue -> venue.toRow() })
+            database.invoices().insertNumbers(file.issuedNumbers.map(::issuedNumberRowOf))
+            database.invoices().insertInvoices(file.invoices.map { invoice -> invoice.toRow() })
+            profileStore.replaceWith(importedProfile(file.profile))
+        }
+    }
+
+    private fun parsed(text: String): ExportFile? = try {
+        EXPORT_JSON.decodeFromString(ExportFile.serializer(), text)
+    } catch (problem: IllegalArgumentException) {
+        // Also a SerializationException, which is one: the text is no JSON, or not of the export file's layout.
+        null
+    }
+}

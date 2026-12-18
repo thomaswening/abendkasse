@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    What Android's automatic backup keeps on Android 10 and 11 (REQ-025): the database and the profile's store,
+    nothing else. abendkasse's own PDF copies are left out because only these two files are named.
+    data_extraction_rules.xml says the same for Android 12 and later; BackupRulesTest checks that both agree.
+-->
+<full-backup-content>
+    <include domain="database" path="abendkasse.db" />
+    <include domain="file" path="datastore/profile.preferences_pb" />
+</full-backup-content>

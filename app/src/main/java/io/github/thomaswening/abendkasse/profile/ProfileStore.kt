@@ -15,14 +15,20 @@ import io.github.thomaswening.abendkasse.invoice.Performer
 import io.github.thomaswening.abendkasse.invoice.PostalAddress
 import io.github.thomaswening.abendkasse.invoice.TaxIdentifier
 import io.github.thomaswening.abendkasse.invoice.TaxIdentifierKind
+import androidx.datastore.preferences.core.mutablePreferencesOf
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 
-/**
- * The file name of the profile's store in the app's own folder. Android's automatic backup will include it
- * ([REQ-025](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-025)).
- */
+/** The name of the profile's store. */
 private const val PROFILE_STORE_NAME = "profile"
+
+/**
+ * Where DataStore keeps the profile's store in the app's own folder. Android's automatic backup includes it by this
+ * path ([REQ-025](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-025),
+ * `res/xml/backup_rules.xml`).
+ */
+internal const val PROFILE_STORE_FILE = "datastore/$PROFILE_STORE_NAME.preferences_pb"
 
 /** The one store of the profile on the phone. */
 internal val Context.profileDataStore: DataStore<Preferences> by preferencesDataStore(name = PROFILE_STORE_NAME)
@@ -55,6 +61,12 @@ private object Keys {
     val PREFILLS_FEE = booleanPreferencesKey("switch.prefill.fee")
     val PREFILLS_TIMES = booleanPreferencesKey("switch.prefill.times")
     val PREFILLS_EVENT_NAME = booleanPreferencesKey("switch.prefill.eventName")
+
+    val TEXTS = listOf(
+        NAME, STAGE_NAME, STREET, POSTAL_CODE, CITY, EMAIL, PHONE, TAX_KIND, TAX_VALUE, ACCOUNT_HOLDER, IBAN, BIC,
+        BANK_NAME, HOLDER_LABEL, ITEM_LINE_TEMPLATE, EMAIL_SUBJECT, EMAIL_BODY, FILE_NAME_SCHEME, FILE_NAME_PATTERN,
+    )
+    val FLAGS = listOf(IS_PREVIEW_ON, PREFILLS_FEE, PREFILLS_TIMES, PREFILLS_EVENT_NAME)
 }
 
 /**
@@ -70,6 +82,53 @@ internal class ProfileStore(private val dataStore: DataStore<Preferences>) {
     suspend fun save(profile: Profile) {
         dataStore.edit { preferences -> preferences.store(profile) }
     }
+
+    /**
+     * The stored profile as its entries: each key's name with its text or switch, for the export file
+     * ([REQ-025](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-025)).
+     * Empty while no profile is stored.
+     */
+    suspend fun entries(): Map<String, Any> =
+        dataStore.data.first().asMap().mapKeys { (key, _) -> key.name }
+
+    /**
+     * Stores the profile of [entries], as [entries] gave them, in place of the one stored before
+     * ([REQ-041](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-041)).
+     * Throws [IllegalArgumentException], and stores nothing, if they hold an unknown key, a value of the wrong
+     * kind, or no complete profile.
+     */
+    suspend fun replaceWith(entries: Map<String, Any>) {
+        val preferences = preferencesOf(entries)
+        dataStore.updateData { preferences }
+    }
+
+    /** Deletes the stored profile ([REQ-042](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-042)). */
+    suspend fun clear() {
+        dataStore.edit { preferences -> preferences.clear() }
+    }
+}
+
+/** [entries] as the store's preferences, checked to be a complete profile. */
+private fun preferencesOf(entries: Map<String, Any>): Preferences {
+    val textKeys = Keys.TEXTS.associateBy { key -> key.name }
+    val flagKeys = Keys.FLAGS.associateBy { key -> key.name }
+    val preferences = mutablePreferencesOf()
+    entries.forEach { (name, value) ->
+        val textKey = textKeys[name]
+        val flagKey = flagKeys[name]
+        when {
+            textKey != null && value is String -> preferences[textKey] = value
+            flagKey != null && value is Boolean -> preferences[flagKey] = value
+            else -> throw IllegalArgumentException("The profile entry $name = $value is not one abendkasse stores.")
+        }
+    }
+    val profile = try {
+        preferences.toProfile()
+    } catch (problem: IllegalStateException) {
+        throw IllegalArgumentException("The profile entries are not a complete profile.", problem)
+    }
+    requireNotNull(profile) { "The profile entries hold no profile." }
+    return preferences.toPreferences()
 }
 
 private fun MutablePreferences.store(profile: Profile) {

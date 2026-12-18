@@ -191,10 +191,63 @@ class SetupScreenTest {
         composeRule.onRoot().captureRoboImage("$SCREENSHOT_FOLDER/setup-1-postal-code-malformed.png")
     }
 
-    private fun showSetup(initialState: SetupState, onDone: (Performer) -> Unit = {}) {
+    /** [REQ-041](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-041) */
+    @Test
+    fun `on first start the first step offers the import`() {
+        // Act
+        showSetup(SetupState(), onImport = {})
+
+        // Assert
+        composeRule.onNodeWithText("Daten aus Datei übernehmen").assertExists()
+    }
+
+    /** [REQ-041](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-041) */
+    @Test
+    fun `the import button starts the import`() {
+        // Arrange
+        var importCount = 0
+        showSetup(SetupState(), onImport = { importCount += 1 })
+
+        // Act
+        composeRule.onNodeWithText("Daten aus Datei übernehmen").performClick()
+
+        // Assert
+        assertEquals(1, importCount)
+    }
+
+    /** [REQ-041](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-041) */
+    @Test
+    fun `the later steps offer no import`() {
+        // Act
+        showSetup(SetupState(step = SetupStep.CONTACT), onImport = {})
+
+        // Assert
+        composeRule.onNodeWithText("Daten aus Datei übernehmen").assertDoesNotExist()
+    }
+
+    /** [REQ-041](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-041) */
+    @Test
+    fun `editing the profile offers no import`() {
+        // Act
+        showSetup(SetupState.editing(INVENTED_PERFORMER))
+
+        // Assert
+        composeRule.onNodeWithText("Daten aus Datei übernehmen").assertDoesNotExist()
+    }
+
+    @Test
+    fun `screenshot of step 1 on first start, with the import`() {
+        // Arrange
+        showSetup(SetupState(), onImport = {})
+
+        // Act and assert
+        composeRule.onRoot().captureRoboImage("$SCREENSHOT_FOLDER/setup-1-first-start-with-import.png")
+    }
+
+    private fun showSetup(initialState: SetupState, onDone: (Performer) -> Unit = {}, onImport: (() -> Unit)? = null) {
         composeRule.setContent {
             AbendkasseTheme {
-                SetupScreen(onDone = onDone, initialState = initialState)
+                SetupScreen(onDone = onDone, initialState = initialState, onImport = onImport)
             }
         }
     }

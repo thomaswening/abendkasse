@@ -78,6 +78,10 @@
     <string name="settings_item_line_heading">Rechnungsposten</string>
     <string name="settings_item_line_template">Vorlage für den Rechnungsposten</string>
     <string name="settings_email_heading">E-Mail</string>
+    <string name="settings_data_heading">Daten</string>
+    <string name="settings_data_intro">Die Exportdatei enthält dein Profil mit Bankverbindung, deine Kundschaft, die Veranstaltungsorte und die Daten deiner Rechnungen, aber keine PDFs. Bewahre sie sicher auf.</string>
+    <string name="settings_export">Daten exportieren</string>
+    <string name="settings_delete_all">Alle Daten löschen</string>
     <string name="settings_email_subject">Betreff</string>
     <string name="settings_email_body">Text</string>
     <string name="settings_file_name_heading">Dateiname</string>
@@ -89,4 +93,25 @@
     <string name="settings_placeholders">Platzhalter: %1$s</string>
     <string name="settings_unknown_placeholders">Diese Platzhalter gibt es nicht: %1$s. Möglich sind: %2$s.</string>
     <string name="settings_missing_number">Das Muster braucht {Nummer}, damit jede Datei ihre Rechnungsnummer trägt.</string>
+
+    <!-- Export, import and deleting all data (REQ-025, REQ-041, REQ-042) -->
+    <string name="data_import">Daten aus Datei übernehmen</string>
+    <string name="data_export_done">Daten exportiert</string>
+    <string name="data_export_failed">Die Datei konnte nicht gespeichert werden. Es wurde nichts exportiert.</string>
+    <string name="data_import_done">Daten übernommen</string>
+    <string name="data_import_unreadable">Die Datei konnte nicht gelesen werden. Es wurde nichts geändert.</string>
+    <string name="data_import_data_exists">Es sind schon Daten gespeichert. Lösche zuerst alle Daten, dann kannst du die Datei übernehmen.</string>
+    <string name="data_import_not_an_export">Diese Datei ist kein Export von abendkasse oder ist beschädigt. Es wurde nichts geändert.</string>
+    <string name="data_import_newer_version">Diese Datei stammt aus einer neueren Version von abendkasse. Bitte aktualisiere die App zuerst.</string>
+    <string name="data_replace_profile_title">Profil ersetzen?</string>
+    <string name="data_replace_profile_text">Dein Profil wird durch das aus der Datei ersetzt. Was du hier eingegeben hast, geht verloren.</string>
+    <string name="data_replace_profile_confirm">Ersetzen</string>
+    <string name="data_replace_profile_cancel">Abbrechen</string>
+    <string name="data_delete_title">Alle Daten löschen?</string>
+    <string name="data_delete_text">Dein Profil, deine Kundschaft, die Veranstaltungsorte und die gespeicherten Rechnungen werden gelöscht. Die PDFs, die du gespeichert hast, bleiben, wo sie sind.\n\nSoll abendkasse sich die vergebenen Rechnungsnummern merken? Ohne sie beginnt der Zähler wieder bei 001 und kann eine Nummer vorschlagen, die eine Rechnung schon hat. Du kannst dann aber selbst eine andere Nummer eintragen.</string>
+    <string name="data_delete_keep_numbers">Nummern behalten und löschen</string>
+    <string name="data_delete_with_numbers">Auch Nummern löschen</string>
+    <string name="data_delete_cancel">Abbrechen</string>
+    <string name="data_deleted">Alle Daten gelöscht</string>
+    <string name="data_deleted_keeping_numbers">Alle Daten gelöscht, die vergebenen Rechnungsnummern behalten</string>
 </resources>
