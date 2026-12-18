@@ -1,0 +1,276 @@
+package io.github.thomaswening.abendkasse.database
+
+import io.github.thomaswening.abendkasse.invoice.INVENTED_PERFORMER
+import io.github.thomaswening.abendkasse.invoice.InvoiceNumber
+import io.github.thomaswening.abendkasse.invoice.PostalAddress
+import kotlinx.coroutines.test.runTest
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import java.time.LocalDate
+
+/** The invented performer after moving house and taking a stage name, as a later profile holds them. */
+private val MOVED_PERFORMER = INVENTED_PERFORMER.copy(
+    stageName = "DJ Example Moved",
+    address = PostalAddress(street = "Neue Straße 1", postalCode = "10115", city = "Berlin"),
+)
+
+/**
+ * Tests of [InvoiceArchive], on a database in memory: the counter, and the invoices stored with their own copies
+ * ([ADR-0002](https://github.com/thomaswening/abendkasse/blob/main/docs/adr/0002-native-android-app-structure-and-build.md), point 3).
+ */
+@RunWith(RobolectricTestRunner::class)
+class InvoiceArchiveTest {
+
+    private val database = emptyDatabase()
+    private val archive = InvoiceArchive(database)
+
+    @After
+    fun closeDatabase() = database.close()
+
+    /** [REQ-012](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-012) */
+    @Test
+    fun `the first invoice of a year is proposed number 001`() = runTest {
+        // Act
+        val next = archive.nextNumber(LocalDate.of(2026, 8, 17))
+
+        // Assert
+        assertEquals("2026-001", next.toString())
+    }
+
+    /** [REQ-038](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-038) */
+    @Test
+    fun `the next number is the highest issued in the year plus one`() = runTest {
+        // Arrange
+        archive.issue(STORED_FLAT_INVOICE.numbered("2026-001"))
+        archive.issue(STORED_FLAT_INVOICE.numbered("2026-002"))
+
+        // Act
+        val next = archive.nextNumber(LocalDate.of(2026, 10, 12))
+
+        // Assert
+        assertEquals("2026-003", next.toString())
+    }
+
+    /** [REQ-012](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-012) */
+    @Test
+    fun `an invoice dated in January starts the new year at 001 though the old year has numbers`() = runTest {
+        // Arrange
+        archive.issue(STORED_FLAT_INVOICE.numbered("2026-041"))
+
+        // Act
+        val next = archive.nextNumber(LocalDate.of(2027, 1, 2))
+
+        // Assert
+        assertEquals("2027-001", next.toString())
+    }
+
+    /** [REQ-038](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-038) */
+    @Test
+    fun `after a higher number typed by hand the counter counts on from it`() = runTest {
+        // Arrange
+        archive.issue(STORED_FLAT_INVOICE.numbered("2026-001"))
+        archive.issue(STORED_FLAT_INVOICE.numbered("2026-005"))
+
+        // Act
+        val next = archive.nextNumber(LocalDate.of(2026, 10, 12))
+
+        // Assert
+        assertEquals("2026-006", next.toString())
+    }
+
+    /** [REQ-038](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-038) */
+    @Test
+    fun `a lower number typed by hand leaves the next proposal at the highest plus one`() = runTest {
+        // Arrange
+        archive.issue(STORED_FLAT_INVOICE.numbered("2026-005"))
+        archive.issue(STORED_FLAT_INVOICE.numbered("2026-002"))
+
+        // Act
+        val next = archive.nextNumber(LocalDate.of(2026, 10, 12))
+
+        // Assert
+        assertEquals("2026-006", next.toString())
+    }
+
+    /** [REQ-012](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-012) */
+    @Test
+    fun `after 999 the counter goes on with four digits`() = runTest {
+        // Arrange
+        archive.issue(STORED_FLAT_INVOICE.numbered("2026-999"))
+
+        // Act
+        val next = archive.nextNumber(LocalDate.of(2026, 12, 30))
+
+        // Assert
+        assertEquals("2026-1000", next.toString())
+    }
+
+    /** [REQ-019](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-019) */
+    @Test
+    fun `a proposed number that is never issued is proposed again`() = runTest {
+        // Arrange
+        archive.nextNumber(LocalDate.of(2026, 10, 12))
+
+        // Act
+        val next = archive.nextNumber(LocalDate.of(2026, 10, 12))
+
+        // Assert
+        assertEquals("2026-001", next.toString())
+    }
+
+    /** [REQ-012](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-012) */
+    @Test
+    fun `a number issued before is refused`() = runTest {
+        // Arrange
+        archive.issue(STORED_FLAT_INVOICE)
+
+        // Act
+        val result = archive.issue(STORED_HOURLY_INVOICE.numbered(STORED_FLAT_INVOICE.invoice.number))
+
+        // Assert
+        assertEquals(IssueResult.NumberAlreadyIssued, result)
+    }
+
+    /** [REQ-012](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-012) */
+    @Test
+    fun `a refused second invoice under a number leaves the first one stored`() = runTest {
+        // Arrange
+        archive.issue(STORED_FLAT_INVOICE)
+        val secondUnderSameNumber = STORED_HOURLY_INVOICE.numbered(STORED_FLAT_INVOICE.invoice.number)
+        archive.issue(secondUnderSameNumber)
+
+        // Act
+        val stored = archive.invoice(InvoiceNumber.parse(STORED_FLAT_INVOICE.invoice.number)!!)
+
+        // Assert
+        assertEquals(STORED_FLAT_INVOICE, stored)
+    }
+
+    /** [REQ-012](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-012) */
+    @Test
+    fun `a number whose year is not the invoice date's is refused`() = runTest {
+        // Arrange
+        val datedIn2026 = STORED_HOURLY_INVOICE.copy(invoice = STORED_HOURLY_INVOICE.invoice.copy(number = "2025-007"))
+
+        // Act
+        val result = archive.issue(datedIn2026)
+
+        // Assert
+        assertEquals(IssueResult.YearDiffersFromInvoiceDate, result)
+    }
+
+    /** [REQ-012](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-012) */
+    @Test
+    fun `a number not of the form YYYY-NNN is refused`() = runTest {
+        // Arrange
+        val badlyNumbered = STORED_HOURLY_INVOICE.copy(invoice = STORED_HOURLY_INVOICE.invoice.copy(number = "2026-03"))
+
+        // Act
+        val result = archive.issue(badlyNumbered)
+
+        // Assert
+        assertEquals(IssueResult.NotANumber, result)
+    }
+
+    /** [REQ-012](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-012) */
+    @Test
+    fun `a refused invoice uses up no number`() = runTest {
+        // Arrange
+        val wrongYear = STORED_HOURLY_INVOICE.copy(invoice = STORED_HOURLY_INVOICE.invoice.copy(number = "2026-001", invoiceDate = LocalDate.of(2027, 1, 2)))
+        archive.issue(wrongYear)
+
+        // Act
+        val next = archive.nextNumber(LocalDate.of(2026, 10, 12))
+
+        // Assert
+        assertEquals("2026-001", next.toString())
+    }
+
+    /** [REQ-030](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-030), [REQ-048](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-048) */
+    @Test
+    fun `an issued invoice is read back with its tax case, amounts, gig and hourly rate`() = runTest {
+        // Arrange
+        archive.issue(STORED_HOURLY_INVOICE)
+
+        // Act
+        val stored = archive.invoice(InvoiceNumber(2026, 3))
+
+        // Assert
+        assertEquals(STORED_HOURLY_INVOICE, stored)
+    }
+
+    /** [REQ-030](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-030) */
+    @Test
+    fun `an invoice for a flat fee is read back with its flat fee`() = runTest {
+        // Arrange
+        archive.issue(STORED_FLAT_INVOICE)
+
+        // Act
+        val stored = archive.invoice(InvoiceNumber(2026, 2))
+
+        // Assert
+        assertEquals(STORED_FLAT_INVOICE, stored)
+    }
+
+    /** [REQ-030](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-030) */
+    @Test
+    fun `a number never issued has no invoice`() = runTest {
+        // Act
+        val stored = archive.invoice(InvoiceNumber(2026, 1))
+
+        // Assert
+        assertNull(stored)
+    }
+
+    /** [REQ-010](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-010) */
+    @Test
+    fun `an invoice keeps the performer it was issued with after the profile changes`() = runTest {
+        // Arrange
+        archive.issue(STORED_FLAT_INVOICE)
+        val afterProfileChange = STORED_HOURLY_INVOICE.copy(invoice = STORED_HOURLY_INVOICE.invoice.copy(performer = MOVED_PERFORMER))
+        archive.issue(afterProfileChange)
+
+        // Act
+        val stored = archive.invoice(InvoiceNumber(2026, 2))
+
+        // Assert
+        assertEquals(INVENTED_PERFORMER, stored?.invoice?.performer)
+    }
+
+    /** [REQ-011](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-011) */
+    @Test
+    fun `an invoice keeps its client's address after the client is edited`() = runTest {
+        // Arrange
+        val clientId = database.clients().insert(INVENTED_CLIENT_ROW)
+        val venueId = database.venues().insert(VenueRow(name = "Club Example", city = "Hamburg", clientId = clientId, hourlyRateCents = null))
+        archive.issue(STORED_FLAT_INVOICE.forVenue(venueId))
+        database.clients().update(INVENTED_CLIENT_ROW.copy(id = clientId, address = AddressColumns("Umzugsweg 9", "50668", "Köln")))
+
+        // Act
+        val stored = archive.invoice(InvoiceNumber(2026, 2))
+
+        // Assert
+        assertEquals(STORED_FLAT_INVOICE.invoice.client, stored?.invoice?.client)
+    }
+
+    /** [REQ-042](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-042) */
+    @Test
+    fun `deleting a venue keeps its invoices`() = runTest {
+        // Arrange
+        val clientId = database.clients().insert(INVENTED_CLIENT_ROW)
+        val venue = VenueRow(name = "Club Example", city = "Hamburg", clientId = clientId, hourlyRateCents = null)
+        val venueId = database.venues().insert(venue)
+        archive.issue(STORED_FLAT_INVOICE.forVenue(venueId))
+        database.venues().delete(venue.copy(id = venueId))
+
+        // Act
+        val stored = archive.invoice(InvoiceNumber(2026, 2))
+
+        // Assert
+        assertEquals(STORED_FLAT_INVOICE, stored)
+    }
+}

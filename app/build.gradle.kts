@@ -7,6 +7,8 @@ plugins {
     alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.roborazzi)
+    alias(libs.plugins.ksp)
+    alias(libs.plugins.room)
 }
 
 android {
@@ -57,12 +59,21 @@ android {
     sourceSets {
         getByName("test").java.srcDir("src/sharedTest/java")
         getByName("androidTest").java.srcDir("src/sharedTest/java")
+        // The committed tables of every database version, from which the tests create an older database. They go
+        // into the test build's assets because Robolectric reads only the app's assets, not the tests' own.
+        getByName("debug").assets.srcDir("$projectDir/schemas")
     }
 
     testOptions {
         // Robolectric renders the screens with the app's real resources (Roborazzi screenshots).
         unitTests.isIncludeAndroidResources = true
     }
+}
+
+// Each version of the database's tables is written to app/schemas and committed, so that a test can open an
+// older database and check that it still works ([ADR-0002](https://github.com/thomaswening/abendkasse/blob/main/docs/adr/0002-native-android-app-structure-and-build.md), Consequences).
+room {
+    schemaDirectory("$projectDir/schemas")
 }
 
 kotlin {
@@ -78,6 +89,9 @@ dependencies {
     implementation(libs.androidx.compose.ui)
     // The profile and the switches ([ADR-0002](https://github.com/thomaswening/abendkasse/blob/main/docs/adr/0002-native-android-app-structure-and-build.md), point 3).
     implementation(libs.androidx.datastore.preferences)
+    // Invoices, issued numbers, venues and clients ([ADR-0002](https://github.com/thomaswening/abendkasse/blob/main/docs/adr/0002-native-android-app-structure-and-build.md), point 3).
+    implementation(libs.androidx.room.runtime)
+    ksp(libs.androidx.room.compiler)
 
     debugImplementation(libs.androidx.compose.ui.test.manifest)
 
@@ -86,6 +100,7 @@ dependencies {
     testImplementation(libs.junit)
     testImplementation(libs.konsist)
     testImplementation(libs.kotlinx.coroutines.test)
+    testImplementation(libs.androidx.room.testing)
     testImplementation(libs.robolectric)
     testImplementation(libs.roborazzi)
     testImplementation(libs.roborazzi.compose)
