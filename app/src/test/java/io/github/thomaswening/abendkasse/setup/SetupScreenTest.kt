@@ -158,6 +158,39 @@ class SetupScreenTest {
         composeRule.onRoot().captureRoboImage("$SCREENSHOT_FOLDER/setup-3-tax-number-missing-dark.png")
     }
 
+    /** [REQ-046](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-046) */
+    @Test
+    fun `a postal code of four digits shows the expected form below the field`() {
+        // Arrange
+        showSetup(SetupState(draft = COMPLETE_DRAFT.with(PerformerField.POSTAL_CODE, "2009")))
+
+        // Act
+        composeRule.onNodeWithText("Weiter").performClick()
+
+        // Assert
+        composeRule.onNodeWithText("Die Postleitzahl hat fünf Ziffern.").assertExists()
+    }
+
+    /** [REQ-018](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-018) */
+    @Test
+    fun `the bank step offers the neutral account holder label`() {
+        // Act
+        showSetup(SetupState(draft = COMPLETE_DRAFT, step = SetupStep.BANK_ACCOUNT))
+
+        // Assert
+        composeRule.onNodeWithText("Kontoinhaber:in").assertExists()
+    }
+
+    @Test
+    fun `screenshot of step 1 with a postal code of four digits`() {
+        // Arrange
+        showSetup(SetupState(draft = COMPLETE_DRAFT.with(PerformerField.POSTAL_CODE, "2009")))
+        composeRule.onNodeWithText("Weiter").performClick()
+
+        // Act and assert
+        composeRule.onRoot().captureRoboImage("$SCREENSHOT_FOLDER/setup-1-postal-code-malformed.png")
+    }
+
     private fun showSetup(initialState: SetupState, onDone: (Performer) -> Unit = {}) {
         composeRule.setContent {
             AbendkasseTheme {

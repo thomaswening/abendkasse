@@ -1,5 +1,6 @@
 package io.github.thomaswening.abendkasse.setup
 
+import io.github.thomaswening.abendkasse.invoice.AccountHolderLabel
 import io.github.thomaswening.abendkasse.invoice.INVENTED_PERFORMER
 import io.github.thomaswening.abendkasse.invoice.TaxIdentifierKind
 import org.junit.Assert.assertEquals
@@ -67,13 +68,52 @@ class SetupStateTest {
         // Arrange
         val state = SetupState(draft = DRAFT_WITHOUT_TAX_NUMBER, step = SetupStep.TAX_NUMBER)
             .afterTaxIdentifierKindChosen(TaxIdentifierKind.VAT_ID)
-            .afterEdited(PerformerField.TAX_NUMBER, "DE123456789")
+            .afterEdited(PerformerField.TAX_NUMBER, "DE123456788")
 
         // Act
         val progress = state.afterNext()
 
         // Assert
         assertEquals(SetupStep.BANK_ACCOUNT, stepOf(progress))
+    }
+
+    /** [REQ-046](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-046) */
+    @Test
+    fun `a postal code of four digits is refused as malformed`() {
+        // Arrange
+        val state = SetupState(draft = COMPLETE_DRAFT, step = SetupStep.NAME_AND_ADDRESS).afterEdited(PerformerField.POSTAL_CODE, "2009")
+
+        // Act
+        val progress = state.afterNext()
+
+        // Assert
+        assertEquals(mapOf(PerformerField.POSTAL_CODE to FieldProblem.MALFORMED), problemsOf(progress))
+    }
+
+    /** [REQ-046](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-046) */
+    @Test
+    fun `a tax number with a digit too few is refused as malformed`() {
+        // Arrange
+        val state = SetupState(draft = COMPLETE_DRAFT, step = SetupStep.TAX_NUMBER).afterEdited(PerformerField.TAX_NUMBER, "12/345/6789")
+
+        // Act
+        val progress = state.afterNext()
+
+        // Assert
+        assertEquals(mapOf(PerformerField.TAX_NUMBER to FieldProblem.MALFORMED), problemsOf(progress))
+    }
+
+    /** [REQ-018](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-018) */
+    @Test
+    fun `the chosen account holder label goes into the performer`() {
+        // Arrange
+        val state = SetupState(draft = COMPLETE_DRAFT, step = SetupStep.BANK_ACCOUNT).afterAccountHolderLabelChosen(AccountHolderLabel.FEMININE)
+
+        // Act
+        val progress = state.afterNext()
+
+        // Assert
+        assertEquals(AccountHolderLabel.FEMININE, (progress as SetupProgress.Done).performer.bankAccount.holderLabel)
     }
 
     /** [REQ-046](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-046) */

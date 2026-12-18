@@ -32,7 +32,13 @@ internal object InvoiceTexts {
     const val THANKS = "Vielen Dank für die gute Zusammenarbeit!"
     const val VALEDICTION = "Mit freundlichen Grüßen"
 
-    const val ACCOUNT_HOLDER_LABEL = "Kontoinhaber:"
+    /** The label before the account holder, in the form the performer chose. */
+    fun accountHolderLabel(label: AccountHolderLabel): String = when (label) {
+        AccountHolderLabel.NEUTRAL -> "Kontoinhaber:in:"
+        AccountHolderLabel.FEMININE -> "Kontoinhaberin:"
+        AccountHolderLabel.MASCULINE -> "Kontoinhaber:"
+    }
+
     const val IBAN_LABEL = "IBAN:"
     const val BIC_LABEL = "BIC:"
 

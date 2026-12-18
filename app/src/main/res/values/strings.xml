@@ -25,16 +25,20 @@
     <string name="setup_step_tax_number">Steuernummer</string>
     <string name="setup_step_tax_number_intro">Eine dieser drei Nummern muss auf jeder Rechnung stehen. Die persönliche Steuer-ID gehört nicht dazu.</string>
     <string name="setup_step_bank_account">Bankverbindung</string>
-    <string name="setup_step_bank_account_intro">Auf dieses Konto überweisen deine Auftraggeber das Honorar.</string>
+    <string name="setup_step_bank_account_intro">Auf dieses Konto überweist deine Kundschaft das Honorar.</string>
     <string name="setup_field_name">Name</string>
-    <string name="setup_field_stage_name">Künstlername (freiwillig)</string>
+    <string name="setup_field_stage_name">Bühnenname (freiwillig)</string>
     <string name="setup_field_street">Straße und Hausnummer</string>
     <string name="setup_field_postal_code">PLZ</string>
     <string name="setup_field_city">Ort</string>
     <string name="setup_field_email">E-Mail (freiwillig)</string>
     <string name="setup_field_phone">Telefon (freiwillig)</string>
     <string name="setup_field_tax_number">Nummer</string>
-    <string name="setup_field_account_holder">Kontoinhaber</string>
+    <string name="setup_field_account_holder">Name auf dem Konto</string>
+    <string name="setup_holder_label_intro">Auf der Rechnung steht davor:</string>
+    <string name="setup_holder_label_neutral">Kontoinhaber:in</string>
+    <string name="setup_holder_label_feminine">Kontoinhaberin</string>
+    <string name="setup_holder_label_masculine">Kontoinhaber</string>
     <string name="setup_field_iban">IBAN</string>
     <string name="setup_field_bic">BIC (freiwillig)</string>
     <string name="setup_field_bank_name">Bank (freiwillig)</string>
@@ -46,7 +50,11 @@
     <string name="setup_missing_postal_code">Bitte gib die Postleitzahl ein.</string>
     <string name="setup_missing_city">Bitte gib den Ort ein.</string>
     <string name="setup_missing_tax_number">Bitte gib eine Steuernummer, USt-IdNr. oder Kleinunternehmer-Identifikationsnummer an. Ohne sie darf keine Rechnung erstellt werden.</string>
-    <string name="setup_missing_account_holder">Bitte gib den Kontoinhaber ein.</string>
+    <string name="setup_missing_account_holder">Bitte gib den Namen auf dem Konto ein.</string>
+    <string name="setup_malformed_postal_code">Die Postleitzahl hat fünf Ziffern.</string>
+    <string name="setup_malformed_tax_number">Eine Steuernummer hat 10 bis 13 Ziffern, etwa 12/345/67890.</string>
+    <string name="setup_malformed_vat_id">Eine USt-IdNr. besteht aus DE und neun Ziffern. Bitte prüfe sie auf Tippfehler.</string>
+    <string name="setup_malformed_small_business_id">Eine Kleinunternehmer-Identifikationsnummer sieht so aus: DE123456789-00001.</string>
     <string name="setup_missing_iban">Bitte gib deine IBAN ein.</string>
     <string name="setup_invalid_iban">Diese IBAN stimmt nicht. Bitte prüfe sie auf Tippfehler.</string>
 
@@ -74,7 +82,7 @@
     <string name="settings_email_body">Text</string>
     <string name="settings_file_name_heading">Dateiname</string>
     <string name="settings_file_name_number_and_venue">Rechnung, Nummer, Veranstaltungsort</string>
-    <string name="settings_file_name_stage_name_number_and_venue">Künstlername, Nummer, Veranstaltungsort</string>
+    <string name="settings_file_name_stage_name_number_and_venue">Bühnenname, Nummer, Veranstaltungsort</string>
     <string name="settings_file_name_own">Eigenes Muster</string>
     <string name="settings_file_name_pattern">Muster, ohne .pdf</string>
     <string name="settings_file_name_example">Beispiel: %1$s</string>

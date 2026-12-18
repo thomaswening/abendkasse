@@ -51,7 +51,23 @@ internal data class BankAccount(
     val iban: String,
     val bic: String,
     val bankName: String,
+    val holderLabel: AccountHolderLabel = AccountHolderLabel.NEUTRAL,
 )
+
+/**
+ * The form of the word the invoice puts before the account holder, chosen by the performer
+ * ([REQ-018](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-018)).
+ */
+internal enum class AccountHolderLabel {
+    /** Kontoinhaber:in. */
+    NEUTRAL,
+
+    /** Kontoinhaberin. */
+    FEMININE,
+
+    /** Kontoinhaber. */
+    MASCULINE,
+}
 
 /**
  * The number that identifies the performer to the tax office, mandatory detail (i) of

@@ -179,7 +179,7 @@ class AbendkasseAppTest {
 private val TYPED_STEPS = listOf(
     listOf(
         "Name" to "Max Mustermann",
-        "Künstlername (freiwillig)" to "DJ Example",
+        "Bühnenname (freiwillig)" to "DJ Example",
         "Straße und Hausnummer" to "Musterstraße 12",
         "PLZ" to "20095",
         "Ort" to "Hamburg",

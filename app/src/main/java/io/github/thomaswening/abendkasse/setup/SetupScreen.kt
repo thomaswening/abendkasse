@@ -35,6 +35,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import io.github.thomaswening.abendkasse.R
 import io.github.thomaswening.abendkasse.invoice.Performer
+import io.github.thomaswening.abendkasse.invoice.AccountHolderLabel
 import io.github.thomaswening.abendkasse.invoice.TaxIdentifierKind
 
 private val SCREEN_PADDING = 24.dp
@@ -60,8 +61,13 @@ private fun labelOf(field: PerformerField): Int = when (field) {
 
 /** The message below a refused field, which names what is missing or wrong. */
 @StringRes
-private fun messageOf(field: PerformerField, problem: FieldProblem): Int = when (problem) {
+private fun messageOf(field: PerformerField, problem: FieldProblem, kind: TaxIdentifierKind): Int = when (problem) {
     FieldProblem.INVALID_IBAN -> R.string.setup_invalid_iban
+    FieldProblem.MALFORMED -> when (field) {
+        PerformerField.POSTAL_CODE -> R.string.setup_malformed_postal_code
+        PerformerField.TAX_NUMBER -> malformedMessageOf(kind)
+        else -> error("$field has no form check.")
+    }
     FieldProblem.MISSING -> when (field) {
         PerformerField.NAME -> R.string.setup_missing_name
         PerformerField.STREET -> R.string.setup_missing_street
@@ -73,6 +79,21 @@ private fun messageOf(field: PerformerField, problem: FieldProblem): Int = when 
         PerformerField.STAGE_NAME, PerformerField.EMAIL, PerformerField.PHONE, PerformerField.BIC, PerformerField.BANK_NAME ->
             error("$field is optional, so it cannot be missing.")
     }
+}
+
+/** The expected form of a number of [kind], shown below a refused one. */
+@StringRes
+private fun malformedMessageOf(kind: TaxIdentifierKind): Int = when (kind) {
+    TaxIdentifierKind.TAX_NUMBER -> R.string.setup_malformed_tax_number
+    TaxIdentifierKind.VAT_ID -> R.string.setup_malformed_vat_id
+    TaxIdentifierKind.SMALL_BUSINESS_ID -> R.string.setup_malformed_small_business_id
+}
+
+@StringRes
+private fun labelOf(label: AccountHolderLabel): Int = when (label) {
+    AccountHolderLabel.NEUTRAL -> R.string.setup_holder_label_neutral
+    AccountHolderLabel.FEMININE -> R.string.setup_holder_label_feminine
+    AccountHolderLabel.MASCULINE -> R.string.setup_holder_label_masculine
 }
 
 @StringRes
@@ -98,8 +119,13 @@ private fun labelOf(kind: TaxIdentifierKind): Int = when (kind) {
     TaxIdentifierKind.SMALL_BUSINESS_ID -> R.string.setup_tax_kind_small_business_id
 }
 
-private fun keyboardOf(field: PerformerField): KeyboardOptions = when (field) {
+private fun keyboardOf(field: PerformerField, kind: TaxIdentifierKind): KeyboardOptions = when (field) {
     PerformerField.POSTAL_CODE -> KeyboardOptions(keyboardType = KeyboardType.Number)
+    PerformerField.TAX_NUMBER -> when (kind) {
+        TaxIdentifierKind.TAX_NUMBER -> KeyboardOptions.Default
+        TaxIdentifierKind.VAT_ID, TaxIdentifierKind.SMALL_BUSINESS_ID ->
+            KeyboardOptions(capitalization = KeyboardCapitalization.Characters)
+    }
     PerformerField.EMAIL -> KeyboardOptions(keyboardType = KeyboardType.Email)
     PerformerField.PHONE -> KeyboardOptions(keyboardType = KeyboardType.Phone)
     PerformerField.IBAN, PerformerField.BIC -> KeyboardOptions(capitalization = KeyboardCapitalization.Characters)
@@ -156,8 +182,15 @@ internal fun SetupScreen(
                     field = field,
                     text = state.draft.textOf(field),
                     problem = state.problems[field],
+                    taxIdentifierKind = state.draft.taxIdentifierKind,
                     onEdit = { text -> state = state.afterEdited(field, text) },
                 )
+                if (field == PerformerField.ACCOUNT_HOLDER) {
+                    AccountHolderLabelChoice(
+                        chosen = state.draft.accountHolderLabel,
+                        onChoose = { label -> state = state.afterAccountHolderLabelChosen(label) },
+                    )
+                }
             }
         }
     }
@@ -176,14 +209,20 @@ private fun SetupHeading(step: SetupStep) {
 }
 
 @Composable
-private fun PerformerTextField(field: PerformerField, text: String, problem: FieldProblem?, onEdit: (String) -> Unit) {
+private fun PerformerTextField(
+    field: PerformerField,
+    text: String,
+    problem: FieldProblem?,
+    taxIdentifierKind: TaxIdentifierKind,
+    onEdit: (String) -> Unit,
+) {
     OutlinedTextField(
         value = text,
         onValueChange = onEdit,
         label = { Text(stringResource(labelOf(field))) },
         isError = problem != null,
-        supportingText = problem?.let { { Text(stringResource(messageOf(field, problem))) } },
-        keyboardOptions = keyboardOf(field),
+        supportingText = problem?.let { { Text(stringResource(messageOf(field, problem, taxIdentifierKind))) } },
+        keyboardOptions = keyboardOf(field, taxIdentifierKind),
         singleLine = true,
         modifier = Modifier.fillMaxWidth(),
     )
@@ -192,16 +231,37 @@ private fun PerformerTextField(field: PerformerField, text: String, problem: Fie
 /** The three kinds of number of [REQ-005](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-005) (i). */
 @Composable
 private fun TaxIdentifierKindChoice(chosen: TaxIdentifierKind, onChoose: (TaxIdentifierKind) -> Unit) {
+    RadioChoice(options = TaxIdentifierKind.entries, chosen = chosen, labelOf = ::labelOf, onChoose = onChoose)
+}
+
+/**
+ * The word the invoice puts before the account holder
+ * ([REQ-018](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-018)).
+ */
+@Composable
+private fun AccountHolderLabelChoice(chosen: AccountHolderLabel, onChoose: (AccountHolderLabel) -> Unit) {
+    Text(text = stringResource(R.string.setup_holder_label_intro), style = MaterialTheme.typography.bodyMedium)
+    RadioChoice(options = AccountHolderLabel.entries, chosen = chosen, labelOf = ::labelOf, onChoose = onChoose)
+}
+
+/** One of [options], each a radio button with its label. */
+@Composable
+private fun <Option> RadioChoice(
+    options: List<Option>,
+    chosen: Option,
+    labelOf: (Option) -> Int,
+    onChoose: (Option) -> Unit,
+) {
     Column(modifier = Modifier.selectableGroup()) {
-        TaxIdentifierKind.entries.forEach { kind ->
+        options.forEach { option ->
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .selectable(selected = kind == chosen, onClick = { onChoose(kind) }, role = Role.RadioButton),
+                    .selectable(selected = option == chosen, onClick = { onChoose(option) }, role = Role.RadioButton),
             ) {
-                RadioButton(selected = kind == chosen, onClick = null)
-                Text(text = stringResource(labelOf(kind)), modifier = Modifier.padding(start = FIELD_SPACING))
+                RadioButton(selected = option == chosen, onClick = null)
+                Text(text = stringResource(labelOf(option)), modifier = Modifier.padding(start = FIELD_SPACING))
             }
         }
     }

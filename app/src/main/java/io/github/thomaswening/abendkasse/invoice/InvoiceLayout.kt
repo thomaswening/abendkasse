@@ -191,7 +191,7 @@ private class PageBuilder(private val measurer: TextMeasurer) {
         val columns = listOf(
             listOf(namesOf(performer), performer.address.street, cityLine(performer.address)),
             listOf(
-                "${InvoiceTexts.ACCOUNT_HOLDER_LABEL} ${bank.holder}",
+                "${InvoiceTexts.accountHolderLabel(bank.holderLabel)} ${bank.holder}",
                 "${InvoiceTexts.IBAN_LABEL} ${bank.iban}",
                 joinedNonBlank(labelled(InvoiceTexts.BIC_LABEL, bank.bic), bank.bankName),
             ),

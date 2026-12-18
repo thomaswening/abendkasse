@@ -8,6 +8,7 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import io.github.thomaswening.abendkasse.invoice.AccountHolderLabel
 import io.github.thomaswening.abendkasse.invoice.BankAccount
 import io.github.thomaswening.abendkasse.invoice.ItemLineTemplate
 import io.github.thomaswening.abendkasse.invoice.Performer
@@ -44,6 +45,7 @@ private object Keys {
     val IBAN = stringPreferencesKey("performer.bank.iban")
     val BIC = stringPreferencesKey("performer.bank.bic")
     val BANK_NAME = stringPreferencesKey("performer.bank.name")
+    val HOLDER_LABEL = stringPreferencesKey("performer.bank.holderLabel")
     val ITEM_LINE_TEMPLATE = stringPreferencesKey("itemLineTemplate")
     val EMAIL_SUBJECT = stringPreferencesKey("email.subject")
     val EMAIL_BODY = stringPreferencesKey("email.body")
@@ -96,6 +98,7 @@ private fun MutablePreferences.storePerformer(performer: Performer) {
     this[Keys.IBAN] = performer.bankAccount.iban
     this[Keys.BIC] = performer.bankAccount.bic
     this[Keys.BANK_NAME] = performer.bankAccount.bankName
+    this[Keys.HOLDER_LABEL] = performer.bankAccount.holderLabel.name
 }
 
 private fun MutablePreferences.storeFileNameScheme(scheme: FileNameScheme) {
@@ -137,6 +140,8 @@ private fun Preferences.toPerformer(): Performer = Performer(
         iban = text(Keys.IBAN),
         bic = text(Keys.BIC),
         bankName = text(Keys.BANK_NAME),
+        // Profiles saved by the first test builds of slice 2.1 have no label yet. They get the neutral one.
+        holderLabel = this[Keys.HOLDER_LABEL]?.let(AccountHolderLabel::valueOf) ?: AccountHolderLabel.NEUTRAL,
     ),
 )
 

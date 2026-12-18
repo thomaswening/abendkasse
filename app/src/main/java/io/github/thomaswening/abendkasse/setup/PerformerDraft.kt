@@ -1,5 +1,6 @@
 package io.github.thomaswening.abendkasse.setup
 
+import io.github.thomaswening.abendkasse.invoice.AccountHolderLabel
 import io.github.thomaswening.abendkasse.invoice.BankAccount
 import io.github.thomaswening.abendkasse.invoice.Performer
 import io.github.thomaswening.abendkasse.invoice.PostalAddress
@@ -7,6 +8,9 @@ import io.github.thomaswening.abendkasse.invoice.TaxIdentifier
 import io.github.thomaswening.abendkasse.invoice.TaxIdentifierKind
 import io.github.thomaswening.abendkasse.profile.formatIban
 import io.github.thomaswening.abendkasse.profile.isValidIban
+import io.github.thomaswening.abendkasse.profile.isValidPostalCode
+import io.github.thomaswening.abendkasse.profile.isValidTaxIdentifier
+import io.github.thomaswening.abendkasse.profile.normalisedTaxIdentifier
 
 /** The steps of the setup on first start, in order, each one screen. Decided by Thomas, 18 December 2026. */
 internal enum class SetupStep {
@@ -38,6 +42,9 @@ internal enum class FieldProblem {
 
     /** An IBAN whose check digits do not fit, such as one with a typo. */
     INVALID_IBAN,
+
+    /** A postal code or tax number without the form of its kind, such as a digit too few. */
+    MALFORMED,
 }
 
 /**
@@ -49,6 +56,7 @@ internal enum class FieldProblem {
 internal data class PerformerDraft(
     val texts: Map<PerformerField, String> = emptyMap(),
     val taxIdentifierKind: TaxIdentifierKind = TaxIdentifierKind.TAX_NUMBER,
+    val accountHolderLabel: AccountHolderLabel = AccountHolderLabel.NEUTRAL,
 ) {
     /** The text typed into [field] so far. */
     fun textOf(field: PerformerField): String = texts[field].orEmpty()
@@ -87,12 +95,16 @@ internal data class PerformerDraft(
             ),
             email = trimmed(PerformerField.EMAIL),
             phone = trimmed(PerformerField.PHONE),
-            taxIdentifier = TaxIdentifier(taxIdentifierKind, trimmed(PerformerField.TAX_NUMBER)),
+            taxIdentifier = TaxIdentifier(
+                taxIdentifierKind,
+                normalisedTaxIdentifier(taxIdentifierKind, textOf(PerformerField.TAX_NUMBER)),
+            ),
             bankAccount = BankAccount(
                 holder = trimmed(PerformerField.ACCOUNT_HOLDER),
                 iban = formatIban(textOf(PerformerField.IBAN)),
                 bic = trimmed(PerformerField.BIC),
                 bankName = trimmed(PerformerField.BANK_NAME),
+                holderLabel = accountHolderLabel,
             ),
         )
     }
@@ -102,6 +114,8 @@ internal data class PerformerDraft(
         return when {
             field.isRequired && text.isBlank() -> FieldProblem.MISSING
             field == PerformerField.IBAN && !isValidIban(text) -> FieldProblem.INVALID_IBAN
+            field == PerformerField.POSTAL_CODE && !isValidPostalCode(text) -> FieldProblem.MALFORMED
+            field == PerformerField.TAX_NUMBER && !isValidTaxIdentifier(taxIdentifierKind, text) -> FieldProblem.MALFORMED
             else -> null
         }
     }
@@ -126,6 +140,7 @@ internal data class PerformerDraft(
                 PerformerField.BANK_NAME to performer.bankAccount.bankName,
             ),
             taxIdentifierKind = performer.taxIdentifier.kind,
+            accountHolderLabel = performer.bankAccount.holderLabel,
         )
     }
 }

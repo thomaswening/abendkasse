@@ -1,6 +1,7 @@
 package io.github.thomaswening.abendkasse.setup
 
 import io.github.thomaswening.abendkasse.invoice.Performer
+import io.github.thomaswening.abendkasse.invoice.AccountHolderLabel
 import io.github.thomaswening.abendkasse.invoice.TaxIdentifierKind
 
 /**
@@ -25,7 +26,12 @@ internal data class SetupState(
     fun afterEdited(field: PerformerField, text: String): SetupState = copy(draft = draft.with(field, text)).withProblemsRechecked()
 
     /** After the performer chose which kind of tax number they enter. */
-    fun afterTaxIdentifierKindChosen(kind: TaxIdentifierKind): SetupState = copy(draft = draft.copy(taxIdentifierKind = kind))
+    fun afterTaxIdentifierKindChosen(kind: TaxIdentifierKind): SetupState =
+        copy(draft = draft.copy(taxIdentifierKind = kind)).withProblemsRechecked()
+
+    /** After the performer chose the label the invoice puts before the account holder. */
+    fun afterAccountHolderLabelChosen(label: AccountHolderLabel): SetupState =
+        copy(draft = draft.copy(accountHolderLabel = label))
 
     /**
      * After a tap on "Weiter", or on "Fertig" on the last step: the next step, or the finished [Performer], if

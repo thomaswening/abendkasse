@@ -177,6 +177,20 @@ class InvoiceLayoutTest {
         assertEquals("Max Mustermann", footerTexts(page).first())
     }
 
+    /** [REQ-018](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-018) */
+    @Test
+    fun `the bank details label the account holder in the chosen form`() {
+        // Arrange
+        val bankAccount = PAST_MIDNIGHT_GIG_INVOICE.performer.bankAccount.copy(holderLabel = AccountHolderLabel.FEMININE)
+        val invoice = PAST_MIDNIGHT_GIG_INVOICE.copy(performer = PAST_MIDNIGHT_GIG_INVOICE.performer.copy(bankAccount = bankAccount))
+
+        // Act
+        val page = layOutInvoice(invoice, FAKE_MEASURER)
+
+        // Assert
+        assertTrue("Kontoinhaberin: Max Mustermann" in footerTexts(page))
+    }
+
     /** [REQ-046](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-046) */
     @Test
     fun `without contact, BIC and bank no empty separators or labels are drawn`() {
