@@ -1,5 +1,5 @@
 # abendkasse: Verifiable Product Requirements
-Version: 0.19 draft | 18 December 2026
+Version: 0.20 draft | 18 December 2026
 
 **Status:**
 
@@ -52,7 +52,7 @@ Client and venue are kept apart because the invoice goes to the client while the
 <a id="gig-data"></a>**Gig data** = what changes from one invoice to the next: the venue (and with it the client), the event name, the date, the start and end time, and the fee, either flat or from an hourly rate ([REQ-048](#req-048)).
 
 <a id="invoice-number"></a>**Invoice number** = the number that identifies an invoice uniquely for the performer.
-abendkasse builds it from the year and a counter, `YYYY-NNN` ([REQ-012](#req-012)).
+abendkasse builds it from the year of the invoice date and a counter, `YYYY-NNN` ([REQ-012](#req-012)).
 Example: `2026-003`.
 
 <a id="number-range"></a>**Number range** = a series (*Nummernkreis*) of invoice numbers, each issued once.
@@ -212,26 +212,35 @@ As with the profile ([REQ-010](#req-010)), an edit SHALL change only invoices cr
 
 <a id="req-012"></a>**REQ-012 — Invoice numbers count up (SHALL).**
 abendkasse SHALL number invoices with a counter per year, `YYYY-NNN`, starting at `001` each year.
+`YYYY` SHALL be the year of the invoice date ([REQ-013](#req-013)).
+`NNN` SHALL have three digits up to `999` and as many as needed from `1000` on.
 abendkasse SHALL never issue the same number twice.
 
 - **Example:** `2026-001`, `2026-002`, … then `2027-001`.
+  A gig on 31 December 2026, invoiced on 2 January 2027, gets `2027-001`.
+  After `2026-999` comes `2026-1000`.
 - **Rationale:** invoice numbers must be unique (§14 (4) no. 4 UStG).
   The phone is the only device that issues invoices, so a counter on it is unique without any coordination.
   A counter is what the reference invoice and most invoicing tools use.
-- **Decided:** Thomas, 17 December 2026 ([OPEN-A](#open-a)).
+  Separate number ranges for periods, such as years, are allowed if each invoice can be assigned to its range easily and unambiguously ([UStAE 14.5 (11)](https://usth.bundesfinanzministerium.de/usth/2023/A-Umsatzsteuergesetz/IV-Steuer-und-Vorsteuer/Paragraf-14/ae-14-5.html)).
+  No date is prescribed for it: the year in the number names the range.
+  The invoice date's year keeps the number and the date printed next to it in agreement.
+- **Decided:** Thomas, 17 December 2026 ([OPEN-A](#open-a)); 18 December 2026 (the invoice date's year, and more digits after `999`, before slice 2.2).
 
 <a id="req-038"></a>**REQ-038 — Number proposed, editable (SHALL).**
 abendkasse SHALL pre-fill the next number: the highest number issued in the invoice's year plus one.
 The performer SHALL be able to overwrite it.
 AFTER the performer has overwritten it, abendkasse SHALL count on from that number.
 abendkasse SHALL check the number while the performer types it and SHALL show any problem below the field at once.
-IF a number has already been issued, or does not have the form `YYYY-NNN`, THEN abendkasse SHALL refuse it and say why.
+IF a number has already been issued, or does not have the form `YYYY-NNN` of [REQ-012](#req-012), THEN abendkasse SHALL refuse it and say why.
+A number the performer types lower than the highest issued one SHALL NOT change the next proposal.
 
 - **Example:** continuing from invoices written before abendkasse; or, after making `2026-004` in Word on a computer, typing `2026-005` on the phone, which then proposes `2026-006` next.
+  Typing a free `2026-002` while `2026-005` is the highest issued number still leaves `2026-006` as the next proposal.
 - **Rationale:** new invoices are made only on the phone.
   The override covers the rare exception without a second device that counts.
   One fixed form keeps the counting reliable.
-- **Decided:** Thomas, 17 December 2026 (including the form `YYYY-NNN` only).
+- **Decided:** Thomas, 17 December 2026 (including the form `YYYY-NNN` only); 18 December 2026 (a lower typed number leaves the proposal, before slice 2.2).
 
 <a id="req-039"></a>**REQ-039 — Correcting an invoice (SHALL).**
 abendkasse SHALL let the performer correct the most recent invoice and regenerate it.
@@ -696,3 +705,4 @@ Git has every earlier wording.
 | 0.17 | 18 Dec 2026 | Before slice 2.1 | The screens address the performer as *du* ([REQ-009](#req-009)). The setup cannot finish without name, address and a tax number, and says which is missing ([REQ-046](#req-046)). The file-name pattern and the email templates use the item line's placeholder names, `{Nummer}`, `{Datum}`, `{Veranstaltung}`, `{Veranstaltungsort}`, `{Stadt}` ([REQ-020](#req-020), [REQ-022](#req-022), [OPEN-D](#open-d)). |
 | 0.18 | 18 Dec 2026 | Review of slice 2.1 | The screens are gender-neutral; terms of the law stay ([REQ-009](#req-009)). The setup checks the form of the postal code and of the three numbers ([REQ-046](#req-046)). The performer chooses the account holder's label on the invoice ([REQ-018](#req-018)). |
 | 0.19 | 18 Dec 2026 | After slice 2.1 | The screens use the gender asterisk instead of the colon (*Kontoinhaber\*in*), as the DBSV recommends ([REQ-009](#req-009), [REQ-018](#req-018)). |
+| 0.20 | 18 Dec 2026 | Before slice 2.2 | The number's year is the invoice date's year; after `999` the counter takes four digits ([REQ-012](#req-012), with the source). A lower typed number leaves the next proposal at the highest plus one ([REQ-038](#req-038)). |
