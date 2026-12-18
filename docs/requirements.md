@@ -1,5 +1,5 @@
 # abendkasse: Verifiable Product Requirements
-Version: 0.17 draft | 18 December 2026
+Version: 0.18 draft | 18 December 2026
 
 **Status:**
 
@@ -173,14 +173,21 @@ It SHALL show the fee as the total, with no VAT line.
 The invoice SHALL be in German, with German date and amount formats.
 The app's own screens SHALL be in German in the first release.
 They SHALL address the performer as *du*.
+Their texts SHALL be gender-neutral: a neutral word or a paraphrase first, and the gender colon only where neither reads naturally.
+Terms of the law SHALL stay as the law writes them.
 Their texts SHOULD be kept in one place, so that a later release can add English.
 
 - **Example:** `19.09.2026`, `50,00 EUR`; "Bitte gib deinen Namen ein." on a screen.
+  "Bühnenname" rather than "Künstlername", "Name auf dem Konto" rather than "Kontoinhaber".
+  "Kleinunternehmer" stays in the §19 note and in *Kleinunternehmer-Identifikationsnummer*.
 - **Rationale:** the clients are German businesses.
   The first user is a performer in Germany.
   *du* is usual for an app on one's own phone.
   The invoice itself addresses the client as *Sie*.
-- **Decided:** Thomas, 11 November 2026; 18 December 2026 (*du*, before slice 2.1).
+  Performers are of every gender.
+  A screen reader pauses at the gender colon instead of reading out a symbol.
+  A changed legal term would invite doubt about what is meant.
+- **Decided:** Thomas, 11 November 2026; 18 December 2026 (*du*, before slice 2.1; gender-neutral texts, in the review of slice 2.1).
 
 ## 3. Fixed data
 
@@ -247,13 +254,22 @@ Long-pressing the app icon SHOULD offer "Neue Rechnung" as a shortcut straight i
 WHEN abendkasse starts for the first time, THEN it SHALL lead the performer through a short setup of the [profile](#profile) before showing the list.
 The setup SHALL NOT finish without the performer's name, address and one of the numbers of [REQ-005](#req-005) (i).
 IF one of them is missing, THEN the setup SHALL say which one, below its field.
+The setup SHALL refuse a postal code that is not five digits.
+It SHALL refuse a tax number (*Steuernummer*) without 10 to 13 digits, not counting slashes and spaces.
+It SHALL refuse a VAT ID (*USt-IdNr.*) that is not `DE` and nine digits, or whose last digit is not its check digit.
+It SHALL refuse a small-business ID that is not `DE`, nine digits, a hyphen and five digits.
+Each refusal SHALL show the expected form below the field.
 
 - **Example:** a performer who has no tax number at hand cannot finish the setup.
   Below the field, abendkasse says that one of the three numbers is needed and that no invoice can be made without it.
+  A postal code typed as `2009` is refused with "Die Postleitzahl hat fünf Ziffern."
 - **Rationale:** the list shows what was already invoiced, and a new invoice is one tap away.
   The setup gets the mandatory details in before the first invoice needs them ([REQ-016](#req-016)).
   A setup that cannot finish without them leaves no incomplete profile behind.
-- **Decided:** Thomas, 17 December 2026 ([OPEN-I](#open-i)); 18 December 2026 (no finishing without the mandatory details, before slice 2.1).
+- **Rationale (format checks):** a mistyped number makes the invoice wrong without anyone noticing until the client's bookkeeping or the tax office asks.
+  The grouping of a tax number differs between the federal states, so only its digits are counted.
+  An invoice under §19 [UStG](glossary.md#ustg) needs a business in Germany, so the postal code is a German one.
+- **Decided:** Thomas, 17 December 2026 ([OPEN-I](#open-i)); 18 December 2026 (no finishing without the mandatory details, before slice 2.1; format checks, in the review of slice 2.1).
 
 <a id="req-014"></a>**REQ-014 — One screen, one button (SHALL).**
 Creating an invoice SHALL take one screen with the [gig data](#gig-data) fields and one button that generates, saves and sends ([REQ-017](#req-017), [REQ-019](#req-019), [REQ-022](#req-022)).
@@ -341,6 +357,12 @@ The PDF SHALL follow the reference invoice's layout on one A4 page:
 - one item table with the total;
 - the small-business note and a closing line;
 - the bank details and tax number in the footer.
+
+The bank details SHALL name the account holder with the label the performer chose in the [profile](#profile): *Kontoinhaber:in*, *Kontoinhaberin* or *Kontoinhaber*.
+
+- **Rationale:** the label names a person ([REQ-009](#req-009)).
+  The performer knows which form fits the account's owner.
+- **Decided:** Thomas, 18 December 2026 (label chosen in the profile, in the review of slice 2.1).
 
 <a id="req-043"></a>**REQ-043 — Word document on demand (SHOULD).**
 For any invoice in the list ([REQ-033](#req-033)), the performer SHOULD be able to save a Word document (`.docx`) with the same content as its PDF and a close layout.
@@ -670,3 +692,4 @@ Git has every earlier wording.
 | 0.15 | 17 Dec 2026 | Slice 0.2 | Editorial: the first use of *merged manifest* links the glossary, as the docs check asks. No requirement changed. |
 | 0.16 | 17 Dec 2026 | Slice 1.2 | An hourly fee follows the time that passes, also on a night when the clocks change ([REQ-048](#req-048)). The item text marks MEZ and MESZ on such a night ([REQ-007](#req-007)). |
 | 0.17 | 18 Dec 2026 | Before slice 2.1 | The screens address the performer as *du* ([REQ-009](#req-009)). The setup cannot finish without name, address and a tax number, and says which is missing ([REQ-046](#req-046)). The file-name pattern and the email templates use the item line's placeholder names, `{Nummer}`, `{Datum}`, `{Veranstaltung}`, `{Veranstaltungsort}`, `{Stadt}` ([REQ-020](#req-020), [REQ-022](#req-022), [OPEN-D](#open-d)). |
+| 0.18 | 18 Dec 2026 | Review of slice 2.1 | The screens are gender-neutral; terms of the law stay ([REQ-009](#req-009)). The setup checks the form of the postal code and of the three numbers ([REQ-046](#req-046)). The performer chooses the account holder's label on the invoice ([REQ-018](#req-018)).
