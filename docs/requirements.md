@@ -1,5 +1,5 @@
 # abendkasse: Verifiable Product Requirements
-Version: 0.20 draft | 18 December 2026
+Version: 0.21 draft | 18 December 2026
 
 **Status:**
 
@@ -504,13 +504,20 @@ The counter SHALL continue from the highest number issued.
 The performer SHALL be able to delete a client or venue.
 Invoices already issued SHALL be kept in the list, because the law requires keeping them ([REQ-021](#req-021)).
 The performer SHALL be able to delete all of abendkasse's data on the phone.
+WHEN the performer deletes all data, THEN abendkasse SHALL ask whether the record of issued numbers is deleted too.
+The question SHALL name the consequence: without the record, the counter starts again at `001` and can propose a number a client already has ([REQ-012](#req-012)).
+IF the performer keeps the record, THEN abendkasse SHALL delete everything else and the counter SHALL continue from the highest number issued.
 The README SHALL contain a short privacy note: abendkasse keeps data only on the phone, has no network permission and collects nothing.
 The note SHALL also say that the phone's backup goes to the performer's Google account.
 
+- **Example:** `2026-001` to `2026-014` are issued.
+  Keeping the record, the next invoice after deleting all data is proposed `2026-015`; deleting it too, `2026-001`.
 - **Rationale:** the [GDPR](glossary.md#gdpr) (*DSGVO*) applies to the performer, who stores clients' names and addresses, sometimes those of private persons.
   abendkasse keeps that easy to honour.
+  The record of issued numbers holds only years and counters, no names, addresses or amounts.
+  Keeping it lets the performer start over without repeating a number; deleting it suits a phone that is given away.
   The privacy note tells anyone who installs abendkasse from GitHub what it does with their data.
-- **Decided:** Thomas, 11 November 2026; README note instead of a website notice, 17 December 2026.
+- **Decided:** Thomas, 11 November 2026; README note instead of a website notice, 17 December 2026; the question about the issued numbers, 18 December 2026 (before slice 2.3).
 
 ## 9. Platform, installation and distribution
 
@@ -706,3 +713,4 @@ Git has every earlier wording.
 | 0.18 | 18 Dec 2026 | Review of slice 2.1 | The screens are gender-neutral; terms of the law stay ([REQ-009](#req-009)). The setup checks the form of the postal code and of the three numbers ([REQ-046](#req-046)). The performer chooses the account holder's label on the invoice ([REQ-018](#req-018)). |
 | 0.19 | 18 Dec 2026 | After slice 2.1 | The screens use the gender asterisk instead of the colon (*Kontoinhaber\*in*), as the DBSV recommends ([REQ-009](#req-009), [REQ-018](#req-018)). |
 | 0.20 | 18 Dec 2026 | Before slice 2.2 | The number's year is the invoice date's year; after `999` the counter takes four digits ([REQ-012](#req-012), with the source). A lower typed number leaves the next proposal at the highest plus one ([REQ-038](#req-038)). |
+| 0.21 | 18 Dec 2026 | Before slice 2.3 | Deleting all data asks whether the record of issued numbers is deleted too, and names the consequence for the counter ([REQ-042](#req-042)). |
