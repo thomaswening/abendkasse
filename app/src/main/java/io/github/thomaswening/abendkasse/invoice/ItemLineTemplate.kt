@@ -35,7 +35,7 @@ internal enum class ItemLinePlaceholder(val placeholderName: String) {
 
     /** How the placeholder is written in a template. */
     val token: String
-        get() = "$TOKEN_START$placeholderName$TOKEN_END"
+        get() = placeholderToken(placeholderName)
 
     /** What the placeholder stands for in the item line of [gig]. */
     fun valueFor(gig: Gig): String = when (this) {
@@ -60,15 +60,6 @@ internal enum class ItemLinePlaceholder(val placeholderName: String) {
     }
 }
 
-private const val TOKEN_START = "{"
-private const val TOKEN_END = "}"
-
-/**
- * Any text in curly braces, so that a misspelt placeholder is found, not printed on the invoice. Both braces are
- * escaped: Android's regular expressions refuse a bare closing brace, which the JVM of the unit tests accepts.
- */
-private val ANY_TOKEN = Regex("""\{[^{}]*\}""")
-
 /**
  * The template the item line of an invoice is built from, with [ItemLinePlaceholder]s for the
  * [gig data](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#gig-data)
@@ -79,7 +70,7 @@ private val ANY_TOKEN = Regex("""\{[^{}]*\}""")
  */
 internal data class ItemLineTemplate(val text: String) {
     init {
-        val unknownTokens = ANY_TOKEN.findAll(text).map { match -> match.value }.filterNot { token -> token in KNOWN_TOKENS }.toList()
+        val unknownTokens = unknownPlaceholderTokens(text, KNOWN_TOKENS)
         require(unknownTokens.isEmpty()) {
             "The item line's template has placeholders that do not exist: $unknownTokens. Known: $KNOWN_TOKENS."
         }
@@ -90,13 +81,14 @@ internal data class ItemLineTemplate(val text: String) {
      * replaced in one pass, so an event name that itself contains `{Stadt}` stays as it is.
      */
     fun fill(gig: Gig): String =
-        ANY_TOKEN.replace(text) { match -> placeholderOf(match.value).valueFor(gig) }
+        ANY_PLACEHOLDER_TOKEN.replace(text) { match -> placeholderOf(match.value).valueFor(gig) }
 
     private fun placeholderOf(token: String): ItemLinePlaceholder =
         ItemLinePlaceholder.entries.single { placeholder -> placeholder.token == token }
 
     companion object {
-        private val KNOWN_TOKENS = ItemLinePlaceholder.entries.map { placeholder -> placeholder.token }
+        /** Every placeholder of the item line, as written in a template. */
+        val KNOWN_TOKENS = ItemLinePlaceholder.entries.map { placeholder -> placeholder.token }
 
         /**
          * The template a new profile starts with: the wording of Thomas's reference invoice

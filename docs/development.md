@@ -78,6 +78,10 @@ They compare nothing, so a changed screen never fails them.
 **When it fails:** download the `unit-test-reports` artifact and open `index.html`.
 Each failed test is named as a sentence that says what should have happened.
 
+On Windows, `ProfileStoreTest` skips the test "a changed [profile](glossary.md#profile) replaces the one saved before".
+[DataStore](glossary.md#datastore) saves by writing a new file and renaming it over the old one, which Windows refuses while the old file exists.
+CI runs on Linux, where the test runs; on the phone, Android does the same.
+
 ### Architecture tests
 
 **The production code follows the dependency rules** (job `architecture-tests`).
@@ -97,7 +101,7 @@ Move the text into `app/src/main/res/values/strings.xml`, or remove the network 
 
 The PDF is drawn with Android's `PdfDocument`, which Robolectric cannot run.
 So these tests run on an emulator, started by the job, or on a connected phone.
-`tools/run-invoice-pdf-test.sh` installs the test build and its tests, runs them and pulls four PDFs from the emulator, one per invented [gig](glossary.md#gig-data):
+`tools/run-invoice-pdf-test.sh` installs the test build and its tests, runs them and pulls five PDFs from the emulator, one per invented [gig](glossary.md#gig-data) and one for a [profile](glossary.md#profile) with only the details the setup requires:
 
 | PDF | Gig | Shows |
 |---|---|---|
@@ -105,18 +109,20 @@ So these tests run on an emulator, started by the job, or on a connected phone.
 | `past-midnight-gig.pdf` | 19.09.2026, 23:00 to 01:00, flat fee of 250,00 EUR | an item line with both dates ([REQ-007](requirements.md#req-007)) |
 | `hourly-gig.pdf` | 10.10.2026, 23:00 to 05:30, 50,00 EUR an hour | the fee of 325,00 EUR, without the rate ([REQ-048](requirements.md#req-048)) |
 | `clocks-forward-gig.pdf` | 28.03.2026, 23:00 to 05:30 through the night the clocks go forward, 50,00 EUR an hour | the start marked as winter time and the end as summer time ([REQ-007](requirements.md#req-007)) and the fee of 275,00 EUR for the 5,5 hours played ([REQ-048](requirements.md#req-048)) |
+| `required-details-only.pdf` | the gig past midnight, for a [performer](glossary.md#performer) without stage name, email, phone, BIC and bank name | the legal name in the header and no empty separators or labels ([REQ-046](requirements.md#req-046)) |
 
 The job then renders each page as a picture with `pdftoppm`, named like its PDF (`hourly-gig.png`).
 It lists each PDF's fonts with `pdffonts` in a file such as `hourly-gig-fonts.txt`, where the column `emb` says whether each font is embedded.
 What sits where on the page, the item line and the fee are tested without an emulator, in `InvoiceLayoutTest`, `ItemLineTemplateTest`, `GigTest` and `FeeTest` (job `unit-tests`).
+`ProfileStorePdfTest` saves the invented profile in DataStore on the emulator, reads it back and checks that the PDF drawn from it is the same, byte for byte, as the one drawn from the profile before saving.
 
 ```mermaid
 flowchart LR
-  gigs["Four invented gigs<br/>(test data)"] --> line["Item line from the template,<br/>fee from the gig"]
+  gigs["Four invented gigs and a profile<br/>(test data)"] --> line["Item line from the template,<br/>fee from the gig"]
   line --> layout["Layout:<br/>what goes where"]
   layout --> writer["PdfDocument<br/>with Noto Sans"]
   writer --> tests["InvoicePdfWriterTest<br/>on the emulator"]
-  writer --> pdf(["evening-gig.pdf<br/>past-midnight-gig.pdf<br/>hourly-gig.pdf<br/>clocks-forward-gig.pdf"])
+  writer --> pdf(["evening-gig.pdf<br/>past-midnight-gig.pdf<br/>hourly-gig.pdf<br/>clocks-forward-gig.pdf<br/>required-details-only.pdf"])
   pdf --> png(["a .png per PDF"])
   pdf --> fonts(["a -fonts.txt per PDF"])
 ```
@@ -125,7 +131,7 @@ Each rule is one test in `InvoicePdfWriterTest`:
 
 | Rule | Reported | Accepted |
 |---|---|---|
-| Each of the four invoices is one A4 page ([REQ-018](requirements.md#req-018)) | a second page, or another page size | one page of 595 × 842 points |
+| Each of the five invoices is one A4 page ([REQ-018](requirements.md#req-018)) | a second page, or another page size | one page of 595 × 842 points |
 | Every font is Noto Sans ([REQ-017](requirements.md#req-017)) | a font of another name; a Type 3 font, whose letters are drawn as pictures | `AAAAAA+NotoSans-Bold` and `BAAAAA+NotoSans-Regular`: the prefix marks a subset, the letters the invoice uses |
 | Every font is embedded ([REQ-017](requirements.md#req-017)) | a font without its font file | one font file per font |
 | Two runs give the same PDF ([REQ-017](requirements.md#req-017)) | any other difference | a different creation date, modification date or document ID. Android writes none of the three today, so both PDFs are the same byte for byte |

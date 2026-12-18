@@ -25,6 +25,9 @@ private const val LONG_ITEM_DESCRIPTION =
     "DJ-Tätigkeit am 19.09.2026, erstes Set von 21:00 Uhr bis 23:00 Uhr, zweites Set von 01:00 Uhr bis " +
         "20.09.2026 um 04:00 Uhr, „Example Night mit sehr langem Veranstaltungsnamen“, Club Example, Hamburg"
 
+/** Signs of a detail left out badly: `()`, a separator at either end of a line, or `BIC:` with nothing after it. */
+private val EMPTY_PARTS = listOf(Regex("""\(\)"""), Regex("""^\s*·|·\s*$"""), Regex("""BIC:\s*$"""))
+
 /**
  * The content and layout of the invoice page, without Android: what [layOutInvoice] puts where
  * ([REQ-005](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-005),
@@ -154,6 +157,60 @@ class InvoiceLayoutTest {
         assertEquals(TextStyle.STAGE_NAME, runOf(page, "DJ Example").style)
     }
 
+    /** [REQ-018](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-018), [REQ-046](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-046) */
+    @Test
+    fun `without a stage name the header shows the legal name in large type`() {
+        // Act
+        val page = layOutInvoice(REQUIRED_DETAILS_ONLY_INVOICE, FAKE_MEASURER)
+
+        // Assert
+        assertEquals(TextStyle.STAGE_NAME, firstRunOf(page, "Max Mustermann").style)
+    }
+
+    /** [REQ-005](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-005) (a), [REQ-046](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-046) */
+    @Test
+    fun `without a stage name the footer names the performer without brackets`() {
+        // Act
+        val page = layOutInvoice(REQUIRED_DETAILS_ONLY_INVOICE, FAKE_MEASURER)
+
+        // Assert
+        assertEquals("Max Mustermann", footerTexts(page).first())
+    }
+
+    /** [REQ-018](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-018) */
+    @Test
+    fun `the bank details label the account holder in the chosen form`() {
+        // Arrange
+        val bankAccount = PAST_MIDNIGHT_GIG_INVOICE.performer.bankAccount.copy(holderLabel = AccountHolderLabel.FEMININE)
+        val invoice = PAST_MIDNIGHT_GIG_INVOICE.copy(performer = PAST_MIDNIGHT_GIG_INVOICE.performer.copy(bankAccount = bankAccount))
+
+        // Act
+        val page = layOutInvoice(invoice, FAKE_MEASURER)
+
+        // Assert
+        assertTrue("Kontoinhaberin: Max Mustermann" in footerTexts(page))
+    }
+
+    /** [REQ-046](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-046) */
+    @Test
+    fun `without contact, BIC and bank no empty separators or labels are drawn`() {
+        // Act
+        val page = layOutInvoice(REQUIRED_DETAILS_ONLY_INVOICE, FAKE_MEASURER)
+
+        // Assert
+        assertEquals(emptyList<String>(), runsWithEmptyParts(page))
+    }
+
+    /** [REQ-018](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-018) */
+    @Test
+    fun `the footer shows BIC and bank on one line`() {
+        // Act
+        val page = layOutInvoice(PAST_MIDNIGHT_GIG_INVOICE, FAKE_MEASURER)
+
+        // Assert
+        assertTrue(footerTexts(page).contains("BIC: COBADEFFXXX · Beispielbank"))
+    }
+
     /** [REQ-018](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-018) */
     @Test
     fun `the client's address sits in the window of a DIN 5008 envelope`() {
@@ -220,6 +277,13 @@ class InvoiceLayoutTest {
 
     private fun footerTexts(page: List<PageElement>): List<String> =
         textRuns(page).filter { run -> run.topMm > FOOTER_RULE_MM }.map { run -> run.content }
+
+    private fun firstRunOf(page: List<PageElement>, content: String): PageElement.TextRun =
+        textRuns(page).first { run -> run.content == content }
+
+    /** Texts with brackets around nothing, a separator at either end, or a label without its value. */
+    private fun runsWithEmptyParts(page: List<PageElement>): List<String> =
+        textRuns(page).map { run -> run.content }.filter { content -> EMPTY_PARTS.any { pattern -> pattern.containsMatchIn(content) } }
 
     private fun clientAddressOutsideWindow(page: List<PageElement>): List<PageElement.TextRun> {
         val address = PAST_MIDNIGHT_GIG_INVOICE.client.address

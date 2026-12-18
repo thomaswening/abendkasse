@@ -1,0 +1,201 @@
+package io.github.thomaswening.abendkasse.setup
+
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
+import com.github.takahirom.roborazzi.RobolectricDeviceQualifiers
+import com.github.takahirom.roborazzi.captureRoboImage
+import io.github.thomaswening.abendkasse.invoice.INVENTED_PERFORMER
+import io.github.thomaswening.abendkasse.invoice.Performer
+import io.github.thomaswening.abendkasse.shell.AbendkasseTheme
+import org.junit.Assert.assertEquals
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+/** Where CI collects the screenshots for the pull request's demo report. */
+private const val SCREENSHOT_FOLDER = "build/outputs/roborazzi"
+
+private const val MISSING_TAX_NUMBER_MESSAGE =
+    "Bitte gib eine Steuernummer, USt-IdNr. oder Kleinunternehmer-Identifikationsnummer an. Ohne sie darf keine Rechnung erstellt werden."
+
+private val COMPLETE_DRAFT = PerformerDraft.of(INVENTED_PERFORMER)
+private val DRAFT_WITHOUT_TAX_NUMBER = COMPLETE_DRAFT.with(PerformerField.TAX_NUMBER, "")
+
+/**
+ * Tests of the setup's screen, on a simulated Pixel 7 without a phone ([REQ-046](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-046)). The screenshot
+ * tests save pictures of every step for the pull request's demo report. They compare nothing.
+ */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(qualifiers = RobolectricDeviceQualifiers.Pixel7)
+class SetupScreenTest {
+
+    @get:Rule
+    val composeRule = createComposeRule()
+
+    /** [REQ-046](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-046), [REQ-005](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-005) (i) */
+    @Test
+    fun `Weiter without a tax number shows why below the field`() {
+        // Arrange
+        showSetup(SetupState(draft = DRAFT_WITHOUT_TAX_NUMBER, step = SetupStep.TAX_NUMBER))
+
+        // Act
+        composeRule.onNodeWithText("Weiter").performClick()
+
+        // Assert
+        composeRule.onNodeWithText(MISSING_TAX_NUMBER_MESSAGE).assertExists()
+    }
+
+    /** [REQ-005](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-005) (i) */
+    @Test
+    fun `the tax step offers the small-business ID`() {
+        // Act
+        showSetup(SetupState(step = SetupStep.TAX_NUMBER))
+
+        // Assert
+        composeRule.onNodeWithText("Kleinunternehmer-Identifikationsnummer").assertExists()
+    }
+
+    /** [REQ-005](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-005) (i) */
+    @Test
+    fun `the tax step does not offer the personal tax ID`() {
+        // Act
+        showSetup(SetupState(step = SetupStep.TAX_NUMBER))
+
+        // Assert
+        composeRule.onNodeWithText("Steuer-ID").assertDoesNotExist()
+    }
+
+    /** [REQ-046](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-046), [REQ-010](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-010) */
+    @Test
+    fun `Fertig on the last step hands over the performer`() {
+        // Arrange
+        val finished = mutableListOf<Performer>()
+        showSetup(SetupState(draft = COMPLETE_DRAFT, step = SetupStep.BANK_ACCOUNT), onDone = { performer -> finished += performer })
+
+        // Act
+        composeRule.onNodeWithText("Fertig").performClick()
+
+        // Assert
+        assertEquals(listOf(INVENTED_PERFORMER), finished)
+    }
+
+    @Test
+    fun `screenshot of step 1, name and address, empty`() {
+        // Arrange
+        showSetup(SetupState())
+
+        // Act and assert
+        composeRule.onRoot().captureRoboImage("$SCREENSHOT_FOLDER/setup-1-name-and-address.png")
+    }
+
+    @Test
+    fun `screenshot of step 1 after Weiter with nothing filled in`() {
+        // Arrange
+        showSetup(SetupState())
+
+        // Act
+        composeRule.onNodeWithText("Weiter").performClick()
+
+        // Assert
+        composeRule.onRoot().captureRoboImage("$SCREENSHOT_FOLDER/setup-1-name-and-address-missing.png")
+    }
+
+    @Test
+    fun `screenshot of step 2, contact`() {
+        // Arrange
+        showSetup(SetupState(draft = COMPLETE_DRAFT, step = SetupStep.CONTACT))
+
+        // Act and assert
+        composeRule.onRoot().captureRoboImage("$SCREENSHOT_FOLDER/setup-2-contact.png")
+    }
+
+    @Test
+    fun `screenshot of step 3, tax number`() {
+        // Arrange
+        showSetup(SetupState(draft = COMPLETE_DRAFT, step = SetupStep.TAX_NUMBER))
+
+        // Act and assert
+        composeRule.onRoot().captureRoboImage("$SCREENSHOT_FOLDER/setup-3-tax-number.png")
+    }
+
+    @Test
+    fun `screenshot of step 3 after Weiter without a tax number`() {
+        // Arrange
+        showSetup(SetupState(draft = DRAFT_WITHOUT_TAX_NUMBER, step = SetupStep.TAX_NUMBER))
+
+        // Act
+        composeRule.onNodeWithText("Weiter").performClick()
+
+        // Assert
+        composeRule.onRoot().captureRoboImage("$SCREENSHOT_FOLDER/setup-3-tax-number-missing.png")
+    }
+
+    @Test
+    fun `screenshot of step 4, bank details`() {
+        // Arrange
+        showSetup(SetupState(draft = COMPLETE_DRAFT, step = SetupStep.BANK_ACCOUNT))
+
+        // Act and assert
+        composeRule.onRoot().captureRoboImage("$SCREENSHOT_FOLDER/setup-4-bank-account.png")
+    }
+
+    @Test
+    @Config(qualifiers = "+night")
+    fun `screenshot of step 3 without a tax number in dark mode`() {
+        // Arrange
+        showSetup(SetupState(draft = DRAFT_WITHOUT_TAX_NUMBER, step = SetupStep.TAX_NUMBER))
+
+        // Act
+        composeRule.onNodeWithText("Weiter").performClick()
+
+        // Assert
+        composeRule.onRoot().captureRoboImage("$SCREENSHOT_FOLDER/setup-3-tax-number-missing-dark.png")
+    }
+
+    /** [REQ-046](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-046) */
+    @Test
+    fun `a postal code of four digits shows the expected form below the field`() {
+        // Arrange
+        showSetup(SetupState(draft = COMPLETE_DRAFT.with(PerformerField.POSTAL_CODE, "2009")))
+
+        // Act
+        composeRule.onNodeWithText("Weiter").performClick()
+
+        // Assert
+        composeRule.onNodeWithText("Die Postleitzahl hat fünf Ziffern.").assertExists()
+    }
+
+    /** [REQ-018](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-018) */
+    @Test
+    fun `the bank step offers the neutral account holder label`() {
+        // Act
+        showSetup(SetupState(draft = COMPLETE_DRAFT, step = SetupStep.BANK_ACCOUNT))
+
+        // Assert
+        composeRule.onNodeWithText("Kontoinhaber:in").assertExists()
+    }
+
+    @Test
+    fun `screenshot of step 1 with a postal code of four digits`() {
+        // Arrange
+        showSetup(SetupState(draft = COMPLETE_DRAFT.with(PerformerField.POSTAL_CODE, "2009")))
+        composeRule.onNodeWithText("Weiter").performClick()
+
+        // Act and assert
+        composeRule.onRoot().captureRoboImage("$SCREENSHOT_FOLDER/setup-1-postal-code-malformed.png")
+    }
+
+    private fun showSetup(initialState: SetupState, onDone: (Performer) -> Unit = {}) {
+        composeRule.setContent {
+            AbendkasseTheme {
+                SetupScreen(onDone = onDone, initialState = initialState)
+            }
+        }
+    }
+}

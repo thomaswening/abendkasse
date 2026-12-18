@@ -3,6 +3,7 @@ CSV  # general computing vocabulary
 DIN  # German standards body, used only in "DIN 5008"
 HTML  # general computing vocabulary
 IBAN  # general banking vocabulary
+BIC  # general banking vocabulary
 MIT  # licence name
 PDF  # general computing vocabulary
 README  # general computing vocabulary

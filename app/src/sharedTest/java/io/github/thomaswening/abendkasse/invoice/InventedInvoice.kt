@@ -1,5 +1,6 @@
 package io.github.thomaswening.abendkasse.invoice
 
+import io.github.thomaswening.abendkasse.profile.Profile
 import java.time.LocalDate
 import java.time.LocalTime
 
@@ -25,6 +26,12 @@ internal val INVENTED_PERFORMER = Performer(
         bankName = "Beispielbank",
     ),
 )
+
+/**
+ * The profile of every invented invoice: the invented performer with every default, as the setup on first start
+ * stores it. It sits in this file so that it is set up after [INVENTED_PERFORMER] and before the invoices.
+ */
+internal val INVENTED_PROFILE = Profile.withDefaults(INVENTED_PERFORMER)
 
 /** The client of every invented invoice. */
 internal val INVENTED_CLIENT = Client(
@@ -114,15 +121,21 @@ internal val CLOCKS_FORWARD_GIG_INVOICE = inventedInvoice(
 )
 
 /**
- * The invoice for [gig] with the default item line and the [fee] it earns, as the form will build it.
- * The service date is the day the gig starts.
+ * The invoice of the gig past midnight for a performer who filled in only what the setup requires: no stage name,
+ * no contact, no BIC and no bank name.
  */
-private fun inventedInvoice(number: String, invoiceDate: LocalDate, gig: Gig, fee: Fee): Invoice = Invoice(
-    number = number,
-    invoiceDate = invoiceDate,
-    serviceDate = gig.date,
-    performer = INVENTED_PERFORMER,
-    client = INVENTED_CLIENT,
-    itemDescription = ItemLineTemplate.DEFAULT.fill(gig),
-    amounts = InvoiceAmounts.smallBusiness(fee.centsFor(gig)),
+internal val REQUIRED_DETAILS_ONLY_INVOICE = PAST_MIDNIGHT_GIG_INVOICE.copy(
+    performer = INVENTED_PERFORMER.copy(
+        stageName = "",
+        email = "",
+        phone = "",
+        bankAccount = INVENTED_PERFORMER.bankAccount.copy(bic = "", bankName = ""),
+    ),
 )
+
+/**
+ * The invoice for [gig] from the invented profile, with its default item line and the [fee] the gig earns, as
+ * the form will build it.
+ */
+private fun inventedInvoice(number: String, invoiceDate: LocalDate, gig: Gig, fee: Fee): Invoice =
+    INVENTED_PROFILE.invoiceFor(number = number, invoiceDate = invoiceDate, gig = gig, client = INVENTED_CLIENT, fee = fee)

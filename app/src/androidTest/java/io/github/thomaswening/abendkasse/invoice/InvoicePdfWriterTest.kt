@@ -19,6 +19,7 @@ private const val EVENING_GIG_PDF = "evening-gig.pdf"
 private const val PAST_MIDNIGHT_GIG_PDF = "past-midnight-gig.pdf"
 private const val HOURLY_GIG_PDF = "hourly-gig.pdf"
 private const val CLOCKS_FORWARD_GIG_PDF = "clocks-forward-gig.pdf"
+private const val REQUIRED_DETAILS_ONLY_PDF = "required-details-only.pdf"
 
 /** A4 in PDF points, as Android reports a page's size. */
 private const val A4_WIDTH_POINTS = 595
@@ -53,7 +54,7 @@ private const val INVOICE_FONT_NAME = "NotoSans"
  * ([REQ-017](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-017),
  * [REQ-018](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-018),
  * [ADR-0002](https://github.com/thomaswening/abendkasse/blob/main/docs/adr/0002-native-android-app-structure-and-build.md), point 5).
- * The PDFs are the invoices of four invented gigs; CI renders the saved files as pictures for the demo report.
+ * The PDFs are the invoices of four invented gigs and of a profile with only the required details; CI renders the saved files as pictures for the demo report.
  */
 @RunWith(AndroidJUnit4::class)
 class InvoicePdfWriterTest {
@@ -109,6 +110,19 @@ class InvoicePdfWriterTest {
     fun clocksForwardGigInvoice_isSavedAsOneA4Page() {
         // Act
         val pdfFile = savePdf(CLOCKS_FORWARD_GIG_INVOICE, CLOCKS_FORWARD_GIG_PDF)
+
+        // Assert
+        assertEquals(listOf(A4_WIDTH_POINTS to A4_HEIGHT_POINTS), pageSizes(pdfFile))
+    }
+
+    /**
+     * [REQ-018](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-018),
+     * [REQ-046](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-046)
+     */
+    @Test
+    fun requiredDetailsOnlyInvoice_isSavedAsOneA4Page() {
+        // Act
+        val pdfFile = savePdf(REQUIRED_DETAILS_ONLY_INVOICE, REQUIRED_DETAILS_ONLY_PDF)
 
         // Assert
         assertEquals(listOf(A4_WIDTH_POINTS to A4_HEIGHT_POINTS), pageSizes(pdfFile))
