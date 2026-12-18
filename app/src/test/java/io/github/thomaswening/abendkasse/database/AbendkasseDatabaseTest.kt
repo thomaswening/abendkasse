@@ -1,0 +1,175 @@
+package io.github.thomaswening.abendkasse.database
+
+import androidx.room.testing.MigrationTestHelper
+import androidx.sqlite.driver.AndroidSQLiteDriver
+import androidx.sqlite.execSQL
+import androidx.test.platform.app.InstrumentationRegistry
+import io.github.thomaswening.abendkasse.invoice.AccountHolderLabel
+import io.github.thomaswening.abendkasse.invoice.BankAccount
+import io.github.thomaswening.abendkasse.invoice.Client
+import io.github.thomaswening.abendkasse.invoice.Fee
+import io.github.thomaswening.abendkasse.invoice.Gig
+import io.github.thomaswening.abendkasse.invoice.Invoice
+import io.github.thomaswening.abendkasse.invoice.InvoiceAmounts
+import io.github.thomaswening.abendkasse.invoice.InvoiceNumber
+import io.github.thomaswening.abendkasse.invoice.Performer
+import io.github.thomaswening.abendkasse.invoice.PostalAddress
+import io.github.thomaswening.abendkasse.invoice.TaxIdentifier
+import io.github.thomaswening.abendkasse.invoice.TaxIdentifierKind
+import kotlinx.coroutines.test.runTest
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import java.time.LocalDate
+import java.time.LocalTime
+
+private const val TEST_DATABASE_FILE = "older-version.db"
+
+/*
+ * A database of version 1 with one invented client, venue and invoice, written as version 1 wrote it
+ * (REQ-024: https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-024).
+ * These rows never change with the code: they are what a phone holds after installing a build of version 1.
+ */
+private val VERSION_1_ROWS = listOf(
+    """INSERT INTO clients (id, name, email, street, postalCode, city)
+       VALUES (1, 'Example Events GmbH', 'buchhaltung@example.com', 'Beispielweg 5', '50667', 'Köln')""",
+    """INSERT INTO venues (id, name, city, clientId, hourlyRateCents) VALUES (1, 'Halle Example', 'Berlin', 1, 5000)""",
+    """INSERT INTO issued_numbers (year, sequence) VALUES (2026, 3)""",
+    """INSERT INTO invoices (numberYear, numberSequence, invoiceDate, serviceDate, venueId, itemDescription,
+         performer_name, performer_stageName, performer_email, performer_phone, performer_taxIdentifierKind,
+         performer_taxIdentifier, performer_accountHolder, performer_iban, performer_bic, performer_bankName,
+         performer_accountHolderLabel, performer_street, performer_postalCode, performer_city,
+         client_name, client_street, client_postalCode, client_city,
+         gig_eventName, gig_venueName, gig_city, gig_date, gig_start, gig_end, fee_kind, fee_cents,
+         taxCase, netCents, vatRatePercent, vatCents)
+       VALUES (2026, 3, '2026-10-12', '2026-10-10', 1, 'DJ-Set Example Warehouse Rave, Halle Example, Berlin',
+         'Max Mustermann', 'DJ Example', 'max@example.com', '+49 40 1234567', 'TAX_NUMBER',
+         '12/345/67890', 'Max Mustermann', 'DE89 3704 0044 0532 0130 00', 'COBADEFFXXX', 'Beispielbank',
+         'NEUTRAL', 'Musterstraße 12', '20095', 'Hamburg',
+         'Example Events GmbH', 'Beispielweg 5', '50667', 'Köln',
+         'Example Warehouse Rave', 'Halle Example', 'Berlin', '2026-10-10', '23:00', '05:30', 'HOURLY', 5000,
+         'SMALL_BUSINESS', 32500, 0, 0)""",
+)
+
+/** The invoice of [VERSION_1_ROWS], as the current version must read it. */
+private val VERSION_1_INVOICE = StoredInvoice(
+    invoice = Invoice(
+        number = "2026-003",
+        invoiceDate = LocalDate.of(2026, 10, 12),
+        serviceDate = LocalDate.of(2026, 10, 10),
+        performer = Performer(
+            name = "Max Mustermann",
+            stageName = "DJ Example",
+            address = PostalAddress(street = "Musterstraße 12", postalCode = "20095", city = "Hamburg"),
+            email = "max@example.com",
+            phone = "+49 40 1234567",
+            taxIdentifier = TaxIdentifier(TaxIdentifierKind.TAX_NUMBER, "12/345/67890"),
+            bankAccount = BankAccount(
+                holder = "Max Mustermann",
+                iban = "DE89 3704 0044 0532 0130 00",
+                bic = "COBADEFFXXX",
+                bankName = "Beispielbank",
+                holderLabel = AccountHolderLabel.NEUTRAL,
+            ),
+        ),
+        client = Client(
+            name = "Example Events GmbH",
+            address = PostalAddress(street = "Beispielweg 5", postalCode = "50667", city = "Köln"),
+        ),
+        itemDescription = "DJ-Set Example Warehouse Rave, Halle Example, Berlin",
+        amounts = InvoiceAmounts.smallBusiness(netCents = 32_500),
+    ),
+    gig = Gig(
+        eventName = "Example Warehouse Rave",
+        venueName = "Halle Example",
+        city = "Berlin",
+        date = LocalDate.of(2026, 10, 10),
+        start = LocalTime.of(23, 0),
+        end = LocalTime.of(5, 30),
+    ),
+    fee = Fee.Hourly(rateCents = 5_000),
+    venueId = 1,
+)
+
+/**
+ * Tests that a database written by an older version of abendkasse still opens, with its data
+ * ([ADR-0002](https://github.com/thomaswening/abendkasse/blob/main/docs/adr/0002-native-android-app-structure-and-build.md), Consequences;
+ * [REQ-041](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-041)).
+ * The tables of each older version come from `app/schemas`. Each new database version adds a test here with rows
+ * as that version wrote them.
+ */
+@RunWith(RobolectricTestRunner::class)
+class AbendkasseDatabaseTest {
+
+    private val databaseFile = RuntimeEnvironment.getApplication().getDatabasePath(TEST_DATABASE_FILE)
+
+    // With a driver and the file's full path: without them, the helper compares the file name by '/' and fails
+    // on Windows.
+    @get:Rule
+    val helper = MigrationTestHelper(
+        instrumentation = InstrumentationRegistry.getInstrumentation(),
+        file = databaseFile,
+        driver = AndroidSQLiteDriver(),
+        databaseClass = AbendkasseDatabase::class,
+    )
+
+    /** [REQ-030](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-030), [REQ-041](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-041) */
+    @Test
+    fun `a database of version 1 still opens with its invoice`() = runTest {
+        // Arrange
+        writeVersion1Database()
+
+        // Act
+        val stored = InvoiceArchive(openCurrentVersion()).invoice(InvoiceNumber(2026, 3))
+
+        // Assert
+        assertEquals(VERSION_1_INVOICE, stored)
+    }
+
+    /** [REQ-041](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-041) */
+    @Test
+    fun `a database of version 1 still counts on from its highest number`() = runTest {
+        // Arrange
+        writeVersion1Database()
+
+        // Act
+        val next = InvoiceArchive(openCurrentVersion()).nextNumber(LocalDate.of(2026, 11, 2))
+
+        // Assert
+        assertEquals("2026-004", next.toString())
+    }
+
+    /** [REQ-011](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-011), [REQ-041](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-041) */
+    @Test
+    fun `a database of version 1 still opens with its venue and client`() = runTest {
+        // Arrange
+        writeVersion1Database()
+        val database = openCurrentVersion()
+
+        // Act
+        val venue = database.venues().venue(1)
+
+        // Assert
+        assertEquals(VenueRow(id = 1, name = "Halle Example", city = "Berlin", clientId = 1, hourlyRateCents = 5_000), venue)
+    }
+
+    private val openDatabases = mutableListOf<AbendkasseDatabase>()
+
+    @After
+    fun closeDatabases() = openDatabases.forEach(AbendkasseDatabase::close)
+
+    private fun writeVersion1Database() {
+        helper.createDatabase(1).use { connection -> VERSION_1_ROWS.forEach(connection::execSQL) }
+    }
+
+    /** The test database opened as the app opens its own: current version, every migration. */
+    private fun openCurrentVersion(): AbendkasseDatabase {
+        val database = AbendkasseDatabase.open(RuntimeEnvironment.getApplication(), TEST_DATABASE_FILE)
+        openDatabases += database
+        return database
+    }
+}
