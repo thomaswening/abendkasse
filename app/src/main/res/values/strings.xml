@@ -9,4 +9,72 @@
     <!-- Start screen -->
     <string name="start_no_invoices">Noch keine Rechnungen</string>
     <string name="start_new_invoice">Neue Rechnung</string>
+    <string name="start_settings">Einstellungen</string>
+
+    <!-- Setup of the profile on first start (REQ-046), also used to edit the profile -->
+    <string name="setup_title">Dein Profil</string>
+    <string name="setup_step_counter">Schritt %1$d von %2$d</string>
+    <string name="setup_next">Weiter</string>
+    <string name="setup_back">Zurück</string>
+    <string name="setup_finish">Fertig</string>
+    <string name="setup_save">Speichern</string>
+    <string name="setup_step_name_and_address">Name und Anschrift</string>
+    <string name="setup_step_name_and_address_intro">Diese Angaben stehen auf jeder Rechnung.</string>
+    <string name="setup_step_contact">Kontakt</string>
+    <string name="setup_step_contact_intro">Freiwillig. E-Mail und Telefon stehen im Kopf der Rechnung.</string>
+    <string name="setup_step_tax_number">Steuernummer</string>
+    <string name="setup_step_tax_number_intro">Eine dieser drei Nummern muss auf jeder Rechnung stehen. Die persönliche Steuer-ID gehört nicht dazu.</string>
+    <string name="setup_step_bank_account">Bankverbindung</string>
+    <string name="setup_step_bank_account_intro">Auf dieses Konto überweisen deine Auftraggeber das Honorar.</string>
+    <string name="setup_field_name">Name</string>
+    <string name="setup_field_stage_name">Künstlername (freiwillig)</string>
+    <string name="setup_field_street">Straße und Hausnummer</string>
+    <string name="setup_field_postal_code">PLZ</string>
+    <string name="setup_field_city">Ort</string>
+    <string name="setup_field_email">E-Mail (freiwillig)</string>
+    <string name="setup_field_phone">Telefon (freiwillig)</string>
+    <string name="setup_field_tax_number">Nummer</string>
+    <string name="setup_field_account_holder">Kontoinhaber</string>
+    <string name="setup_field_iban">IBAN</string>
+    <string name="setup_field_bic">BIC (freiwillig)</string>
+    <string name="setup_field_bank_name">Bank (freiwillig)</string>
+    <string name="setup_tax_kind_tax_number">Steuernummer</string>
+    <string name="setup_tax_kind_vat_id">USt-IdNr.</string>
+    <string name="setup_tax_kind_small_business_id">Kleinunternehmer-Identifikationsnummer</string>
+    <string name="setup_missing_name">Bitte gib deinen Namen ein. Er steht auf jeder Rechnung.</string>
+    <string name="setup_missing_street">Bitte gib Straße und Hausnummer ein.</string>
+    <string name="setup_missing_postal_code">Bitte gib die Postleitzahl ein.</string>
+    <string name="setup_missing_city">Bitte gib den Ort ein.</string>
+    <string name="setup_missing_tax_number">Bitte gib eine Steuernummer, USt-IdNr. oder Kleinunternehmer-Identifikationsnummer an. Ohne sie darf keine Rechnung erstellt werden.</string>
+    <string name="setup_missing_account_holder">Bitte gib den Kontoinhaber ein.</string>
+    <string name="setup_missing_iban">Bitte gib deine IBAN ein.</string>
+    <string name="setup_invalid_iban">Diese IBAN stimmt nicht. Bitte prüfe sie auf Tippfehler.</string>
+
+    <!-- Settings (REQ-006, REQ-015, REQ-020, REQ-022, REQ-047) -->
+    <string name="settings_title">Einstellungen</string>
+    <string name="settings_back">Zurück</string>
+    <string name="settings_save">Speichern</string>
+    <string name="settings_saved">Gespeichert</string>
+    <string name="settings_profile_heading">Profil</string>
+    <string name="settings_edit_profile">Name, Anschrift, Steuernummer und Bankverbindung ändern</string>
+    <string name="settings_switches_heading">Ablauf</string>
+    <string name="settings_switch_preview">Vorschau vor dem Speichern zeigen</string>
+    <string name="settings_prefill_intro">Bei einem bekannten Veranstaltungsort aus der letzten Rechnung übernehmen:</string>
+    <string name="settings_switch_prefill_fee">Honorar</string>
+    <string name="settings_switch_prefill_times">Beginn und Ende</string>
+    <string name="settings_switch_prefill_event_name">Name der Veranstaltung</string>
+    <string name="settings_item_line_heading">Rechnungsposten</string>
+    <string name="settings_item_line_template">Vorlage für den Rechnungsposten</string>
+    <string name="settings_email_heading">E-Mail</string>
+    <string name="settings_email_subject">Betreff</string>
+    <string name="settings_email_body">Text</string>
+    <string name="settings_file_name_heading">Dateiname</string>
+    <string name="settings_file_name_number_and_venue">Rechnung, Nummer, Veranstaltungsort</string>
+    <string name="settings_file_name_stage_name_number_and_venue">Künstlername, Nummer, Veranstaltungsort</string>
+    <string name="settings_file_name_own">Eigenes Muster</string>
+    <string name="settings_file_name_pattern">Muster, ohne .pdf</string>
+    <string name="settings_file_name_example">Beispiel: %1$s</string>
+    <string name="settings_placeholders">Platzhalter: %1$s</string>
+    <string name="settings_unknown_placeholders">Diese Platzhalter gibt es nicht: %1$s. Möglich sind: %2$s.</string>
+    <string name="settings_missing_number">Das Muster braucht {Nummer}, damit jede Datei ihre Rechnungsnummer trägt.</string>
 </resources>

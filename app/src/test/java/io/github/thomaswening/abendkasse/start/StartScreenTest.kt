@@ -56,6 +56,20 @@ class StartScreenTest {
         assertEquals(1, newInvoiceRequests)
     }
 
+    /** [REQ-046](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-046) */
+    @Test
+    fun `tapping Einstellungen opens the settings`() {
+        // Arrange
+        var settingsRequests = 0
+        showStartScreen(onOpenSettings = { settingsRequests++ })
+
+        // Act
+        composeRule.onNodeWithText("Einstellungen").performClick()
+
+        // Assert
+        assertEquals(1, settingsRequests)
+    }
+
     @Test
     fun `screenshot of the start screen by day`() {
         // Arrange
@@ -75,10 +89,10 @@ class StartScreenTest {
         composeRule.onRoot().captureRoboImage("$SCREENSHOT_FOLDER/start-screen-dark.png")
     }
 
-    private fun showStartScreen(onNewInvoice: () -> Unit = {}) {
+    private fun showStartScreen(onNewInvoice: () -> Unit = {}, onOpenSettings: () -> Unit = {}) {
         composeRule.setContent {
             AbendkasseTheme {
-                StartScreen(onNewInvoice = onNewInvoice)
+                StartScreen(onNewInvoice = onNewInvoice, onOpenSettings = onOpenSettings)
             }
         }
     }

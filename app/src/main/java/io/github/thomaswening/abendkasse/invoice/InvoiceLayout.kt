@@ -110,8 +110,8 @@ private class PageBuilder(private val measurer: TextMeasurer) {
     }
 
     fun drawHeader(performer: Performer) {
-        text(performer.stageName, TEXT_LEFT_MM, HEADER_TOP_MM, TextStyle.STAGE_NAME)
-        val contact = listOf(performer.email, performer.phone).joinToString(InvoiceTexts.INLINE_SEPARATOR)
+        text(performer.stageName.ifBlank { performer.name }, TEXT_LEFT_MM, HEADER_TOP_MM, TextStyle.STAGE_NAME)
+        val contact = joinedNonBlank(performer.email, performer.phone)
         lines(listOf(oneLineAddress(performer), contact), TEXT_LEFT_MM, HEADER_TOP_MM + HEADER_DETAILS_GAP_MM, TextStyle.HEADER_DETAILS)
     }
 
@@ -189,11 +189,11 @@ private class PageBuilder(private val measurer: TextMeasurer) {
         rule(TEXT_LEFT_MM, TEXT_RIGHT_MM, FOOTER_RULE_MM, THIN_RULE_POINTS)
         val bank = performer.bankAccount
         val columns = listOf(
-            listOf("${performer.name} (${performer.stageName})", performer.address.street, cityLine(performer.address)),
+            listOf(namesOf(performer), performer.address.street, cityLine(performer.address)),
             listOf(
                 "${InvoiceTexts.ACCOUNT_HOLDER_LABEL} ${bank.holder}",
                 "${InvoiceTexts.IBAN_LABEL} ${bank.iban}",
-                "${InvoiceTexts.BIC_LABEL} ${bank.bic}${InvoiceTexts.INLINE_SEPARATOR}${bank.bankName}",
+                joinedNonBlank(labelled(InvoiceTexts.BIC_LABEL, bank.bic), bank.bankName),
             ),
             listOf(InvoiceTexts.taxIdentifierLabel(performer.taxIdentifier.kind), performer.taxIdentifier.value),
         )
@@ -232,6 +232,20 @@ private class PageBuilder(private val measurer: TextMeasurer) {
             }
         }
 }
+
+/** `Max Mustermann (DJ Example)`, or the name alone where the profile has no stage name. */
+private fun namesOf(performer: Performer): String =
+    if (performer.stageName.isBlank()) performer.name else "${performer.name} (${performer.stageName})"
+
+/**
+ * The [parts] that are filled in, joined on one line: the optional details of the profile (contact, BIC, bank)
+ * leave no separator behind when they are empty. An empty result is a line the page leaves out.
+ */
+private fun joinedNonBlank(vararg parts: String): String =
+    parts.filter { part -> part.isNotBlank() }.joinToString(InvoiceTexts.INLINE_SEPARATOR)
+
+/** `BIC: COBADEFFXXX`, or nothing where the [value] is not filled in. */
+private fun labelled(label: String, value: String): String = if (value.isBlank()) "" else "$label $value"
 
 /** `Musterstraße 12 · 20095 Hamburg`, preceded by the performer's name. */
 private fun oneLineAddress(performer: Performer): String =

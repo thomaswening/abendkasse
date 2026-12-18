@@ -1,0 +1,155 @@
+package io.github.thomaswening.abendkasse.shell
+
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
+import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import com.github.takahirom.roborazzi.RobolectricDeviceQualifiers
+import io.github.thomaswening.abendkasse.invoice.INVENTED_PROFILE
+import io.github.thomaswening.abendkasse.profile.ProfileStore
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+/** How long a test waits for the store to be read, in milliseconds. */
+private const val STORE_TIMEOUT_MILLIS = 5_000L
+
+/** Tests of which screen the app shows, with a store in a temporary folder ([REQ-046](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-046)). */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(qualifiers = RobolectricDeviceQualifiers.Pixel7)
+class AbendkasseAppTest {
+
+    @get:Rule
+    val composeRule = createComposeRule()
+
+    @get:Rule
+    val folder = TemporaryFolder()
+
+    private val storeScope = CoroutineScope(Dispatchers.IO + SupervisorJob())
+
+    @After
+    fun closeStore() {
+        storeScope.cancel()
+    }
+
+    /** [REQ-046](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-046) */
+    @Test
+    fun `on first start the app opens on the setup`() {
+        // Arrange
+        val store = newStore()
+
+        // Act
+        showApp(store)
+
+        // Assert
+        waitForText("Name und Anschrift")
+    }
+
+    /** [REQ-046](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-046) */
+    @Test
+    fun `with a profile the app opens on the start screen`() {
+        // Arrange
+        val store = newStore()
+        runBlocking { store.save(INVENTED_PROFILE) }
+
+        // Act
+        showApp(store)
+
+        // Assert
+        waitForText("Neue Rechnung")
+    }
+
+    /** [REQ-046](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-046), [REQ-010](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-010) */
+    @Test
+    fun `finishing the setup stores the profile and shows the start screen`() {
+        // Arrange
+        val store = newStore()
+        showApp(store)
+        waitForText("Name und Anschrift")
+        stepThroughSetupWithTheInventedPerformer()
+
+        // Act
+        composeRule.onNodeWithText("Fertig").performClick()
+
+        // Assert
+        waitForText("Neue Rechnung")
+        assertEquals(INVENTED_PROFILE, runBlocking { store.profile.first() })
+    }
+
+    /** [REQ-046](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-046) */
+    @Test
+    fun `the start screen leads to the settings`() {
+        // Arrange
+        val store = newStore()
+        runBlocking { store.save(INVENTED_PROFILE) }
+        showApp(store)
+        waitForText("Einstellungen")
+
+        // Act
+        composeRule.onNodeWithText("Einstellungen").performClick()
+
+        // Assert
+        waitForText("Vorschau vor dem Speichern zeigen")
+    }
+
+    private fun newStore(): ProfileStore = ProfileStore(
+        PreferenceDataStoreFactory.create(scope = storeScope, produceFile = { folder.root.resolve("profile.preferences_pb") }),
+    )
+
+    private fun showApp(store: ProfileStore) {
+        composeRule.setContent {
+            AbendkasseTheme {
+                AbendkasseApp(store)
+            }
+        }
+    }
+
+    private fun waitForText(text: String) {
+        composeRule.waitUntil(STORE_TIMEOUT_MILLIS) { composeRule.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty() }
+    }
+
+    /** Types the invented performer into the setup, step by step, and taps "Weiter" up to the last step. */
+    private fun stepThroughSetupWithTheInventedPerformer() {
+        TYPED_STEPS.dropLast(1).forEach { fields ->
+            typeInto(fields)
+            composeRule.onNodeWithText("Weiter").performClick()
+        }
+        typeInto(TYPED_STEPS.last())
+    }
+
+    private fun typeInto(fields: List<Pair<String, String>>) {
+        fields.forEach { (label, text) -> composeRule.onNodeWithText(label).performTextInput(text) }
+    }
+}
+
+/**
+ * What a performer types into the setup's fields, by label, one list per step: the invented performer's details.
+ * The account holder is proposed from the name.
+ */
+private val TYPED_STEPS = listOf(
+    listOf(
+        "Name" to "Max Mustermann",
+        "Künstlername (freiwillig)" to "DJ Example",
+        "Straße und Hausnummer" to "Musterstraße 12",
+        "PLZ" to "20095",
+        "Ort" to "Hamburg",
+    ),
+    listOf("E-Mail (freiwillig)" to "max@example.com", "Telefon (freiwillig)" to "+49 40 1234567"),
+    listOf("Nummer" to "12/345/67890"),
+    listOf("IBAN" to "DE89 3704 0044 0532 0130 00", "BIC (freiwillig)" to "COBADEFFXXX", "Bank (freiwillig)" to "Beispielbank"),
+)

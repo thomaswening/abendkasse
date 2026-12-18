@@ -7,6 +7,7 @@ import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -17,13 +18,16 @@ import io.github.thomaswening.abendkasse.R
 /** Space between the screen's edge and its title. */
 private val TITLE_PADDING = 24.dp
 
+/** Space around the settings button, so that it lines up with the title. */
+private val SETTINGS_BUTTON_PADDING = 16.dp
+
 /**
  * The screen the app opens with. It shows the app's name, a note that there are no invoices yet, and
- * the button "Neue Rechnung", which calls [onNewInvoice]. The list of invoices replaces the note in
+ * the button "Neue Rechnung", which calls [onNewInvoice], and "Einstellungen", which calls [onOpenSettings]. The list of invoices replaces the note in
  * Phase 3 ([REQ-046](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-046)).
  */
 @Composable
-internal fun StartScreen(onNewInvoice: () -> Unit, modifier: Modifier = Modifier) {
+internal fun StartScreen(onNewInvoice: () -> Unit, onOpenSettings: () -> Unit, modifier: Modifier = Modifier) {
     Scaffold(
         modifier = modifier,
         floatingActionButton = {
@@ -44,6 +48,14 @@ internal fun StartScreen(onNewInvoice: () -> Unit, modifier: Modifier = Modifier
                     .align(Alignment.TopStart)
                     .padding(TITLE_PADDING),
             )
+            TextButton(
+                onClick = onOpenSettings,
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(SETTINGS_BUTTON_PADDING),
+            ) {
+                Text(stringResource(R.string.start_settings))
+            }
             Text(
                 text = stringResource(R.string.start_no_invoices),
                 style = MaterialTheme.typography.bodyLarge,
