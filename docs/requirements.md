@@ -501,7 +501,7 @@ The counter SHALL continue from the highest number issued.
 abendkasse SHALL offer the import on the first step of the setup ([REQ-046](#req-046)) and in the settings.
 A successful import from the setup SHALL end the setup.
 IF a client, a venue, an invoice or an issued number is stored, THEN abendkasse SHALL refuse the import, change nothing and say that all data must be deleted first ([REQ-042](#req-042)).
-IF only a profile is stored, THEN abendkasse SHALL ask before the file's profile replaces it.
+WHEN the performer imports a file while only a profile is stored, THEN abendkasse SHALL ask before the file's profile replaces it.
 IF the file is not an export of abendkasse, THEN abendkasse SHALL refuse it and change nothing.
 
 - **Example:** on the new phone, the performer typed the profile in the setup before remembering the export file.
