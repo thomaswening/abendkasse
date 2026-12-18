@@ -1,5 +1,5 @@
 # abendkasse: Verifiable Product Requirements
-Version: 0.16 draft | 17 December 2026
+Version: 0.17 draft | 18 December 2026
 
 **Status:**
 
@@ -172,12 +172,15 @@ It SHALL show the fee as the total, with no VAT line.
 <a id="req-009"></a>**REQ-009 — Language (SHALL).**
 The invoice SHALL be in German, with German date and amount formats.
 The app's own screens SHALL be in German in the first release.
+They SHALL address the performer as *du*.
 Their texts SHOULD be kept in one place, so that a later release can add English.
 
-- **Example:** `19.09.2026`, `50,00 EUR`.
+- **Example:** `19.09.2026`, `50,00 EUR`; "Bitte gib deinen Namen ein." on a screen.
 - **Rationale:** the clients are German businesses.
   The first user is a performer in Germany.
-- **Decided:** Thomas, 11 November 2026.
+  *du* is usual for an app on one's own phone.
+  The invoice itself addresses the client as *Sie*.
+- **Decided:** Thomas, 11 November 2026; 18 December 2026 (*du*, before slice 2.1).
 
 ## 3. Fixed data
 
@@ -242,10 +245,15 @@ The performer SHALL be able to change it.
 abendkasse SHALL open on the invoice list ([REQ-033](#req-033)) with a prominent button "Neue Rechnung".
 Long-pressing the app icon SHOULD offer "Neue Rechnung" as a shortcut straight into the form.
 WHEN abendkasse starts for the first time, THEN it SHALL lead the performer through a short setup of the [profile](#profile) before showing the list.
+The setup SHALL NOT finish without the performer's name, address and one of the numbers of [REQ-005](#req-005) (i).
+IF one of them is missing, THEN the setup SHALL say which one, below its field.
 
+- **Example:** a performer who has no tax number at hand cannot finish the setup.
+  Below the field, abendkasse says that one of the three numbers is needed and that no invoice can be made without it.
 - **Rationale:** the list shows what was already invoiced, and a new invoice is one tap away.
   The setup gets the mandatory details in before the first invoice needs them ([REQ-016](#req-016)).
-- **Decided:** Thomas, 17 December 2026 ([OPEN-I](#open-i)).
+  A setup that cannot finish without them leaves no incomplete profile behind.
+- **Decided:** Thomas, 17 December 2026 ([OPEN-I](#open-i)); 18 December 2026 (no finishing without the mandatory details, before slice 2.1).
 
 <a id="req-014"></a>**REQ-014 — One screen, one button (SHALL).**
 Creating an invoice SHALL take one screen with the [gig data](#gig-data) fields and one button that generates, saves and sends ([REQ-017](#req-017), [REQ-019](#req-019), [REQ-022](#req-022)).
@@ -369,16 +377,18 @@ The performer SHALL choose the file-name scheme in the profile, from these prese
 |---|---|
 | Invoice, number, venue (default) | `Rechnung_2026-003_Club-Example.pdf` |
 | Stage name, number, venue | `Tante-Example_2026-003_Club-Example.pdf` |
-| Own pattern | `{nummer}_{datum}_{venue}.pdf` |
+| Own pattern | `{Nummer}_{Datum}_{Veranstaltungsort}.pdf` |
 
 The save dialog ([REQ-019](#req-019)) SHALL propose this name.
-An own pattern SHALL contain `{nummer}`; abendkasse SHALL refuse one that does not.
+An own pattern SHALL use the placeholders `{Nummer}`, `{Datum}`, `{Veranstaltung}`, `{Veranstaltungsort}` and `{Stadt}`, named as in the item line's template ([REQ-006](#req-006)).
+It SHALL contain `{Nummer}`; abendkasse SHALL refuse one that does not.
 The stage-name preset SHALL use the legal name where no stage name is set.
 Umlauts, `ß` and characters not allowed in file names SHALL be replaced: `ä` → `ae`, `ö` → `oe`, `ü` → `ue` (capitals likewise, `Ä` → `Ae`), `ß` → `ss`, other accented letters by their base letter (`é` → `e`), spaces by `-`.
 
 - **Example:** "Großer Saal Köln" → `Grosser-Saal-Koeln`.
 - **Rationale:** a number in every name makes each file easy to find in the archive.
-- **Decided:** Thomas, 11 November 2026 (the presets and the default; [OPEN-D](#open-d)).
+  One set of placeholder names for the item line, the file name and the email means the performer learns them once.
+- **Decided:** Thomas, 11 November 2026 (the presets and the default; [OPEN-D](#open-d)); 18 December 2026 (the placeholder names of the item line, before slice 2.1).
 
 <a id="req-021"></a>**REQ-021 — Retention is the performer's (SHALL).**
 abendkasse SHALL tell the performer, in its documentation and once when the first invoice is saved, that invoices must be kept for eight years (§14b UStG).
@@ -402,15 +412,15 @@ The most recent invoice SHALL also be correctable from there ([REQ-039](#req-039
 <a id="req-022"></a>**REQ-022 — Email pre-filled with the PDF attached (SHALL).**
 AFTER the PDF is saved, abendkasse SHALL open an email with the PDF attached, a subject and a body text pre-filled from templates in the profile.
 Android SHALL let the performer pick the email app; with "Always", the email opens directly in that app afterwards.
-The performer SHALL be able to edit both templates in the profile, with placeholders for the invoice number, event name, gig date and venue.
+The performer SHALL be able to edit both templates in the profile, with placeholders for the invoice number, event name, gig date and venue: `{Nummer}`, `{Veranstaltung}`, `{Datum}` and `{Veranstaltungsort}`, named as in the item line's template ([REQ-006](#req-006)).
 The performer SHALL review and send it.
 abendkasse SHALL NOT send anything itself.
 
-- **Example:** the default subject "Rechnung 2026-003 – Example Night, 19.09.2026".
+- **Example:** the default subject "Rechnung {Nummer} – {Veranstaltung}, {Datum}" gives "Rechnung 2026-003 – Example Night, 19.09.2026".
 - **Rationale:** sending stays under the performer's control.
   abendkasse needs no email account.
   The chooser keeps working if the performer changes email apps.
-- **Decided:** Thomas, 17 December 2026 (Android's email step with the app chooser; [OPEN-B](#open-b)).
+- **Decided:** Thomas, 17 December 2026 (Android's email step with the app chooser; [OPEN-B](#open-b)); 18 December 2026 (the placeholder names).
 
 <a id="req-023"></a>**REQ-023 — Client email address (SHOULD).**
 abendkasse SHOULD store an optional email address per client.
@@ -596,6 +606,7 @@ Does a correction keep the invoice's number?
 How are the PDFs named?
 
 - **Resolved** (Thomas, 11 November 2026): the performer chooses from presets, default `Rechnung_<number>_<venue>.pdf`, every preset containing the number.
+  The own pattern uses the item line's placeholder names (Thomas, 18 December 2026).
 - **Rationale:** performers name files differently.
   The number in every name makes each file easy to find.
 
@@ -658,3 +669,4 @@ Git has every earlier wording.
 | 0.14 | 17 Dec 2026 | Slice 0.1 | [REQ-024](#req-024)'s acceptance checks the merged manifest in CI. Android's app info does not list the internet permission. |
 | 0.15 | 17 Dec 2026 | Slice 0.2 | Editorial: the first use of *merged manifest* links the glossary, as the docs check asks. No requirement changed. |
 | 0.16 | 17 Dec 2026 | Slice 1.2 | An hourly fee follows the time that passes, also on a night when the clocks change ([REQ-048](#req-048)). The item text marks MEZ and MESZ on such a night ([REQ-007](#req-007)). |
+| 0.17 | 18 Dec 2026 | Before slice 2.1 | The screens address the performer as *du* ([REQ-009](#req-009)). The setup cannot finish without name, address and a tax number, and says which is missing ([REQ-046](#req-046)). The file-name pattern and the email templates use the item line's placeholder names, `{Nummer}`, `{Datum}`, `{Veranstaltung}`, `{Veranstaltungsort}`, `{Stadt}` ([REQ-020](#req-020), [REQ-022](#req-022), [OPEN-D](#open-d)). |
