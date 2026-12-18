@@ -178,7 +178,7 @@ class SetupScreenTest {
         showSetup(SetupState(draft = COMPLETE_DRAFT, step = SetupStep.BANK_ACCOUNT))
 
         // Assert
-        composeRule.onNodeWithText("Kontoinhaber:in").assertExists()
+        composeRule.onNodeWithText("Kontoinhaber*in").assertExists()
     }
 
     @Test

@@ -59,7 +59,7 @@ internal data class BankAccount(
  * ([REQ-018](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-018)).
  */
 internal enum class AccountHolderLabel {
-    /** Kontoinhaber:in. */
+    /** Kontoinhaber*in. */
     NEUTRAL,
 
     /** Kontoinhaberin. */

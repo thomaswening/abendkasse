@@ -34,7 +34,7 @@ internal object InvoiceTexts {
 
     /** The label before the account holder, in the form the performer chose. */
     fun accountHolderLabel(label: AccountHolderLabel): String = when (label) {
-        AccountHolderLabel.NEUTRAL -> "Kontoinhaber:in:"
+        AccountHolderLabel.NEUTRAL -> "Kontoinhaber*in:"
         AccountHolderLabel.FEMININE -> "Kontoinhaberin:"
         AccountHolderLabel.MASCULINE -> "Kontoinhaber:"
     }
