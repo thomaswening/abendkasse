@@ -18,3 +18,4 @@ XML  # general computing vocabulary
 POI  # part of the library name Apache POI
 SDK  # general computing vocabulary, used in "Android SDK"
 UTC  # time standard, used only in "06:00 UTC"
+DBSV  # German association of the blind and partially sighted, named and linked in REQ-009

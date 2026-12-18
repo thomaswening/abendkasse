@@ -1,5 +1,5 @@
 # abendkasse: Verifiable Product Requirements
-Version: 0.18 draft | 18 December 2026
+Version: 0.19 draft | 18 December 2026
 
 **Status:**
 
@@ -173,7 +173,7 @@ It SHALL show the fee as the total, with no VAT line.
 The invoice SHALL be in German, with German date and amount formats.
 The app's own screens SHALL be in German in the first release.
 They SHALL address the performer as *du*.
-Their texts SHALL be gender-neutral: a neutral word or a paraphrase first, and the gender colon only where neither reads naturally.
+Their texts SHALL be gender-neutral: a neutral word or a paraphrase first, and the gender asterisk (*Kontoinhaber\*in*) only where neither reads naturally.
 Terms of the law SHALL stay as the law writes them.
 Their texts SHOULD be kept in one place, so that a later release can add English.
 
@@ -185,9 +185,11 @@ Their texts SHOULD be kept in one place, so that a later release can add English
   *du* is usual for an app on one's own phone.
   The invoice itself addresses the client as *Sie*.
   Performers are of every gender.
-  A screen reader pauses at the gender colon instead of reading out a symbol.
+  The German association of the blind and partially sighted ([DBSV](https://www.dbsv.org/gendern.html)) recommends the asterisk over the colon.
+  A screen reader that skips the colon pauses as if the sentence had ended.
+  The colon is also harder to see.
   A changed legal term would invite doubt about what is meant.
-- **Decided:** Thomas, 11 November 2026; 18 December 2026 (*du*, before slice 2.1; gender-neutral texts, in the review of slice 2.1).
+- **Decided:** Thomas, 11 November 2026; 18 December 2026 (*du*, before slice 2.1; gender-neutral texts, in the review of slice 2.1; the asterisk instead of the colon, on the advice of the DBSV).
 
 ## 3. Fixed data
 
@@ -358,7 +360,7 @@ The PDF SHALL follow the reference invoice's layout on one A4 page:
 - the small-business note and a closing line;
 - the bank details and tax number in the footer.
 
-The bank details SHALL name the account holder with the label the performer chose in the [profile](#profile): *Kontoinhaber:in*, *Kontoinhaberin* or *Kontoinhaber*.
+The bank details SHALL name the account holder with the label the performer chose in the [profile](#profile): *Kontoinhaber\*in*, *Kontoinhaberin* or *Kontoinhaber*.
 
 - **Rationale:** the label names a person ([REQ-009](#req-009)).
   The performer knows which form fits the account's owner.
@@ -692,4 +694,5 @@ Git has every earlier wording.
 | 0.15 | 17 Dec 2026 | Slice 0.2 | Editorial: the first use of *merged manifest* links the glossary, as the docs check asks. No requirement changed. |
 | 0.16 | 17 Dec 2026 | Slice 1.2 | An hourly fee follows the time that passes, also on a night when the clocks change ([REQ-048](#req-048)). The item text marks MEZ and MESZ on such a night ([REQ-007](#req-007)). |
 | 0.17 | 18 Dec 2026 | Before slice 2.1 | The screens address the performer as *du* ([REQ-009](#req-009)). The setup cannot finish without name, address and a tax number, and says which is missing ([REQ-046](#req-046)). The file-name pattern and the email templates use the item line's placeholder names, `{Nummer}`, `{Datum}`, `{Veranstaltung}`, `{Veranstaltungsort}`, `{Stadt}` ([REQ-020](#req-020), [REQ-022](#req-022), [OPEN-D](#open-d)). |
-| 0.18 | 18 Dec 2026 | Review of slice 2.1 | The screens are gender-neutral; terms of the law stay ([REQ-009](#req-009)). The setup checks the form of the postal code and of the three numbers ([REQ-046](#req-046)). The performer chooses the account holder's label on the invoice ([REQ-018](#req-018)).
+| 0.18 | 18 Dec 2026 | Review of slice 2.1 | The screens are gender-neutral; terms of the law stay ([REQ-009](#req-009)). The setup checks the form of the postal code and of the three numbers ([REQ-046](#req-046)). The performer chooses the account holder's label on the invoice ([REQ-018](#req-018)). |
+| 0.19 | 18 Dec 2026 | After slice 2.1 | The screens use the gender asterisk instead of the colon (*Kontoinhaber\*in*), as the DBSV recommends ([REQ-009](#req-009), [REQ-018](#req-018)). |

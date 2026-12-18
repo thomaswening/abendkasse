@@ -36,7 +36,7 @@
     <string name="setup_field_tax_number">Nummer</string>
     <string name="setup_field_account_holder">Name auf dem Konto</string>
     <string name="setup_holder_label_intro">Auf der Rechnung steht davor:</string>
-    <string name="setup_holder_label_neutral">Kontoinhaber:in</string>
+    <string name="setup_holder_label_neutral">Kontoinhaber*in</string>
     <string name="setup_holder_label_feminine">Kontoinhaberin</string>
     <string name="setup_holder_label_masculine">Kontoinhaber</string>
     <string name="setup_field_iban">IBAN</string>

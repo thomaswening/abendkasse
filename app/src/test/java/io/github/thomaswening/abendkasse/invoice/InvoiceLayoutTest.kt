@@ -191,6 +191,20 @@ class InvoiceLayoutTest {
         assertTrue("Kontoinhaberin: Max Mustermann" in footerTexts(page))
     }
 
+    /** [REQ-009](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-009), [REQ-018](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-018) */
+    @Test
+    fun `the neutral account holder label uses the gender asterisk`() {
+        // Arrange
+        val bankAccount = PAST_MIDNIGHT_GIG_INVOICE.performer.bankAccount.copy(holderLabel = AccountHolderLabel.NEUTRAL)
+        val invoice = PAST_MIDNIGHT_GIG_INVOICE.copy(performer = PAST_MIDNIGHT_GIG_INVOICE.performer.copy(bankAccount = bankAccount))
+
+        // Act
+        val page = layOutInvoice(invoice, FAKE_MEASURER)
+
+        // Assert
+        assertTrue("Kontoinhaber*in: Max Mustermann" in footerTexts(page))
+    }
+
     /** [REQ-046](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-046) */
     @Test
     fun `without contact, BIC and bank no empty separators or labels are drawn`() {
