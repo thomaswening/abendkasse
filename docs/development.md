@@ -82,6 +82,58 @@ On Windows, `ProfileStoreTest` skips the test "a changed [profile](glossary.md#p
 [DataStore](glossary.md#datastore) saves by writing a new file and renaming it over the old one, which Windows refuses while the old file exists.
 CI runs on Linux, where the test runs; on the phone, Android does the same.
 
+### Database
+
+The invoices, the issued numbers, the [venues](glossary.md#venue) and the [clients](glossary.md#client) live in a [Room](glossary.md#room) database ([ADR-0002](adr/0002-native-android-app-structure-and-build.md), point 3).
+Its tests run in job `unit-tests`, on a database in memory or in Robolectric's own folder, never on a phone.
+Each invoice keeps its own copy of the [performer](glossary.md#performer) and the client, so a later change to the [profile](glossary.md#profile) or a client leaves it as it was ([REQ-010](requirements.md#req-010), [REQ-011](requirements.md#req-011)).
+
+```mermaid
+erDiagram
+  clients ||--o{ venues : "has"
+  venues |o--o{ invoices : "written for (cleared when the venue is deleted)"
+  issued_numbers ||--o| invoices : "numbers"
+  issued_numbers {
+    int year PK
+    int sequence PK
+  }
+  invoices {
+    int numberYear PK
+    int numberSequence PK
+    text invoiceDate
+    text performer_copy "name, address, tax number, bank"
+    text client_copy "name, address"
+    text gig "event, venue, city, date, times"
+    text fee "flat or hourly, cents"
+    int amounts "tax case, net, VAT rate, VAT"
+  }
+```
+
+The pair of year and counter is the key of `issued_numbers`, so the database itself refuses a number issued twice ([REQ-012](requirements.md#req-012)).
+
+| Rule | Test | Reported | Accepted |
+|---|---|---|---|
+| The next number is the highest issued in the invoice date's year plus one ([REQ-012](requirements.md#req-012), [REQ-038](requirements.md#req-038)) | `InvoiceArchiveTest` | `2026-002` proposed after `2026-005` was typed | `2026-006`; `2027-001` for an invoice dated 2 January 2027 |
+| A number is issued once, with its invoice, or not at all | `InvoiceArchiveTest` | a second invoice under `2026-002` stored | `NumberAlreadyIssued`, and the first invoice unchanged |
+| An invoice is read back as it was issued ([REQ-030](requirements.md#req-030)) | `InvoiceArchiveTest` | any field changed | the same tax case, amounts, gig and fee |
+| A database of every older version still opens with its data | `AbendkasseDatabaseTest` | `Migration didn't properly handle`, `A migration from 1 to 2 was required but not found` | the invoice of the older version read back unchanged |
+
+**When a change to the tables is needed:**
+
+1. Raise `version` in `AbendkasseDatabase` and add a migration from the old version to `MIGRATIONS`.
+2. Build once: Room writes the new version's tables to `app/schemas/` as `<version>.json`. Commit the file. Never change an older one.
+3. Add a test to `AbendkasseDatabaseTest` with rows as the old version wrote them, and check that the current version reads them back.
+
+**When it fails:**
+
+- `AbendkasseDatabaseTest`: the tables changed without a new version, or the migration loses or changes data. Follow the steps above.
+- `Cannot find the schema file in the assets folder`: the version's `.json` file is missing from `app/schemas/`. Build once and commit it.
+  The test build (not the release) carries these files as assets, because Robolectric reads only the app's assets.
+- `InvoiceArchiveTest`: the counter or the copy of an invoice broke. The test's name says which rule.
+
+On Windows, `AbendkasseDatabaseTest` opens the older database by its full path with a driver.
+Room's test helper otherwise compares file names by `/` and fails there; on Linux both ways work.
+
 ### Architecture tests
 
 **The production code follows the dependency rules** (job `architecture-tests`).
