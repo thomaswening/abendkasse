@@ -53,7 +53,7 @@ Example: a performer keeping a private client's address for an invoice may do so
 - Defined in: [requirements.md](requirements.md#gig-data)
 
 <a id="invoice-number"></a>**invoice number** *(project)*: the number that identifies an invoice uniquely for the performer.
-The year and a counter that starts again each year.
+The year of the invoice date and a counter that starts again each year.
 Example: `2026-003`.
 
 - Defined in: [requirements.md](requirements.md#invoice-number)
