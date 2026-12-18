@@ -55,6 +55,10 @@
     <string name="settings_back">Zurück</string>
     <string name="settings_save">Speichern</string>
     <string name="settings_saved">Gespeichert</string>
+    <string name="settings_discard_title">Änderungen verwerfen?</string>
+    <string name="settings_discard_text">Deine Änderungen an den Einstellungen sind noch nicht gespeichert.</string>
+    <string name="settings_discard_confirm">Verwerfen</string>
+    <string name="settings_discard_cancel">Weiter bearbeiten</string>
     <string name="settings_profile_heading">Profil</string>
     <string name="settings_edit_profile">Name, Anschrift, Steuernummer und Bankverbindung ändern</string>
     <string name="settings_switches_heading">Ablauf</string>

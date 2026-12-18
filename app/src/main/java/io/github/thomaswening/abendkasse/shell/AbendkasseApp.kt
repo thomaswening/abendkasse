@@ -75,7 +75,6 @@ private fun ProfileScreens(profile: Profile, onSave: (Profile) -> Unit, modifier
             modifier = modifier,
         )
         is Destination.Settings -> {
-            BackHandler { destination = Destination.Start }
             SettingsScreen(
                 draft = shown.draft,
                 performer = profile.performer,
@@ -87,6 +86,7 @@ private fun ProfileScreens(profile: Profile, onSave: (Profile) -> Unit, modifier
                 onEditProfile = { destination = Destination.EditProfile(shown) },
                 onBack = { destination = Destination.Start },
                 modifier = modifier,
+                hasUnsavedChanges = shown.draft != SettingsDraft.of(profile),
             )
         }
         is Destination.EditProfile -> {

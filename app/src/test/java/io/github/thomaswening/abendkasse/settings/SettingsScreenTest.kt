@@ -2,13 +2,19 @@ package io.github.thomaswening.abendkasse.settings
 
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.RobolectricDeviceQualifiers
+import com.github.takahirom.roborazzi.captureScreenRoboImage
 import com.github.takahirom.roborazzi.captureRoboImage
 import io.github.thomaswening.abendkasse.invoice.INVENTED_PROFILE
 import io.github.thomaswening.abendkasse.shell.AbendkasseTheme
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -94,7 +100,75 @@ class SettingsScreenTest {
         composeRule.onRoot().captureRoboImage("$SCREENSHOT_FOLDER/settings-own-pattern-missing-number.png")
     }
 
-    private fun showSettings(draft: SettingsDraft) {
+    @Test
+    fun `the back arrow with unsaved changes asks before leaving`() {
+        // Arrange
+        var hasLeft = false
+        showSettings(DEFAULT_DRAFT, hasUnsavedChanges = true, onBack = { hasLeft = true })
+
+        // Act
+        composeRule.onNodeWithContentDescription("Zurück").performClick()
+
+        // Assert
+        composeRule.onNodeWithText("Änderungen verwerfen?").assertExists()
+        assertFalse(hasLeft)
+    }
+
+    @Test
+    fun `the back arrow without changes leaves at once`() {
+        // Arrange
+        var hasLeft = false
+        showSettings(DEFAULT_DRAFT, onBack = { hasLeft = true })
+
+        // Act
+        composeRule.onNodeWithContentDescription("Zurück").performClick()
+
+        // Assert
+        assertTrue(hasLeft)
+    }
+
+    @Test
+    fun `Verwerfen leaves the settings`() {
+        // Arrange
+        var hasLeft = false
+        showSettings(DEFAULT_DRAFT, hasUnsavedChanges = true, onBack = { hasLeft = true })
+        composeRule.onNodeWithContentDescription("Zurück").performClick()
+
+        // Act
+        composeRule.onNodeWithText("Verwerfen").performClick()
+
+        // Assert
+        assertTrue(hasLeft)
+    }
+
+    @Test
+    fun `Weiter bearbeiten stays in the settings`() {
+        // Arrange
+        var hasLeft = false
+        showSettings(DEFAULT_DRAFT, hasUnsavedChanges = true, onBack = { hasLeft = true })
+        composeRule.onNodeWithContentDescription("Zurück").performClick()
+
+        // Act
+        composeRule.onNodeWithText("Weiter bearbeiten").performClick()
+
+        // Assert
+        composeRule.onNodeWithText("Änderungen verwerfen?").assertDoesNotExist()
+        assertFalse(hasLeft)
+    }
+
+    @OptIn(ExperimentalRoborazziApi::class)
+    @Test
+    fun `screenshot of the question before discarding changes`() {
+        // Arrange
+        showSettings(DEFAULT_DRAFT, hasUnsavedChanges = true)
+        composeRule.onNodeWithContentDescription("Zurück").performClick()
+        composeRule.waitForIdle()
+
+        // Act and assert: the dialog is a window of its own, so the whole screen is captured.
+        captureScreenRoboImage("$SCREENSHOT_FOLDER/settings-discard-question.png")
+    }
+
+    private fun showSettings(draft: SettingsDraft, hasUnsavedChanges: Boolean = false, onBack: () -> Unit = {}) {
         composeRule.setContent {
             AbendkasseTheme {
                 SettingsScreen(
@@ -103,7 +177,8 @@ class SettingsScreenTest {
                     onChange = {},
                     onSave = {},
                     onEditProfile = {},
-                    onBack = {},
+                    onBack = onBack,
+                    hasUnsavedChanges = hasUnsavedChanges,
                 )
             }
         }

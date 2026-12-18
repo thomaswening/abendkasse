@@ -2,6 +2,7 @@ package io.github.thomaswening.abendkasse.shell
 
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
@@ -104,6 +105,40 @@ class AbendkasseAppTest {
         composeRule.onNodeWithText("Einstellungen").performClick()
 
         // Assert
+        waitForText("Vorschau vor dem Speichern zeigen")
+    }
+
+    @Test
+    fun `leaving changed settings asks before discarding the changes`() {
+        // Arrange
+        openSettingsWithTheInventedProfile()
+        composeRule.onNodeWithText("Beginn und Ende").performClick()
+
+        // Act
+        composeRule.onNodeWithContentDescription("Zurück").performClick()
+
+        // Assert
+        composeRule.onNodeWithText("Änderungen verwerfen?").assertExists()
+    }
+
+    @Test
+    fun `leaving unchanged settings returns to the start screen`() {
+        // Arrange
+        openSettingsWithTheInventedProfile()
+
+        // Act
+        composeRule.onNodeWithContentDescription("Zurück").performClick()
+
+        // Assert
+        waitForText("Neue Rechnung")
+    }
+
+    private fun openSettingsWithTheInventedProfile() {
+        val store = newStore()
+        runBlocking { store.save(INVENTED_PROFILE) }
+        showApp(store)
+        waitForText("Einstellungen")
+        composeRule.onNodeWithText("Einstellungen").performClick()
         waitForText("Vorschau vor dem Speichern zeigen")
     }
 

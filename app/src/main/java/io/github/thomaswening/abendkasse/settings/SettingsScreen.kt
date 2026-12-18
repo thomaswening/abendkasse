@@ -1,5 +1,6 @@
 package io.github.thomaswening.abendkasse.settings
 
+import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -8,14 +9,18 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
@@ -23,7 +28,12 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -42,7 +52,6 @@ import java.time.LocalTime
 
 private val SCREEN_PADDING = 24.dp
 private val SECTION_SPACING = 12.dp
-private val BAR_PADDING = 8.dp
 private const val MULTI_LINE_FIELD_LINES = 4
 
 /** Separates the placeholders listed below a field. */
@@ -69,7 +78,8 @@ private fun labelOf(choice: FileNameChoice): Int = when (choice) {
 /**
  * The settings: a way into the profile's details, the switches, the item line's template, the email templates and
  * the file-name scheme. The [draft] is checked while the performer types; "Speichern" calls [onSave] only when it
- * has no problems. Every change goes to [onChange]. [performer] gives the example file name its stage name.
+ * has no problems. Leaving by the back arrow or Android's back calls [onBack], after asking first when
+ * [hasUnsavedChanges]. Every change goes to [onChange]. [performer] gives the example file name its stage name.
  */
 @Composable
 internal fun SettingsScreen(
@@ -80,11 +90,18 @@ internal fun SettingsScreen(
     onEditProfile: () -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
+    hasUnsavedChanges: Boolean = false,
 ) {
     val problems = draft.problems
+    var isAskingToDiscard by remember { mutableStateOf(false) }
+    val leave = { if (hasUnsavedChanges) isAskingToDiscard = true else onBack() }
+    BackHandler(onBack = leave)
+    if (isAskingToDiscard) {
+        DiscardDialog(onDiscard = onBack, onKeep = { isAskingToDiscard = false })
+    }
     Scaffold(
         modifier = modifier.imePadding(),
-        topBar = { SettingsBar(canSave = problems.isEmpty(), onSave = onSave, onBack = onBack) },
+        topBar = { SettingsBar(canSave = problems.isEmpty(), onSave = onSave, onBack = leave) },
     ) { contentPadding ->
         Column(
             verticalArrangement = Arrangement.spacedBy(SECTION_SPACING),
@@ -130,23 +147,36 @@ internal fun SettingsScreen(
     }
 }
 
+/** Android's usual top bar: the back arrow, the title and "Speichern" at the right edge. */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun SettingsBar(canSave: Boolean, onSave: () -> Unit, onBack: () -> Unit) {
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier
-            .fillMaxWidth()
-            .statusBarsPadding()
-            .padding(BAR_PADDING),
-    ) {
-        TextButton(onClick = onBack) { Text(stringResource(R.string.settings_back)) }
-        Text(
-            text = stringResource(R.string.settings_title),
-            style = MaterialTheme.typography.titleLarge,
-            modifier = Modifier.weight(1f),
-        )
-        Button(onClick = onSave, enabled = canSave) { Text(stringResource(R.string.settings_save)) }
-    }
+    TopAppBar(
+        title = { Text(stringResource(R.string.settings_title)) },
+        navigationIcon = {
+            IconButton(onClick = onBack) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                    contentDescription = stringResource(R.string.settings_back),
+                )
+            }
+        },
+        actions = {
+            TextButton(onClick = onSave, enabled = canSave) { Text(stringResource(R.string.settings_save)) }
+        },
+    )
+}
+
+/** Asks before leaving the settings with changes that were not saved. */
+@Composable
+private fun DiscardDialog(onDiscard: () -> Unit, onKeep: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onKeep,
+        title = { Text(stringResource(R.string.settings_discard_title)) },
+        text = { Text(stringResource(R.string.settings_discard_text)) },
+        confirmButton = { TextButton(onClick = onDiscard) { Text(stringResource(R.string.settings_discard_confirm)) } },
+        dismissButton = { TextButton(onClick = onKeep) { Text(stringResource(R.string.settings_discard_cancel)) } },
+    )
 }
 
 @Composable
