@@ -1,5 +1,5 @@
 # abendkasse: Verifiable Product Requirements
-Version: 0.21 draft | 18 December 2026
+Version: 0.22 draft | 18 December 2026
 
 **Status:**
 
@@ -483,6 +483,7 @@ The repository, its examples and its tests SHALL use invented data only.
 
 <a id="req-025"></a>**REQ-025 — Backup of the fixed data (SHALL).**
 abendkasse SHALL let Android's automatic backup include the profile, the clients, the venues and the record of issued numbers.
+It SHALL also include the data of each issued invoice: its number, its dates, its copies of the [performer](#performer) and the [client](#client), the [gig data](#gig-data), the fee and the amounts.
 abendkasse's own copies of the PDFs SHALL NOT be part of it.
 abendkasse SHOULD also export the same data to one file and import it again.
 
@@ -491,14 +492,24 @@ abendkasse SHOULD also export the same data to one file and import it again.
   The automatic backup needs no action from the performer.
   The export file is the fallback when a restore fails.
   The PDFs stay out because the archive is where the performer saved them.
-- **Decided:** Thomas, 17 December 2026.
+  The invoice data is small and keeps the invoice list ([REQ-033](#req-033)), the pre-filling ([REQ-015](#req-015)) and corrections ([REQ-039](#req-039)) working after a change of phone.
+- **Decided:** Thomas, 17 December 2026; the invoice data, 18 December 2026 (before slice 2.3).
 
 <a id="req-041"></a>**REQ-041 — Moving to a new phone (SHALL).**
 WHEN abendkasse is installed on a new phone, THEN it SHALL take over the data of [REQ-025](#req-025) from Android's backup or from an imported file.
 The counter SHALL continue from the highest number issued.
+abendkasse SHALL offer the import on the first step of the setup ([REQ-046](#req-046)) and in the settings.
+A successful import from the setup SHALL end the setup.
+IF a client, a venue, an invoice or an issued number is stored, THEN abendkasse SHALL refuse the import, change nothing and say that all data must be deleted first ([REQ-042](#req-042)).
+IF only a profile is stored, THEN abendkasse SHALL ask before the file's profile replaces it.
+IF the file is not an export of abendkasse, THEN abendkasse SHALL refuse it and change nothing.
 
+- **Example:** on the new phone, the performer typed the profile in the setup before remembering the export file.
+  The import from the settings asks, then replaces the profile and brings in the clients, venues, invoices and issued numbers.
 - **Rationale:** a performer replacing a phone wants to carry on without retyping anything.
-- **Decided:** Thomas, 11 November 2026; simplified to one phone, 17 December 2026.
+  Importing into an app that already holds invoices has no use case.
+  Mixing two sets of issued numbers could hide a number issued twice.
+- **Decided:** Thomas, 11 November 2026; simplified to one phone, 17 December 2026; where the import is offered and when it is refused, 18 December 2026 (before slice 2.3).
 
 <a id="req-042"></a>**REQ-042 — Data protection (SHALL).**
 The performer SHALL be able to delete a client or venue.
@@ -506,6 +517,7 @@ Invoices already issued SHALL be kept in the list, because the law requires keep
 The performer SHALL be able to delete all of abendkasse's data on the phone.
 WHEN the performer deletes all data, THEN abendkasse SHALL ask whether the record of issued numbers is deleted too.
 The question SHALL name the consequence: without the record, the counter starts again at `001` and can propose a number a client already has ([REQ-012](#req-012)).
+It SHALL also say that the performer can then type a different number ([REQ-038](#req-038)).
 IF the performer keeps the record, THEN abendkasse SHALL delete everything else and the counter SHALL continue from the highest number issued.
 The README SHALL contain a short privacy note: abendkasse keeps data only on the phone, has no network permission and collects nothing.
 The note SHALL also say that the phone's backup goes to the performer's Google account.
@@ -517,7 +529,7 @@ The note SHALL also say that the phone's backup goes to the performer's Google a
   The record of issued numbers holds only years and counters, no names, addresses or amounts.
   Keeping it lets the performer start over without repeating a number; deleting it suits a phone that is given away.
   The privacy note tells anyone who installs abendkasse from GitHub what it does with their data.
-- **Decided:** Thomas, 11 November 2026; README note instead of a website notice, 17 December 2026; the question about the issued numbers, 18 December 2026 (before slice 2.3).
+- **Decided:** Thomas, 11 November 2026; README note instead of a website notice, 17 December 2026; the question about the issued numbers, 18 December 2026 (before slice 2.3, and the hint at typing a different number).
 
 ## 9. Platform, installation and distribution
 
@@ -714,3 +726,4 @@ Git has every earlier wording.
 | 0.19 | 18 Dec 2026 | After slice 2.1 | The screens use the gender asterisk instead of the colon (*Kontoinhaber\*in*), as the DBSV recommends ([REQ-009](#req-009), [REQ-018](#req-018)). |
 | 0.20 | 18 Dec 2026 | Before slice 2.2 | The number's year is the invoice date's year; after `999` the counter takes four digits ([REQ-012](#req-012), with the source). A lower typed number leaves the next proposal at the highest plus one ([REQ-038](#req-038)). |
 | 0.21 | 18 Dec 2026 | Before slice 2.3 | Deleting all data asks whether the record of issued numbers is deleted too, and names the consequence for the counter ([REQ-042](#req-042)). |
+| 0.22 | 18 Dec 2026 | Before slice 2.3 | The backup and the export include the invoice data, not the PDFs ([REQ-025](#req-025)). The import is offered in the setup and the settings; it is refused while clients, venues, invoices or issued numbers are stored, and replaces a profile only after asking ([REQ-041](#req-041)). The delete question says that a different number can be typed ([REQ-042](#req-042)). |
