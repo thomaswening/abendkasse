@@ -1,0 +1,258 @@
+package io.github.thomaswening.abendkasse.form
+
+import io.github.thomaswening.abendkasse.database.KnownClient
+import io.github.thomaswening.abendkasse.database.KnownVenue
+import io.github.thomaswening.abendkasse.invoice.Gig
+import io.github.thomaswening.abendkasse.invoice.InvoiceTexts
+import io.github.thomaswening.abendkasse.invoice.ItemLinePlaceholder
+import io.github.thomaswening.abendkasse.invoice.ItemLineTemplate
+import io.github.thomaswening.abendkasse.invoice.formatGermanDate
+import io.github.thomaswening.abendkasse.invoice.formatGermanTime
+import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.LocalTime
+
+/**
+ * From this time on, an invoice is taken to be written on the evening of the gig, so the gig date defaults to
+ * today; before it, to yesterday ([REQ-015](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-015)).
+ */
+private val EVENING_START: LocalTime = LocalTime.of(18, 0)
+
+/** What the item line shows for gig data not entered yet, an ellipsis. */
+internal const val MISSING_VALUE_MARK = "\u2026"
+
+/**
+ * The venue of the invoice: one abendkasse knows, or a new one with the city and the client it asks for
+ * ([REQ-011](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-011)).
+ */
+internal sealed interface VenueChoice {
+    val name: String
+    val city: String
+
+    data class Known(val venue: KnownVenue) : VenueChoice {
+        override val name: String
+            get() = venue.name
+        override val city: String
+            get() = venue.city
+    }
+
+    data class New(
+        override val name: String = "",
+        override val city: String = "",
+        val client: ClientChoice = ClientChoice.New(),
+    ) : VenueChoice
+}
+
+/** The client of a new venue: one abendkasse knows, or a new one with name and address. */
+internal sealed interface ClientChoice {
+    val name: String
+
+    data class Known(val client: KnownClient) : ClientChoice {
+        override val name: String
+            get() = client.client.name
+    }
+
+    data class New(
+        override val name: String = "",
+        val street: String = "",
+        val postalCode: String = "",
+        val city: String = "",
+    ) : ClientChoice
+}
+
+/** The address fields of a new client. */
+internal enum class ClientAddressField {
+    STREET,
+    POSTAL_CODE,
+    CITY,
+}
+
+/**
+ * The item line of this one invoice: built from the template, or worded by the performer
+ * ([REQ-006](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-006)).
+ */
+internal sealed interface ItemLineChoice {
+    data object FromTemplate : ItemLineChoice
+
+    /**
+     * The performer's own [text]. [basis] is the line the template gave when the performer began to edit it, so
+     * that a later change of the gig data can be noticed. Decided by Thomas, 19 December 2026: the edit is kept,
+     * and the form says when it no longer matches the gig data.
+     */
+    data class Edited(val text: String, val basis: String) : ItemLineChoice
+}
+
+/**
+ * What the invoice form holds: the [gig data](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#gig-data)
+ * without the fee, the item line and the invoice date
+ * ([REQ-014](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-014)).
+ * Each change is a member that returns the next state. [template] is the profile's item line template.
+ */
+internal data class InvoiceFormState(
+    val template: ItemLineTemplate,
+    val gigDate: LocalDate,
+    val invoiceDate: LocalDate,
+    val venue: VenueChoice = VenueChoice.New(),
+    val eventName: String = "",
+    val start: LocalTime? = null,
+    val end: LocalTime? = null,
+    val itemLineChoice: ItemLineChoice = ItemLineChoice.FromTemplate,
+) {
+    /** The item line as the template builds it from the gig data, with [MISSING_VALUE_MARK] for what is missing. */
+    val templateLine: String
+        get() = template.fill(::valueOf)
+
+    /** The item line as the invoice will show it. */
+    val itemLine: String
+        get() = when (val choice = itemLineChoice) {
+            ItemLineChoice.FromTemplate -> templateLine
+            is ItemLineChoice.Edited -> choice.text
+        }
+
+    /** Whether the performer's own item line was written for other gig data than the form now holds. */
+    val isItemLineOutdated: Boolean
+        get() = when (val choice = itemLineChoice) {
+            ItemLineChoice.FromTemplate -> false
+            is ItemLineChoice.Edited -> choice.basis != templateLine
+        }
+
+    /**
+     * The venues to offer for what is typed into the venue field, in [known]'s order: all of them while the field
+     * is empty or holds a known venue, else those whose name or city contains the typed text
+     * ([REQ-014](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-014)).
+     */
+    fun venueSuggestions(known: List<KnownVenue>): List<KnownVenue> = when (venue) {
+        is VenueChoice.Known -> known
+        is VenueChoice.New -> known.filter { candidate -> candidate.matches(venue.name) }
+    }
+
+    /** The clients to offer for a new venue, as [venueSuggestions] does for venues. */
+    fun clientSuggestions(known: List<KnownClient>): List<KnownClient> {
+        val newVenue = venue as? VenueChoice.New ?: return emptyList()
+        return when (val client = newVenue.client) {
+            is ClientChoice.Known -> known
+            is ClientChoice.New -> known.filter { candidate -> candidate.client.name.containsIgnoringCase(client.name) }
+        }
+    }
+
+    /**
+     * The venue field holds [text]. If it is the name of exactly one of [known], that venue is chosen; otherwise
+     * the venue is a new one, which keeps the city and client typed for it so far.
+     */
+    fun afterVenueTyped(text: String, known: List<KnownVenue>): InvoiceFormState {
+        val match = known.singleOrNull { candidate -> candidate.name.isSameNameAs(text) }
+        if (match != null) return afterVenuePicked(match)
+        val newVenue = venue as? VenueChoice.New ?: VenueChoice.New()
+        return copy(venue = newVenue.copy(name = text))
+    }
+
+    /** The performer picked [picked] from the list; its client comes with it. */
+    fun afterVenuePicked(picked: KnownVenue): InvoiceFormState = copy(venue = VenueChoice.Known(picked))
+
+    /** The city of a new venue holds [text]. */
+    fun afterVenueCityTyped(text: String): InvoiceFormState = withNewVenue { newVenue -> newVenue.copy(city = text) }
+
+    /** The client field of a new venue holds [text], chosen as [afterVenueTyped] chooses a venue. */
+    fun afterClientTyped(text: String, known: List<KnownClient>): InvoiceFormState {
+        val match = known.singleOrNull { candidate -> candidate.client.name.isSameNameAs(text) }
+        if (match != null) return afterClientPicked(match)
+        return withNewVenue { newVenue ->
+            val newClient = newVenue.client as? ClientChoice.New ?: ClientChoice.New()
+            newVenue.copy(client = newClient.copy(name = text))
+        }
+    }
+
+    /** The performer picked [picked] as the client of the new venue. */
+    fun afterClientPicked(picked: KnownClient): InvoiceFormState =
+        withNewVenue { newVenue -> newVenue.copy(client = ClientChoice.Known(picked)) }
+
+    /** The [field] of a new client's address holds [text]. */
+    fun afterClientAddressTyped(field: ClientAddressField, text: String): InvoiceFormState = withNewVenue { newVenue ->
+        val newClient = newVenue.client as? ClientChoice.New ?: return@withNewVenue newVenue
+        val edited = when (field) {
+            ClientAddressField.STREET -> newClient.copy(street = text)
+            ClientAddressField.POSTAL_CODE -> newClient.copy(postalCode = text)
+            ClientAddressField.CITY -> newClient.copy(city = text)
+        }
+        newVenue.copy(client = edited)
+    }
+
+    fun afterEventNameTyped(text: String): InvoiceFormState = copy(eventName = text)
+
+    fun afterGigDatePicked(date: LocalDate): InvoiceFormState = copy(gigDate = date)
+
+    fun afterStartPicked(time: LocalTime): InvoiceFormState = copy(start = time)
+
+    fun afterEndPicked(time: LocalTime): InvoiceFormState = copy(end = time)
+
+    fun afterInvoiceDatePicked(date: LocalDate): InvoiceFormState = copy(invoiceDate = date)
+
+    /**
+     * The performer changed the item line to [text], for this one invoice; the template stays as it is
+     * ([REQ-006](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-006)).
+     */
+    fun afterItemLineEdited(text: String): InvoiceFormState {
+        val basis = when (val choice = itemLineChoice) {
+            ItemLineChoice.FromTemplate -> templateLine
+            is ItemLineChoice.Edited -> choice.basis
+        }
+        return copy(itemLineChoice = ItemLineChoice.Edited(text, basis))
+    }
+
+    /** The performer dropped their own wording; the line follows the template again. */
+    fun afterItemLineRebuilt(): InvoiceFormState = copy(itemLineChoice = ItemLineChoice.FromTemplate)
+
+    private fun withNewVenue(change: (VenueChoice.New) -> VenueChoice.New): InvoiceFormState {
+        val newVenue = venue as? VenueChoice.New ?: return this
+        return copy(venue = change(newVenue))
+    }
+
+    /** What the item line shows for [placeholder] while some gig data may still be missing. */
+    private fun valueOf(placeholder: ItemLinePlaceholder): String {
+        val timedGig = timedGigOrNull()
+        return when (placeholder) {
+            ItemLinePlaceholder.EVENT -> eventName.orMissing()
+            ItemLinePlaceholder.VENUE -> venue.name.orMissing()
+            ItemLinePlaceholder.CITY -> venue.city.orMissing()
+            ItemLinePlaceholder.DATE -> formatGermanDate(gigDate)
+            ItemLinePlaceholder.START, ItemLinePlaceholder.END ->
+                timedGig?.let(placeholder::valueFor) ?: clockTimeOrMissing(if (placeholder == ItemLinePlaceholder.START) start else end)
+        }
+    }
+
+    /** The gig, once both times are known, so that the item line can name the next day and the change of clocks. */
+    private fun timedGigOrNull(): Gig? {
+        val knownStart = start ?: return null
+        val knownEnd = end ?: return null
+        return Gig(eventName, venue.name, venue.city, gigDate, knownStart, knownEnd)
+    }
+
+    companion object {
+        /**
+         * The empty form for an invoice started at [now]: the invoice dated today
+         * ([REQ-013](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-013)), the gig
+         * today from 18:00 on and yesterday before ([REQ-015](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-015)).
+         */
+        fun startingAt(now: LocalDateTime, template: ItemLineTemplate): InvoiceFormState {
+            val today = now.toLocalDate()
+            val isEvening = !now.toLocalTime().isBefore(EVENING_START)
+            return InvoiceFormState(
+                template = template,
+                gigDate = if (isEvening) today else today.minusDays(1),
+                invoiceDate = today,
+            )
+        }
+    }
+}
+
+private fun KnownVenue.matches(text: String): Boolean = name.containsIgnoringCase(text) || city.containsIgnoringCase(text)
+
+private fun String.containsIgnoringCase(text: String): Boolean = contains(text.trim(), ignoreCase = true)
+
+private fun String.isSameNameAs(text: String): Boolean = equals(text.trim(), ignoreCase = true)
+
+private fun String.orMissing(): String = trim().ifEmpty { MISSING_VALUE_MARK }
+
+/** `23:00 Uhr` for a time picked alone, before the other time says whether the clocks change. */
+private fun clockTimeOrMissing(time: LocalTime?): String =
+    time?.let { known -> "${formatGermanTime(known)} ${InvoiceTexts.CLOCK_SUFFIX}" } ?: MISSING_VALUE_MARK

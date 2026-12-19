@@ -23,6 +23,10 @@ internal interface ClientDao {
     @Query("SELECT * FROM clients ORDER BY id")
     suspend fun all(): List<ClientRow>
 
+    /** Every client, in the order of their names, ignoring case. */
+    @Query("SELECT * FROM clients ORDER BY name COLLATE NOCASE, id")
+    suspend fun byName(): List<ClientRow>
+
     /** Stores [clients] under their own ids, as an import brings them. */
     @Insert
     suspend fun insertAll(clients: List<ClientRow>)
@@ -49,6 +53,22 @@ internal interface VenueDao {
 
     @Query("SELECT * FROM venues ORDER BY id")
     suspend fun all(): List<VenueRow>
+
+    /**
+     * Every venue, the one of the most recently numbered invoice first
+     * ([REQ-014](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-014)).
+     * Venues without an invoice follow, the newest first.
+     */
+    @Query(
+        "SELECT * FROM venues ORDER BY " +
+            "(SELECT COUNT(*) FROM invoices WHERE venueId = venues.id) = 0, " +
+            "(SELECT numberYear FROM invoices WHERE venueId = venues.id " +
+            "ORDER BY numberYear DESC, numberSequence DESC LIMIT 1) DESC, " +
+            "(SELECT numberSequence FROM invoices WHERE venueId = venues.id " +
+            "ORDER BY numberYear DESC, numberSequence DESC LIMIT 1) DESC, " +
+            "id DESC",
+    )
+    suspend fun mostRecentFirst(): List<VenueRow>
 
     /** Stores [venues] under their own ids, as an import brings them. */
     @Insert
