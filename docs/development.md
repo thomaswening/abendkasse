@@ -17,6 +17,7 @@ The SDK's folder goes into `local.properties` (`sdk.dir=...`), which Android Stu
 | Every test that runs without a phone | `./gradlew testDebugUnitTest` |
 | Invoice PDF test on a connected phone or emulator | `./tools/run-invoice-pdf-test.sh` |
 | Install the test build on a connected phone | `./gradlew installDebug` |
+| Tests of the test-build status script | `python -m unittest discover -s tools -p "test_*.py"` |
 | Docs check, with the code globs of `docs-check.yml` | `python tools/check_docs.py . --base origin/main` |
 
 The screenshots land in `app/build/outputs/roborazzi/`, the PDFs in `app/build/outputs/invoice-pdf/`.
@@ -30,6 +31,8 @@ Its own ID lets it sit next to the signed release later.
 `.github/workflows/build.yml` runs on every pull request and on every push to `main`.
 Its four jobs run side by side.
 A red job blocks nothing by itself, but Thomas merges only a green pull request.
+A new push to a pull request cancels the run still going for its older commit.
+Runs on `main` are never cancelled.
 
 ```mermaid
 flowchart LR
@@ -37,12 +40,15 @@ flowchart LR
   trigger --> unit["unit-tests<br/>tests + screenshots"]
   trigger --> arch["architecture-tests<br/>Konsist"]
   trigger --> pdf["invoice-pdf<br/>emulator"]
-  apk --> a1(["abendkasse-debug-apk"])
+  apk --> a1(["abendkasse-debug.apk"])
+  apk -->|"pull requests"| link["Test build section<br/>in the description"]
   unit --> a2(["screenshots,<br/>export-sample"])
   pdf --> a3(["invoice-pdf:<br/>PDFs, pictures, font lists"])
 ```
 
 The rounded boxes are the files each job attaches to the run, under "Artifacts" on the run's summary page.
+The APK is attached as the file itself, not a zip, and kept for 90 days.
+On a pull request, job `apk` also writes the [test-build link](#test-build-link) into the description.
 
 ### Manifest check
 
@@ -277,6 +283,50 @@ If one is there, it prints `A download failed. Running Gradle once more in 60 se
 
 **When it fails anyway:** the second run failed too.
 If its message is a download message again, rerun the job later from the run's page ("Re-run failed jobs").
+
+### Test-build link
+
+**The description of each pull request starts with one section "Test build", for its newest commit** (job `apk`, through `tools/pr_build_status.py`).
+
+Thomas tries each pull request on his phone.
+The section puts the APK one tap away, instead of behind the run's page and its artifacts.
+
+Job `apk` calls the script three times: when it starts, after the APK is uploaded and when a step fails.
+The script replaces the text between `<!-- test-build:start -->` and `<!-- test-build:end -->` and leaves the rest of the description alone, the "Smoke test" section included.
+A description without the markers gets the section at the top.
+The script edits the description and never posts a comment, so an update sends no notification.
+It runs only for pull requests from this repository: a fork's run may not change the description.
+A newer push cancels the older run, so an older run cannot overwrite a newer status.
+A failure of the script fails job `apk`.
+
+```mermaid
+flowchart LR
+  start["job apk starts"] --> building["⏳ Building abc1234 …"]
+  building --> build{"build and<br/>manifest check"}
+  build -- "pass" --> ready["✅ abendkasse-debug.apk<br/>from abc1234, built 19 December 2026, 10:42 UTC"]
+  build -- "fail" --> failed["❌ The build of abc1234 failed"]
+```
+
+| Description before | Status | Description after |
+|---|---|---|
+| no test-build section | building | the section added at the top, the text below unchanged |
+| a section saying "Building" | ready | the section with the APK link, the text around it unchanged |
+| a section with an APK link | failed | the section saying "failed" with a link to the run |
+| empty | building | only the section |
+| `finished` given as the status | | refused: the status must be `building`, `ready` or `failed` |
+
+The section's status follows job `apk` only.
+A red unit test or invoice PDF test in another job leaves it at ✅: check the run's checks before merging.
+
+**When it fails:** the step "Mark the test build as …" or "Link the test build" shows `gh`'s error.
+`HTTP 403` means the job lacks `pull-requests: write`.
+`HTTP 404` means the pull request number is wrong.
+If the section looks wrong, delete it from the description by hand: the next run writes a new one.
+A failure of the step "Test the test-build status script" names the broken test.
+
+**Running it locally:** the tests run with `python -m unittest discover -s tools -p "test_*.py"`.
+The script itself needs a pull request and a `gh` login.
+Run it only against a test pull request, for example `GITHUB_REPOSITORY=thomaswening/abendkasse python tools/pr_build_status.py building --pr 99 --commit abc1234 --run-url https://example.com`.
 
 ## Logo export
 

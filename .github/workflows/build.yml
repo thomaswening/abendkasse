@@ -1,6 +1,7 @@
 # Builds the debug APK, checks that it has no internet permission, runs the unit tests, the
 # architecture tests and the invoice PDF test, and keeps the APK, the screenshots and the PDF for the
-# pull request's demo report. Runs on every pull request and on main. What each job checks and what to
+# pull request's demo report. On a pull request it also links the APK at the top of the description.
+# Runs on every pull request and on main. What each job checks and what to
 # do when it fails: https://github.com/thomaswening/abendkasse/blob/main/docs/development.md#build-workflow
 name: build
 
@@ -12,12 +13,33 @@ on:
 permissions:
   contents: read
 
+# A new push to a pull request cancels its older run, so an old run cannot overwrite the test-build
+# section after a newer one. Runs on main are never cancelled.
+concurrency:
+  group: build-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   apk:
     name: Debug APK without internet permission
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write # writes the test-build section into the pull request's description
+    env:
+      GH_TOKEN: ${{ github.token }}
+      # Only for pull requests from this repository: a fork's run may not change the description.
+      WRITE_STATUS: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository }}
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+      PR_NUMBER: ${{ github.event.pull_request.number }}
+      HEAD_SHA: ${{ github.event.pull_request.head.sha }}
     steps:
       - uses: actions/checkout@v4
+      - name: Mark the test build as building
+        if: env.WRITE_STATUS == 'true'
+        run: python tools/pr_build_status.py building --pr "$PR_NUMBER" --commit "$HEAD_SHA" --run-url "$RUN_URL"
+      - name: Test the test-build status script
+        run: python -m unittest discover -s tools -p "test_*.py"
       - uses: actions/setup-java@v4
         with:
           distribution: microsoft # Microsoft OpenJDK, as on Thomas's computer (ADR-0002)
@@ -26,10 +48,20 @@ jobs:
       - name: Build the debug APK and check its manifest
         run: ./tools/gradle-with-retry.sh assembleDebug --console=plain
       - name: Keep the debug APK
-        uses: actions/upload-artifact@v4
+        id: apk
+        uses: actions/upload-artifact@v7
         with:
-          name: abendkasse-debug-apk
+          # Uploaded as the APK itself, not a zip: the artifact is called abendkasse-debug.apk.
           path: app/build/outputs/apk/debug/abendkasse-debug.apk
+          archive: false
+      - name: Link the test build
+        if: success() && env.WRITE_STATUS == 'true'
+        run: >-
+          python tools/pr_build_status.py ready --pr "$PR_NUMBER" --commit "$HEAD_SHA" --run-url "$RUN_URL"
+          --apk-url "${{ steps.apk.outputs.artifact-url }}"
+      - name: Mark the test build as failed
+        if: failure() && env.WRITE_STATUS == 'true'
+        run: python tools/pr_build_status.py failed --pr "$PR_NUMBER" --commit "$HEAD_SHA" --run-url "$RUN_URL"
 
   unit-tests:
     name: Unit tests and screenshots
