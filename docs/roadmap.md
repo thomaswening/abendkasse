@@ -1,5 +1,5 @@
 # abendkasse: Implementation Roadmap
-Draft | 17 December 2026 | Based on [requirements](requirements.md) v0.15
+Draft | 19 December 2026 | Based on [requirements](requirements.md) v0.25
 
 This roadmap says in which order the [first release](glossary.md#first-release) is built.
 Each phase is split into slices.
@@ -127,12 +127,13 @@ The form, the one button and everything after it, as decided in [OPEN-I](require
 At the end of this phase a test build makes a complete invoice: form, preview, save dialog, email.
 The list on the start screen shows the new invoice in this phase already, because the app returns to it after saving ([REQ-046](requirements.md#req-046)).
 Opening an entry comes in Phase 4.
+The button that generates comes with the input checks in slice 3.2, so that the checks have their trigger; slice 3.3 adds what follows it (decided by Thomas, 19 December 2026).
 
 | Slice | Delivers | Requirements | What Thomas sees |
 |---|---|---|---|
 | 3.1 The form | Venue field with known venues, most recent first; city and client fields for a new venue; event name, date and times with their defaults; the item line, editable by tapping it; the invoice date. | [REQ-014](requirements.md#req-014), [REQ-011](requirements.md#req-011) (new venue), [REQ-013](requirements.md#req-013), [REQ-015](requirements.md#req-015) (date), [REQ-006](requirements.md#req-006) (editing) | Screenshots of the form empty, with a known venue and with a new venue |
-| 3.2 Number and fee | The number field, checked while typing; flat fee or hourly rate with the calculated fee and the "keep for this venue" box; the input checks. | [REQ-038](requirements.md#req-038), [REQ-048](requirements.md#req-048) (form), [REQ-016](requirements.md#req-016) | Screenshots of each error message under its field |
-| 3.3 Preview and save | The preview while its switch is on; Android's save dialog with the proposed file name; abendkasse's own copy; a cancelled save uses no number; the retention notice on the first save; the new invoice in the list. | [REQ-047](requirements.md#req-047), [REQ-019](requirements.md#req-019), [REQ-020](requirements.md#req-020), [REQ-021](requirements.md#req-021) (notice), [REQ-033](requirements.md#req-033) (rows), [REQ-027](requirements.md#req-027) | Screenshots of the preview and the list; the try-it path to save a test invoice into a Drive folder |
+| 3.2 Number and fee | The number field, checked while typing; flat fee or hourly rate with the calculated fee and the "keep for this venue" box; the button "Rechnung erstellen" with the input checks and the question for an item line that leaves out the gig data. Until 3.3, a passed check ends with a note that the preview and saving come next. | [REQ-038](requirements.md#req-038), [REQ-048](requirements.md#req-048) (form), [REQ-016](requirements.md#req-016), [REQ-006](requirements.md#req-006) (question) | Screenshots of each error message under its field |
+| 3.3 Preview and save | The button of 3.2 leads on: the preview while its switch is on; Android's save dialog with the proposed file name; abendkasse's own copy; a cancelled save uses no number; the retention notice on the first save; the new invoice in the list. | [REQ-047](requirements.md#req-047), [REQ-019](requirements.md#req-019), [REQ-020](requirements.md#req-020), [REQ-021](requirements.md#req-021) (notice), [REQ-033](requirements.md#req-033) (rows), [REQ-027](requirements.md#req-027) | Screenshots of the preview and the list; the try-it path to save a test invoice into a Drive folder |
 | 3.4 Email and shortcuts | Android's email step with recipient, subject, body and the PDF attached; the client's email address; pre-filling from the last invoice per venue by switch; "Neue Rechnung" on a long press of the app icon. | [REQ-022](requirements.md#req-022), [REQ-023](requirements.md#req-023), [REQ-015](requirements.md#req-015) (pre-fill), [REQ-046](requirements.md#req-046) (shortcut), [REQ-001](requirements.md#req-001) | The try-it path from the gig data to an open Gmail draft, sent to Thomas himself |
 
 - Requirements: [REQ-001](requirements.md#req-001), [REQ-006](requirements.md#req-006), [REQ-011](requirements.md#req-011), [REQ-013](requirements.md#req-013) to [REQ-016](requirements.md#req-016), [REQ-019](requirements.md#req-019) to [REQ-023](requirements.md#req-023), [REQ-027](requirements.md#req-027), [REQ-033](requirements.md#req-033), [REQ-038](requirements.md#req-038), [REQ-046](requirements.md#req-046) to [REQ-048](requirements.md#req-048)
