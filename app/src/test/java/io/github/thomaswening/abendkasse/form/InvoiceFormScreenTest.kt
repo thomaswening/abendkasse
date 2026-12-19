@@ -33,6 +33,11 @@ private const val TALL_SCREEN = "+h1050dp"
 
 private const val VENUE_LABEL = "Veranstaltungsort"
 private const val ITEM_LINE_LABEL = "Positionszeile auf der Rechnung"
+private const val OMITS_GIG_DATA_HINT = "Die Zeile nennt nicht das Datum oder die Zeiten aus den Feldern darüber."
+
+/** The known venue's item line, typed with other times than the time fields hold. */
+private const val OTHER_TIMES_LINE =
+    "DJ-Tätigkeit am 19.09.2026, von 23:07 Uhr bis 20.09.2026 um 01:05 Uhr, „Example Night“, Club Example, Hamburg"
 
 private val FORM_WITH_KNOWN_VENUE = EMPTY_FORM
     .afterVenuePicked(CLUB_EXAMPLE)
@@ -111,7 +116,7 @@ class InvoiceFormScreenTest {
         showForm(FORM_WITH_KNOWN_VENUE)
 
         // Act
-        composeRule.onNodeWithText(ITEM_LINE_LABEL).performTextReplacement("DJ-Set in zwei Teilen")
+        composeRule.onNodeWithText(ITEM_LINE_LABEL).performTextReplacement("DJ-Set am 19.09.2026 von 23:00 Uhr bis 01:00 Uhr")
 
         // Assert
         composeRule.onNodeWithText("Nur für diese Rechnung geändert.").assertExists()
@@ -125,6 +130,19 @@ class InvoiceFormScreenTest {
 
         // Assert
         composeRule.onNodeWithText("Die Zeile passt nicht mehr zu Datum, Zeiten oder Ort.").assertExists()
+    }
+
+    /** [REQ-006](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-006), decided by Thomas on 19 December 2026 */
+    @Test
+    fun `an item line typed with other times says so below itself`() {
+        // Arrange
+        showForm(FORM_WITH_KNOWN_VENUE)
+
+        // Act
+        composeRule.onNodeWithText(ITEM_LINE_LABEL).performTextReplacement(OTHER_TIMES_LINE)
+
+        // Assert
+        composeRule.onNodeWithText(OMITS_GIG_DATA_HINT).assertExists()
     }
 
     @Test
@@ -212,6 +230,16 @@ class InvoiceFormScreenTest {
 
         // Act and assert
         composeRule.onRoot().captureRoboImage("$SCREENSHOT_FOLDER/form-5-item-line-outdated.png")
+    }
+
+    @Test
+    @Config(qualifiers = TALL_SCREEN)
+    fun `screenshot of an edited item line with other times than the fields`() {
+        // Arrange
+        showForm(FORM_WITH_KNOWN_VENUE.afterItemLineEdited(OTHER_TIMES_LINE))
+
+        // Act and assert
+        composeRule.onRoot().captureRoboImage("$SCREENSHOT_FOLDER/form-6-item-line-other-times.png")
     }
 
     @Test

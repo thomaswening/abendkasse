@@ -117,6 +117,16 @@ internal data class InvoiceFormState(
         }
 
     /**
+     * Whether the performer's own item line leaves out the gig date, or a start or end time that is set. A hint,
+     * not a refusal: a set split in two names other times on purpose. Decided by Thomas, 19 December 2026.
+     */
+    val doesItemLineOmitGigData: Boolean
+        get() = when (val choice = itemLineChoice) {
+            ItemLineChoice.FromTemplate -> false
+            is ItemLineChoice.Edited -> gigDataTexts().any { text -> text !in choice.text }
+        }
+
+    /**
      * The venues to offer for what is typed into the venue field, in [known]'s order: all of them while the field
      * is empty or holds a known venue, else those whose name or city contains the typed text
      * ([REQ-014](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-014)).
@@ -219,6 +229,10 @@ internal data class InvoiceFormState(
                 timedGig?.let(placeholder::valueFor) ?: clockTimeOrMissing(if (placeholder == ItemLinePlaceholder.START) start else end)
         }
     }
+
+    /** The gig date and the times that are set, as the item line writes them, `18.12.2026`, `20:00`. */
+    private fun gigDataTexts(): List<String> =
+        listOf(formatGermanDate(gigDate)) + listOfNotNull(start, end).map(::formatGermanTime)
 
     /** The gig, once both times are known, so that the item line can name the next day and the change of clocks. */
     private fun timedGigOrNull(): Gig? {

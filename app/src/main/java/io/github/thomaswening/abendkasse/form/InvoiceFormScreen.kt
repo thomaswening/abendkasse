@@ -241,13 +241,15 @@ private fun TimeFields(state: InvoiceFormState, onChange: (InvoiceFormState) -> 
  * The item line as the invoice will show it, editable by tapping it
  * ([REQ-014](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-014),
  * [REQ-006](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-006)).
- * Below it: a hint, that it was changed, or that it no longer matches the gig data, with a button to rebuild it.
+ * Below it: a hint, that it was changed, that it leaves out the gig date or times, or that it no longer matches the
+ * gig data, with a button to rebuild it.
  */
 @Composable
 private fun ItemLineField(state: InvoiceFormState, onChange: (InvoiceFormState) -> Unit) {
     val isEdited = state.itemLineChoice is ItemLineChoice.Edited
     val note = when {
         state.isItemLineOutdated -> R.string.form_item_line_outdated
+        state.doesItemLineOmitGigData -> R.string.form_item_line_omits_gig_data
         isEdited -> R.string.form_item_line_edited
         else -> R.string.form_item_line_hint
     }

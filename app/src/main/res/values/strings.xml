@@ -133,6 +133,7 @@
     <string name="form_item_line">Positionszeile auf der Rechnung</string>
     <string name="form_item_line_hint">Tippe darauf, um sie nur für diese Rechnung zu ändern.</string>
     <string name="form_item_line_edited">Nur für diese Rechnung geändert.</string>
+    <string name="form_item_line_omits_gig_data">Die Zeile nennt nicht das Datum oder die Zeiten aus den Feldern darüber.</string>
     <string name="form_item_line_outdated">Die Zeile passt nicht mehr zu Datum, Zeiten oder Ort.</string>
     <string name="form_item_line_rebuild">Neu aus den Angaben</string>
     <string name="form_invoice_date">Rechnungsdatum</string>

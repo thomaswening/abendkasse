@@ -271,6 +271,42 @@ class InvoiceFormStateTest {
         assertFalse(form.isItemLineOutdated)
     }
 
+    /** [REQ-006](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-006), decided by Thomas on 19 December 2026 */
+    @Test
+    fun `an edited item line with another start time leaves out the gig data`() {
+        // Arrange
+        val form = EMPTY_FORM.afterStartPicked(START).afterEndPicked(END)
+
+        // Act
+        val edited = form.afterItemLineEdited("DJ-Tätigkeit am 20.09.2026, von 23:07 Uhr bis 21.09.2026 um 01:00 Uhr")
+
+        // Assert
+        assertTrue(edited.doesItemLineOmitGigData)
+    }
+
+    /** [REQ-006](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-006), decided by Thomas on 19 December 2026 */
+    @Test
+    fun `an edited item line with the gig date and both times leaves out nothing`() {
+        // Arrange
+        val form = EMPTY_FORM.afterStartPicked(START).afterEndPicked(END)
+
+        // Act
+        val edited = form.afterItemLineEdited("DJ-Set am 20.09.2026 von 23:00 Uhr bis 01:00 Uhr")
+
+        // Assert
+        assertFalse(edited.doesItemLineOmitGigData)
+    }
+
+    /** [REQ-006](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-006) */
+    @Test
+    fun `an item line from the template never leaves out the gig data`() {
+        // Act
+        val form = EMPTY_FORM.afterStartPicked(START)
+
+        // Assert
+        assertFalse(form.doesItemLineOmitGigData)
+    }
+
     /** [REQ-006](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-006) */
     @Test
     fun `rebuilding the item line follows the template again`() {
