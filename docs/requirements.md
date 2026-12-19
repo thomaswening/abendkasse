@@ -363,6 +363,8 @@ IF the profile lacks a mandatory detail of [REQ-005](#req-005), THEN abendkasse 
   The performer then has to write a corrected one.
   The item line, the file name and the email use the event name, so an empty one would leave "…" in the invoice.
 - **Decided:** Thomas, 19 December 2026 (the event name is required, before slice 3.2).
+- **Note:** an invoice prepared before the gig and sent after it is a later COULD ([REQ-050](#req-050)).
+  Until then, a gig date in the future is refused.
 
 ## 5. PDF and Word document
 
@@ -602,6 +604,15 @@ A later release COULD round the length of an hourly gig by a rule, for example t
 
 - **Decided:** Thomas, 17 December 2026 (later, once the usual rule with bookers is clear).
 
+<a id="req-050"></a>**REQ-050 — Invoices prepared before the gig (COULD).**
+A later release COULD let the performer fill in an invoice for a gig in the future and keep it, so that it is ready on the night.
+Such an invoice could be sent only after the gig has taken place.
+
+- **Open questions:** when the number is issued (when the invoice is prepared, or when it is sent); which invoice date it carries; where a prepared invoice waits, and whether the list shows it; what happens when the gig's data change before it is sent.
+- **Rationale:** the gig data are often known days ahead.
+  Preparing the invoice then leaves only sending it after the gig.
+- **Decided:** Thomas, 19 December 2026 (later, while reviewing slice 3.2; until then [REQ-016](#req-016) refuses a gig date in the future).
+
 <a id="req-045"></a>**REQ-045 — Searching past invoices (COULD).**
 A later release COULD search and filter the invoice list ([REQ-033](#req-033)).
 
@@ -743,4 +754,4 @@ Git has every earlier wording.
 | 0.22 | 18 Dec 2026 | Before slice 2.3 | The backup and the export include the invoice data, not the PDFs ([REQ-025](#req-025)). The import is offered in the setup and the settings; it is refused while clients, venues, invoices or issued numbers are stored, and replaces a profile only after asking ([REQ-041](#req-041)). The delete question says that a different number can be typed ([REQ-042](#req-042)). |
 | 0.23 | 19 Dec 2026 | Review of PR 27 | Deleting all data always deletes the record of issued numbers; the question warns about the counter and says how to set it by hand ([REQ-042](#req-042)). |
 | 0.24 | 19 Dec 2026 | Trying slice 3.1 | An edited item line is kept and marked when the gig data changes. A line that leaves out the gig date or a set time gets a note, and generating asks once ([REQ-006](#req-006)). |
-| 0.25 | 19 Dec 2026 | Before slice 3.2 | The required fields are listed; the event name is one of them ([REQ-016](#req-016)). The box to keep a rate for the venue shows while the rate differs from the venue's, also for a venue without one ([REQ-048](#req-048)). |
+| 0.25 | 19 Dec 2026 | Before slice 3.2 | The required fields are listed; the event name is one of them ([REQ-016](#req-016)). The box to keep a rate for the venue shows while the rate differs from the venue's, also for a venue without one ([REQ-048](#req-048)). Invoices prepared before the gig are a later COULD ([REQ-050](#req-050), new). |
