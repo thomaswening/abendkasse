@@ -3,8 +3,6 @@
   <img alt="abendkasse" src="branding/generated/lockup-light.svg" height="80">
 </picture>
 
-# abendkasse
-
 Gig done. Invoice sent.
 
 abendkasse writes invoices for DJs after the gig.
