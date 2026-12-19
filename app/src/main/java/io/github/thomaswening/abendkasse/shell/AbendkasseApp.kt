@@ -6,12 +6,18 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import io.github.thomaswening.abendkasse.R
 import io.github.thomaswening.abendkasse.backup.StoredData
+import io.github.thomaswening.abendkasse.database.KnownClient
+import io.github.thomaswening.abendkasse.database.KnownVenue
+import io.github.thomaswening.abendkasse.database.KnownVenues
+import io.github.thomaswening.abendkasse.form.InvoiceFormScreen
+import io.github.thomaswening.abendkasse.form.InvoiceFormState
 import io.github.thomaswening.abendkasse.profile.Profile
 import io.github.thomaswening.abendkasse.profile.ProfileStore
 import io.github.thomaswening.abendkasse.settings.SettingsDraft
@@ -22,6 +28,7 @@ import io.github.thomaswening.abendkasse.start.StartScreen
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import java.time.LocalDateTime
 
 /** What the store holds: nothing read yet, no profile (first start), or the profile. */
 private sealed interface StoredProfile {
@@ -39,15 +46,21 @@ private sealed interface Destination {
 
     /** The profile's details, opened from the settings, which keep their unsaved [settings]. */
     data class EditProfile(val settings: Settings) : Destination
+
+    /** The invoice form, as the performer filled it in so far, and as it was when it opened. */
+    data class NewInvoice(val form: InvoiceFormState, val initial: InvoiceFormState) : Destination
 }
+
+/** What the invoice form offers to pick from. */
+private data class KnownPlaces(val venues: List<KnownVenue>, val clients: List<KnownClient>)
 
 /**
  * The app's screens. On first start, while [store] has no profile, the setup is shown; once it has saved one,
  * the start screen ([REQ-046](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-046)).
- * The setup and the settings export, import and delete [storedData].
+ * The setup and the settings export, import and delete [storedData]. The invoice form offers [knownVenues].
  */
 @Composable
-internal fun AbendkasseApp(store: ProfileStore, storedData: StoredData, modifier: Modifier = Modifier) {
+internal fun AbendkasseApp(store: ProfileStore, storedData: StoredData, knownVenues: KnownVenues, modifier: Modifier = Modifier) {
     val storedProfiles = remember(store) {
         store.profile.map { profile -> profile?.let(StoredProfile::Present) ?: StoredProfile.Missing }
     }
@@ -70,6 +83,7 @@ internal fun AbendkasseApp(store: ProfileStore, storedData: StoredData, modifier
             profile = stored.profile,
             onSave = { profile -> scope.launch { store.save(profile) } },
             transfer = Transfer(storedData, snackbarHostState, scope),
+            knownVenues = knownVenues,
             modifier = modifier,
         )
     }
@@ -80,12 +94,20 @@ private class Transfer(val storedData: StoredData, val snackbarHostState: Snackb
 
 /** The screens once [profile] exists. [onSave] stores a changed profile. */
 @Composable
-private fun ProfileScreens(profile: Profile, onSave: (Profile) -> Unit, transfer: Transfer, modifier: Modifier = Modifier) {
+private fun ProfileScreens(
+    profile: Profile,
+    onSave: (Profile) -> Unit,
+    transfer: Transfer,
+    knownVenues: KnownVenues,
+    modifier: Modifier = Modifier,
+) {
     var destination by remember { mutableStateOf<Destination>(Destination.Start) }
     when (val shown = destination) {
         Destination.Start -> StartScreen(
-            // The invoice form comes in Phase 3 (docs/roadmap.md). Until then the button does nothing.
-            onNewInvoice = {},
+            onNewInvoice = {
+                val form = InvoiceFormState.startingAt(LocalDateTime.now(), profile.itemLineTemplate)
+                destination = Destination.NewInvoice(form, initial = form)
+            },
             onOpenSettings = { destination = Destination.Settings(SettingsDraft.of(profile)) },
             modifier = modifier,
             snackbarHostState = transfer.snackbarHostState,
@@ -122,6 +144,20 @@ private fun ProfileScreens(profile: Profile, onSave: (Profile) -> Unit, transfer
                 initialState = SetupState.editing(profile.performer),
                 doneLabel = R.string.setup_save,
                 modifier = modifier,
+            )
+        }
+        is Destination.NewInvoice -> {
+            val places by produceState(KnownPlaces(emptyList(), emptyList()), knownVenues) {
+                value = KnownPlaces(knownVenues.mostRecentFirst(), knownVenues.clients())
+            }
+            InvoiceFormScreen(
+                state = shown.form,
+                knownVenues = places.venues,
+                knownClients = places.clients,
+                onChange = { form -> destination = shown.copy(form = form) },
+                onBack = { destination = Destination.Start },
+                modifier = modifier,
+                hasUnsavedChanges = shown.form != shown.initial,
             )
         }
     }

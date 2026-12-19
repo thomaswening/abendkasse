@@ -30,6 +30,19 @@ class ItemLineTemplateTest {
         assertEquals("DJ-Tätigkeit am 14.08.2026, von 20:00 Uhr bis 23:00 Uhr, „Example Lounge“, Bar Example, Köln", itemLine)
     }
 
+    /** [REQ-014](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-014) */
+    @Test
+    fun `a template can be filled with values given per placeholder`() {
+        // Arrange
+        val template = ItemLineTemplate("am {Datum} in {Stadt}")
+
+        // Act
+        val itemLine = template.fill { placeholder -> placeholder.placeholderName.uppercase() }
+
+        // Assert
+        assertEquals("am DATUM in STADT", itemLine)
+    }
+
     /** [REQ-007](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-007) */
     @Test
     fun `the end of a gig past midnight names the day it ends`() {

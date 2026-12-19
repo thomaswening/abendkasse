@@ -116,6 +116,7 @@ The pair of year and counter is the key of `issued_numbers`, so the database its
 | The next number is the highest issued in the invoice date's year plus one ([REQ-012](requirements.md#req-012), [REQ-038](requirements.md#req-038)) | `InvoiceArchiveTest` | `2026-002` proposed after `2026-005` was typed | `2026-006`; `2027-001` for an invoice dated 2 January 2027 |
 | A number is issued once, with its invoice, or not at all | `InvoiceArchiveTest` | a second invoice under `2026-002` stored | `NumberAlreadyIssued`, and the first invoice unchanged |
 | An invoice is read back as it was issued ([REQ-030](requirements.md#req-030)) | `InvoiceArchiveTest` | any field changed | the same tax case, amounts, gig and fee |
+| The invoice form lists the venue of the most recently numbered invoice first, venues without an invoice last ([REQ-014](requirements.md#req-014)) | `KnownVenuesTest` | `Bar Example` (`2025-090`) before `Club Example` (`2026-001`) | `Club Example`, then `Bar Example` |
 | A database of every older version still opens with its data | `AbendkasseDatabaseTest` | `Migration didn't properly handle`, `A migration from 1 to 2 was required but not found` | the invoice of the older version read back unchanged |
 
 **When a change to the tables is needed:**
