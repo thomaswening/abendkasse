@@ -10,6 +10,7 @@ import androidx.compose.ui.test.performTextInput
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import com.github.takahirom.roborazzi.RobolectricDeviceQualifiers
 import io.github.thomaswening.abendkasse.backup.StoredData
+import io.github.thomaswening.abendkasse.database.InvoiceArchive
 import io.github.thomaswening.abendkasse.database.KnownVenues
 import io.github.thomaswening.abendkasse.database.emptyDatabase
 import io.github.thomaswening.abendkasse.invoice.INVENTED_PROFILE
@@ -208,7 +209,7 @@ class AbendkasseAppTest {
         composeRule.setContent {
             AbendkasseTheme {
                 val database = emptyDatabase()
-                AbendkasseApp(store, StoredData(database, store), KnownVenues(database))
+                AbendkasseApp(store, StoredData(database, store), KnownVenues(database), InvoiceArchive(database))
             }
         }
     }

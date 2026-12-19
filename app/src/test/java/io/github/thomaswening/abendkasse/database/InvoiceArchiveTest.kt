@@ -273,4 +273,17 @@ class InvoiceArchiveTest {
         // Assert
         assertEquals(STORED_FLAT_INVOICE, stored)
     }
+    /** [REQ-038](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-038) */
+    @Test
+    fun `the issued numbers handed to the form propose the same next number as the counter`() = runTest {
+        // Arrange
+        archive.issue(STORED_FLAT_INVOICE.numbered("2026-001"))
+        archive.issue(STORED_FLAT_INVOICE.numbered("2026-007"))
+
+        // Act
+        val issued = archive.issuedNumbers()
+
+        // Assert
+        assertEquals(InvoiceNumber(2026, 8), issued.next(LocalDate.of(2026, 9, 20)))
+    }
 }

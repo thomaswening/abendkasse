@@ -101,6 +101,20 @@ class KnownVenuesTest {
         assertEquals(listOf("beispiel Bar GmbH", "Zentrale Beispiel KG"), clients.map { known -> known.client.name })
     }
 
+    /** [REQ-048](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-048) */
+    @Test
+    fun `a known venue comes with the hourly rate it keeps`() = runTest {
+        // Arrange
+        val clientId = database.clients().insert(INVENTED_CLIENT_ROW)
+        database.venues().insert(VenueRow(name = "Halle Example", city = "Hamburg", clientId = clientId, hourlyRateCents = 5_000))
+
+        // Act
+        val venue = knownVenues.mostRecentFirst().single()
+
+        // Assert
+        assertEquals(5_000L, venue.hourlyRateCents)
+    }
+
     private suspend fun storeVenue(name: String, clientId: Long): Long =
         database.venues().insert(VenueRow(name = name, city = "Hamburg", clientId = clientId, hourlyRateCents = null))
 }

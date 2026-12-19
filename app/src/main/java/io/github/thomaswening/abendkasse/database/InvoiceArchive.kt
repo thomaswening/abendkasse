@@ -7,6 +7,7 @@ import io.github.thomaswening.abendkasse.invoice.Gig
 import io.github.thomaswening.abendkasse.invoice.Invoice
 import io.github.thomaswening.abendkasse.invoice.InvoiceAmounts
 import io.github.thomaswening.abendkasse.invoice.InvoiceNumber
+import io.github.thomaswening.abendkasse.invoice.IssuedNumbers
 import io.github.thomaswening.abendkasse.invoice.Performer
 import io.github.thomaswening.abendkasse.invoice.PostalAddress
 import io.github.thomaswening.abendkasse.invoice.TaxIdentifier
@@ -71,6 +72,10 @@ internal class InvoiceArchive(private val database: AbendkasseDatabase) {
         val isIssued = database.invoices().issueIfFree(IssuedNumberRow(number.year, number.sequence), stored.toRow(number))
         return if (isIssued) IssueResult.Issued else IssueResult.NumberAlreadyIssued
     }
+
+    /** Every number issued so far, for the form to propose and check one ([REQ-038](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-038)). */
+    suspend fun issuedNumbers(): IssuedNumbers =
+        IssuedNumbers(database.invoices().allNumbers().map { row -> InvoiceNumber(row.year, row.sequence) }.toSet())
 
     /** The invoice issued under [number], or null if there is none. */
     suspend fun invoice(number: InvoiceNumber): StoredInvoice? =

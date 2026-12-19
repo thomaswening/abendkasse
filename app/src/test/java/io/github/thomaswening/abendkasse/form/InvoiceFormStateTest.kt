@@ -319,4 +319,97 @@ class InvoiceFormStateTest {
         // Assert
         assertEquals("DJ-Tätigkeit am 20.09.2026, von 23:00 Uhr bis …, „…“, …, …", rebuilt.itemLine)
     }
+
+    /** [REQ-048](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-048) */
+    @Test
+    fun `picking a venue with an hourly rate pre-fills the rate`() {
+        // Act
+        val form = EMPTY_FORM.afterVenuePicked(HALLE_NORD)
+
+        // Assert
+        assertEquals(FeeInput(kind = FeeKind.HOURLY, rateText = "50,00"), form.fee)
+    }
+
+    /** [REQ-048](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-048) */
+    @Test
+    fun `the calculated fee is the rate times the gig's length to the minute`() {
+        // Arrange
+        val form = EMPTY_FORM.afterVenuePicked(HALLE_NORD).afterStartPicked(LocalTime.of(23, 0)).afterEndPicked(LocalTime.of(5, 30))
+
+        // Act
+        val cents = form.calculatedFeeCents
+
+        // Assert
+        assertEquals(32_500L, cents)
+    }
+
+    /** [REQ-048](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-048) */
+    @Test
+    fun `the venue's own rate offers no box to keep it`() {
+        // Act
+        val form = EMPTY_FORM.afterVenuePicked(HALLE_NORD)
+
+        // Assert
+        assertFalse(form.offersKeepingRate)
+    }
+
+    /** [REQ-048](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-048) */
+    @Test
+    fun `a changed rate offers the box to keep it`() {
+        // Act
+        val form = EMPTY_FORM.afterVenuePicked(HALLE_NORD).afterFeeTyped("60")
+
+        // Assert
+        assertTrue(form.offersKeepingRate)
+    }
+
+    /** [REQ-048](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-048) */
+    @Test
+    fun `a rate for a venue that keeps none offers the box to keep it`() {
+        // Act
+        val form = EMPTY_FORM.afterVenuePicked(CLUB_EXAMPLE).afterFeeKindChosen(FeeKind.HOURLY).afterFeeTyped("40")
+
+        // Assert
+        assertTrue(form.offersKeepingRate)
+    }
+
+    /** [REQ-048](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-048) */
+    @Test
+    fun `a flat fee offers no box to keep a rate`() {
+        // Act
+        val form = EMPTY_FORM.afterVenuePicked(HALLE_NORD).afterFeeTyped("60").afterFeeKindChosen(FeeKind.FLAT)
+
+        // Assert
+        assertFalse(form.offersKeepingRate)
+    }
+
+    /** [REQ-038](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-038) */
+    @Test
+    fun `the form proposes the next free number`() {
+        // Act
+        val number = EMPTY_FORM.number(ISSUED_NUMBERS)
+
+        // Assert
+        assertEquals("2026-006", number)
+    }
+
+    /** [REQ-038](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-038), [REQ-012](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-012) */
+    @Test
+    fun `the proposal follows the invoice date into the next year`() {
+        // Act
+        val number = EMPTY_FORM.afterInvoiceDatePicked(TODAY.withYear(2027)).number(ISSUED_NUMBERS)
+
+        // Assert
+        assertEquals("2027-001", number)
+    }
+
+    /** [REQ-038](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-038) */
+    @Test
+    fun `a typed number stays when the invoice date changes`() {
+        // Act
+        val number = EMPTY_FORM.afterNumberTyped("2026-010").afterInvoiceDatePicked(TODAY.withYear(2027)).number(ISSUED_NUMBERS)
+
+        // Assert
+        assertEquals("2026-010", number)
+    }
 }

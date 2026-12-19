@@ -10,12 +10,15 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.DropdownMenuItem
@@ -27,6 +30,11 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TimePicker
@@ -37,7 +45,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
@@ -47,8 +57,12 @@ import androidx.compose.ui.unit.dp
 import io.github.thomaswening.abendkasse.R
 import io.github.thomaswening.abendkasse.database.KnownClient
 import io.github.thomaswening.abendkasse.database.KnownVenue
+import io.github.thomaswening.abendkasse.invoice.IssuedNumbers
+import io.github.thomaswening.abendkasse.invoice.formatEuro
 import io.github.thomaswening.abendkasse.invoice.formatGermanDate
 import io.github.thomaswening.abendkasse.invoice.formatGermanTime
+import kotlinx.coroutines.launch
+import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
@@ -56,6 +70,12 @@ import java.time.ZoneOffset
 
 private val SCREEN_PADDING = 24.dp
 private val FIELD_SPACING = 12.dp
+
+/** Material's indent and gap for a text field's supporting text, for the messages below the tappable fields. */
+private val ERROR_TEXT_INDENT = 16.dp
+private val ERROR_TEXT_GAP = 4.dp
+
+private const val MINUTES_PER_HOUR = 60L
 
 /** Where the clock of the time picker starts while no start time is set: a usual start of a club gig. */
 private val START_ON_EMPTY_CLOCK: LocalTime = LocalTime.of(22, 0)
@@ -67,29 +87,66 @@ private val END_ON_EMPTY_CLOCK: LocalTime = LocalTime.of(3, 0)
  * The invoice form: one screen with the [gig data](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#gig-data),
  * the item line and the invoice date
  * ([REQ-014](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-014)).
- * [knownVenues] and [knownClients] are offered to pick from. Every change goes to [onChange]. Back calls [onBack],
- * after asking first when [hasUnsavedChanges]. The fee, the number and the button that generates come in slices
- * 3.2 and 3.3 (docs/roadmap.md).
+ * [knownVenues] and [knownClients] are offered to pick from; [issuedNumbers] propose and check the number. Every
+ * change goes to [onChange]. Back calls [onBack], after asking first when [hasUnsavedChanges]. The button calls
+ * [onGenerate] once the form passes its checks
+ * ([REQ-016](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-016)) and, for an item
+ * line that leaves out the gig data, the performer has confirmed
+ * ([REQ-006](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-006)). [today] decides
+ * which gig date lies in the future.
  */
 @Composable
 internal fun InvoiceFormScreen(
     state: InvoiceFormState,
     knownVenues: List<KnownVenue>,
     knownClients: List<KnownClient>,
+    issuedNumbers: IssuedNumbers,
+    today: LocalDate,
     onChange: (InvoiceFormState) -> Unit,
+    onGenerate: () -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
     hasUnsavedChanges: Boolean = false,
+    snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
 ) {
     var isAskingToDiscard by remember { mutableStateOf(false) }
+    var isAskingAboutItemLine by remember { mutableStateOf(false) }
+    val requesters = remember { FieldRequesters() }
+    val scope = rememberCoroutineScope()
     val leave = { if (hasUnsavedChanges) isAskingToDiscard = true else onBack() }
     BackHandler(onBack = leave)
     if (isAskingToDiscard) {
         DiscardDialog(onDiscard = onBack, onKeep = { isAskingToDiscard = false })
     }
+    if (isAskingAboutItemLine) {
+        ItemLineQuestion(
+            onGenerate = {
+                isAskingAboutItemLine = false
+                onGenerate()
+            },
+            onCheckLine = {
+                isAskingAboutItemLine = false
+                scope.launch { requesters.itemLine.bringIntoView() }
+            },
+        )
+    }
+    val generate: () -> Unit = {
+        val checked = state.afterGenerateTapped()
+        onChange(checked)
+        val firstProblem = checked.problems(issuedNumbers, today).keys.firstOrNull()
+        when {
+            firstProblem != null -> {
+                scope.launch { requesters.of(firstProblem).bringIntoView() }
+            }
+            checked.doesItemLineOmitGigData -> isAskingAboutItemLine = true
+            else -> onGenerate()
+        }
+    }
+    val fields = FieldContext(state, state.shownProblems(issuedNumbers, today), issuedNumbers, requesters, onChange)
     Scaffold(
         modifier = modifier.imePadding(),
         topBar = { FormBar(onBack = leave) },
+        snackbarHost = { SnackbarHost(snackbarHostState) },
     ) { contentPadding ->
         Column(
             verticalArrangement = Arrangement.spacedBy(FIELD_SPACING),
@@ -98,20 +155,33 @@ internal fun InvoiceFormScreen(
                 .verticalScroll(rememberScrollState())
                 .padding(SCREEN_PADDING),
         ) {
-            VenueField(state, knownVenues, onChange)
+            VenueField(fields, knownVenues)
             val venue = state.venue
             if (venue is VenueChoice.New && venue.name.isNotBlank()) {
-                NewVenueFields(state, venue, knownClients, onChange)
+                NewVenueFields(fields, venue, knownClients)
             }
             FormTextField(
                 label = R.string.form_event_name,
                 text = state.eventName,
                 onEdit = { text -> onChange(state.afterEventNameTyped(text)) },
+                error = fields.messageFor(FormField.EVENT_NAME),
+                modifier = fields.placeOf(FormField.EVENT_NAME),
             )
-            DateField(R.string.form_gig_date, state.gigDate) { date -> onChange(state.afterGigDatePicked(date)) }
-            TimeFields(state, onChange)
-            ItemLineField(state, onChange)
-            DateField(R.string.form_invoice_date, state.invoiceDate) { date -> onChange(state.afterInvoiceDatePicked(date)) }
+            DateField(
+                label = R.string.form_gig_date,
+                date = state.gigDate,
+                onPick = { date -> onChange(state.afterGigDatePicked(date)) },
+                error = fields.messageFor(FormField.GIG_DATE),
+                modifier = fields.placeOf(FormField.GIG_DATE),
+            )
+            TimeFields(fields)
+            FeeFields(fields)
+            ItemLineField(state, onChange, Modifier.bringIntoViewRequester(requesters.itemLine))
+            DateField(R.string.form_invoice_date, state.invoiceDate, onPick = { date -> onChange(state.afterInvoiceDatePicked(date)) })
+            NumberField(fields)
+            Button(onClick = generate, modifier = Modifier.fillMaxWidth()) {
+                Text(stringResource(R.string.form_generate))
+            }
         }
     }
 }
@@ -140,7 +210,9 @@ private fun FormBar(onBack: () -> Unit) {
  * ([REQ-011](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-011)).
  */
 @Composable
-private fun VenueField(state: InvoiceFormState, knownVenues: List<KnownVenue>, onChange: (InvoiceFormState) -> Unit) {
+private fun VenueField(fields: FieldContext, knownVenues: List<KnownVenue>) {
+    val state = fields.state
+    val onChange = fields.onChange
     val venue = state.venue
     SuggestionField(
         label = R.string.form_venue,
@@ -153,6 +225,8 @@ private fun VenueField(state: InvoiceFormState, knownVenues: List<KnownVenue>, o
         },
         suggestionText = { suggestion -> suggestion.name },
         suggestionDetail = { suggestion -> suggestion.city },
+        error = fields.messageFor(FormField.VENUE),
+        modifier = fields.placeOf(FormField.VENUE),
     )
 }
 
@@ -161,18 +235,17 @@ private fun VenueField(state: InvoiceFormState, knownVenues: List<KnownVenue>, o
  * ([REQ-011](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-011)).
  */
 @Composable
-private fun NewVenueFields(
-    state: InvoiceFormState,
-    venue: VenueChoice.New,
-    knownClients: List<KnownClient>,
-    onChange: (InvoiceFormState) -> Unit,
-) {
+private fun NewVenueFields(fields: FieldContext, venue: VenueChoice.New, knownClients: List<KnownClient>) {
+    val state = fields.state
+    val onChange = fields.onChange
     Text(text = stringResource(R.string.form_new_venue_heading), style = MaterialTheme.typography.titleMedium)
     Text(text = stringResource(R.string.form_new_venue_intro), style = MaterialTheme.typography.bodyMedium)
     FormTextField(
         label = R.string.form_venue_city,
         text = venue.city,
         onEdit = { text -> onChange(state.afterVenueCityTyped(text)) },
+        error = fields.messageFor(FormField.VENUE_CITY),
+        modifier = fields.placeOf(FormField.VENUE_CITY),
     )
     val client = venue.client
     SuggestionField(
@@ -186,18 +259,24 @@ private fun NewVenueFields(
         },
         suggestionText = { suggestion -> suggestion.client.name },
         suggestionDetail = { suggestion -> suggestion.client.address.city },
+        error = fields.messageFor(FormField.CLIENT),
+        modifier = fields.placeOf(FormField.CLIENT),
     )
     if (client is ClientChoice.New && client.name.isNotBlank()) {
-        NewClientAddressFields(state, client, onChange)
+        NewClientAddressFields(fields, client)
     }
 }
 
 @Composable
-private fun NewClientAddressFields(state: InvoiceFormState, client: ClientChoice.New, onChange: (InvoiceFormState) -> Unit) {
+private fun NewClientAddressFields(fields: FieldContext, client: ClientChoice.New) {
+    val state = fields.state
+    val onChange = fields.onChange
     FormTextField(
         label = R.string.form_client_street,
         text = client.street,
         onEdit = { text -> onChange(state.afterClientAddressTyped(ClientAddressField.STREET, text)) },
+        error = fields.messageFor(FormField.CLIENT_STREET),
+        modifier = fields.placeOf(FormField.CLIENT_STREET),
     )
     Row(horizontalArrangement = Arrangement.spacedBy(FIELD_SPACING)) {
         FormTextField(
@@ -205,34 +284,40 @@ private fun NewClientAddressFields(state: InvoiceFormState, client: ClientChoice
             text = client.postalCode,
             onEdit = { text -> onChange(state.afterClientAddressTyped(ClientAddressField.POSTAL_CODE, text)) },
             keyboardType = KeyboardType.Number,
-            modifier = Modifier.weight(1f),
+            error = fields.messageFor(FormField.CLIENT_POSTAL_CODE),
+            modifier = fields.placeOf(FormField.CLIENT_POSTAL_CODE).weight(1f),
         )
         FormTextField(
             label = R.string.form_client_city,
             text = client.city,
             onEdit = { text -> onChange(state.afterClientAddressTyped(ClientAddressField.CITY, text)) },
-            modifier = Modifier.weight(2f),
+            error = fields.messageFor(FormField.CLIENT_CITY),
+            modifier = fields.placeOf(FormField.CLIENT_CITY).weight(2f),
         )
     }
 }
 
 /** Start and end time side by side, each picked on Android's clock. */
 @Composable
-private fun TimeFields(state: InvoiceFormState, onChange: (InvoiceFormState) -> Unit) {
+private fun TimeFields(fields: FieldContext) {
+    val state = fields.state
+    val onChange = fields.onChange
     Row(horizontalArrangement = Arrangement.spacedBy(FIELD_SPACING)) {
         TimeField(
             label = R.string.form_start,
             time = state.start,
             timeOnEmptyClock = START_ON_EMPTY_CLOCK,
             onPick = { time -> onChange(state.afterStartPicked(time)) },
-            modifier = Modifier.weight(1f),
+            error = fields.messageFor(FormField.START),
+            modifier = fields.placeOf(FormField.START).weight(1f),
         )
         TimeField(
             label = R.string.form_end,
             time = state.end,
             timeOnEmptyClock = END_ON_EMPTY_CLOCK,
             onPick = { time -> onChange(state.afterEndPicked(time)) },
-            modifier = Modifier.weight(1f),
+            error = fields.messageFor(FormField.END),
+            modifier = fields.placeOf(FormField.END).weight(1f),
         )
     }
 }
@@ -245,7 +330,7 @@ private fun TimeFields(state: InvoiceFormState, onChange: (InvoiceFormState) -> 
  * gig data, with a button to rebuild it.
  */
 @Composable
-private fun ItemLineField(state: InvoiceFormState, onChange: (InvoiceFormState) -> Unit) {
+private fun ItemLineField(state: InvoiceFormState, onChange: (InvoiceFormState) -> Unit, modifier: Modifier) {
     val isEdited = state.itemLineChoice is ItemLineChoice.Edited
     val note = when {
         state.isItemLineOutdated -> R.string.form_item_line_outdated
@@ -260,7 +345,7 @@ private fun ItemLineField(state: InvoiceFormState, onChange: (InvoiceFormState) 
         isError = state.isItemLineOutdated,
         supportingText = { Text(stringResource(note)) },
         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth(),
     )
     if (isEdited) {
         TextButton(onClick = { onChange(state.afterItemLineRebuilt()) }) {
@@ -281,9 +366,15 @@ private fun <Suggestion> SuggestionField(
     supportingText: String?,
     suggestionText: (Suggestion) -> String,
     suggestionDetail: (Suggestion) -> String,
+    error: String?,
+    modifier: Modifier,
 ) {
     var isExpanded by remember { mutableStateOf(false) }
-    ExposedDropdownMenuBox(expanded = isExpanded && suggestions.isNotEmpty(), onExpandedChange = { isExpanded = it }) {
+    ExposedDropdownMenuBox(
+        expanded = isExpanded && suggestions.isNotEmpty(),
+        onExpandedChange = { isExpanded = it },
+        modifier = modifier,
+    ) {
         OutlinedTextField(
             value = text,
             onValueChange = { typed ->
@@ -291,7 +382,8 @@ private fun <Suggestion> SuggestionField(
                 onEdit(typed)
             },
             label = { Text(stringResource(label)) },
-            supportingText = supportingText?.let { shown -> { Text(shown) } },
+            isError = error != null,
+            supportingText = (error ?: supportingText)?.let { shown -> { Text(shown) } },
             keyboardOptions = wordsKeyboard(KeyboardType.Text),
             singleLine = true,
             modifier = Modifier
@@ -328,11 +420,15 @@ private fun FormTextField(
     onEdit: (String) -> Unit,
     modifier: Modifier = Modifier,
     keyboardType: KeyboardType = KeyboardType.Text,
+    error: String? = null,
+    hint: String? = null,
 ) {
     OutlinedTextField(
         value = text,
         onValueChange = onEdit,
         label = { Text(stringResource(label)) },
+        isError = error != null,
+        supportingText = (error ?: hint)?.let { shown -> { Text(shown) } },
         keyboardOptions = wordsKeyboard(keyboardType),
         singleLine = true,
         modifier = modifier.fillMaxWidth(),
@@ -347,9 +443,15 @@ private fun wordsKeyboard(keyboardType: KeyboardType): KeyboardOptions = Keyboar
 
 /** A field that shows [date] and opens Android's date picker when tapped. */
 @Composable
-private fun DateField(@StringRes label: Int, date: LocalDate, onPick: (LocalDate) -> Unit) {
+private fun DateField(
+    @StringRes label: Int,
+    date: LocalDate,
+    onPick: (LocalDate) -> Unit,
+    error: String? = null,
+    modifier: Modifier = Modifier,
+) {
     var isPicking by remember { mutableStateOf(false) }
-    TappableField(label, formatGermanDate(date), onTap = { isPicking = true })
+    TappableField(label, formatGermanDate(date), onTap = { isPicking = true }, error = error, modifier = modifier)
     if (isPicking) {
         DatePickerFor(date, onPick = { picked -> onPick(picked).also { isPicking = false } }, onCancel = { isPicking = false })
     }
@@ -362,11 +464,12 @@ private fun TimeField(
     time: LocalTime?,
     timeOnEmptyClock: LocalTime,
     onPick: (LocalTime) -> Unit,
+    error: String?,
     modifier: Modifier = Modifier,
 ) {
     var isPicking by remember { mutableStateOf(false) }
     val shown = time?.let(::formatGermanTime) ?: stringResource(R.string.form_time_unset)
-    TappableField(label, shown, onTap = { isPicking = true }, modifier = modifier)
+    TappableField(label, shown, onTap = { isPicking = true }, error = error, modifier = modifier)
     if (isPicking) {
         TimePickerFor(time ?: timeOnEmptyClock, onPick = { picked -> onPick(picked).also { isPicking = false } }, onCancel = { isPicking = false })
     }
@@ -374,23 +477,45 @@ private fun TimeField(
 
 /** A field that cannot be typed into: a tap on it calls [onTap], which opens a picker. */
 @Composable
-private fun TappableField(@StringRes label: Int, shown: String, onTap: () -> Unit, modifier: Modifier = Modifier) {
+private fun TappableField(
+    @StringRes label: Int,
+    shown: String,
+    onTap: () -> Unit,
+    error: String?,
+    modifier: Modifier = Modifier,
+) {
     val labelText = stringResource(label)
-    Box(modifier = modifier.fillMaxWidth()) {
-        OutlinedTextField(
-            value = shown,
-            onValueChange = {},
-            readOnly = true,
-            label = { Text(labelText) },
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth(),
-        )
-        Box(
-            modifier = Modifier
-                .matchParentSize()
-                .clickable(onClickLabel = labelText, onClick = onTap),
-        )
+    Column(modifier = modifier.fillMaxWidth()) {
+        Box(modifier = Modifier.fillMaxWidth()) {
+            OutlinedTextField(
+                value = shown,
+                onValueChange = {},
+                readOnly = true,
+                label = { Text(labelText) },
+                isError = error != null,
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Box(
+                modifier = Modifier
+                    .matchParentSize()
+                    .clickable(onClickLabel = labelText, onClick = onTap),
+            )
+        }
+        // Below the box that catches the tap, so the message is not part of the tappable area.
+        error?.let { message -> ErrorText(message) }
     }
+}
+
+/** A message below a field that shows no supporting text of its own, styled as the text field's own error. */
+@Composable
+private fun ErrorText(message: String) {
+    Text(
+        text = message,
+        color = MaterialTheme.colorScheme.error,
+        style = MaterialTheme.typography.bodySmall,
+        modifier = Modifier.padding(start = ERROR_TEXT_INDENT, top = ERROR_TEXT_GAP),
+    )
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -437,5 +562,116 @@ private fun DiscardDialog(onDiscard: () -> Unit, onKeep: () -> Unit) {
         text = { Text(stringResource(R.string.form_discard_text)) },
         confirmButton = { TextButton(onClick = onDiscard) { Text(stringResource(R.string.form_discard_confirm)) } },
         dismissButton = { TextButton(onClick = onKeep) { Text(stringResource(R.string.form_discard_cancel)) } },
+    )
+}
+
+/**
+ * The fee: a flat fee or an hourly rate, the fee calculated from the rate, and the box that keeps a changed rate for
+ * the venue ([REQ-048](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-048)).
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun FeeFields(fields: FieldContext) {
+    val state = fields.state
+    val onChange = fields.onChange
+    val kinds = listOf(FeeKind.FLAT to R.string.form_fee_flat_kind, FeeKind.HOURLY to R.string.form_fee_hourly_kind)
+    SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+        kinds.forEachIndexed { index, (kind, label) ->
+            SegmentedButton(
+                selected = state.fee.kind == kind,
+                onClick = { onChange(state.afterFeeKindChosen(kind)) },
+                shape = SegmentedButtonDefaults.itemShape(index = index, count = kinds.size),
+            ) { Text(stringResource(label)) }
+        }
+    }
+    val isHourly = state.fee.kind == FeeKind.HOURLY
+    FormTextField(
+        label = if (isHourly) R.string.form_fee_rate else R.string.form_fee_flat,
+        text = state.fee.shownText,
+        onEdit = { text -> onChange(state.afterFeeTyped(text)) },
+        keyboardType = KeyboardType.Decimal,
+        error = fields.messageFor(FormField.FEE),
+        hint = if (isHourly) calculatedFeeText(state) else null,
+        modifier = fields.placeOf(FormField.FEE),
+    )
+    if (state.offersKeepingRate) {
+        KeepRateBox(state, onChange)
+    }
+}
+
+/** `Honorar: 325,00 EUR für 6 Std. 30 Min.`, or that the fee follows from the times while one is missing. */
+@Composable
+private fun calculatedFeeText(state: InvoiceFormState): String {
+    val cents = state.calculatedFeeCents
+    val length = state.gigLength
+    if (cents == null || length == null) return stringResource(R.string.form_fee_needs_times)
+    return stringResource(R.string.form_fee_calculated, formatEuro(cents), lengthText(length))
+}
+
+@Composable
+private fun lengthText(length: Duration): String {
+    val hours = length.toHours()
+    val minutes = length.toMinutes() % MINUTES_PER_HOUR
+    return if (minutes == 0L) {
+        stringResource(R.string.form_length_hours, hours)
+    } else {
+        stringResource(R.string.form_length_hours_minutes, hours, minutes)
+    }
+}
+
+/** The box that keeps the typed rate for the venue, unticked at first. */
+@Composable
+private fun KeepRateBox(state: InvoiceFormState, onChange: (InvoiceFormState) -> Unit) {
+    val venueName = state.venue.name.trim()
+    val label = if (venueName.isEmpty()) {
+        stringResource(R.string.form_keep_rate_unnamed_venue)
+    } else {
+        stringResource(R.string.form_keep_rate, venueName)
+    }
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable { onChange(state.afterKeepingRateChosen(!state.fee.isKeepingRate)) },
+    ) {
+        Checkbox(checked = state.fee.isKeepingRate, onCheckedChange = { isKeeping -> onChange(state.afterKeepingRateChosen(isKeeping)) })
+        Text(label)
+    }
+}
+
+/**
+ * The invoice number: the next free one proposed, which the performer may overwrite; checked at every keystroke
+ * ([REQ-038](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-038)).
+ */
+@Composable
+private fun NumberField(fields: FieldContext) {
+    val state = fields.state
+    OutlinedTextField(
+        value = fields.number,
+        onValueChange = { text -> fields.onChange(state.afterNumberTyped(text)) },
+        label = { Text(stringResource(R.string.form_number)) },
+        isError = fields.messageFor(FormField.NUMBER) != null,
+        supportingText = {
+            val hint = if (state.typedNumber == null) stringResource(R.string.form_number_proposed) else null
+            (fields.messageFor(FormField.NUMBER) ?: hint)?.let { shown -> Text(shown) }
+        },
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
+        singleLine = true,
+        modifier = fields.placeOf(FormField.NUMBER).fillMaxWidth(),
+    )
+}
+
+/**
+ * Asks once before generating an invoice whose item line leaves out the gig date or a set time
+ * ([REQ-006](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-006)).
+ */
+@Composable
+private fun ItemLineQuestion(onGenerate: () -> Unit, onCheckLine: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onCheckLine,
+        title = { Text(stringResource(R.string.form_omits_gig_data_title)) },
+        text = { Text(stringResource(R.string.form_omits_gig_data_text)) },
+        confirmButton = { TextButton(onClick = onGenerate) { Text(stringResource(R.string.form_omits_gig_data_confirm)) } },
+        dismissButton = { TextButton(onClick = onCheckLine) { Text(stringResource(R.string.form_omits_gig_data_cancel)) } },
     )
 }
