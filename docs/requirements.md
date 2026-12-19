@@ -1,5 +1,5 @@
 # abendkasse: Verifiable Product Requirements
-Version: 0.23 draft | 19 December 2026
+Version: 0.24 draft | 19 December 2026
 
 **Status:**
 
@@ -136,13 +136,21 @@ abendkasse SHALL NOT offer the personal tax ID (*Steuer-ID*) as a substitute.
 The service SHALL be described by one item line built from a template in the [profile](#profile) and the [gig data](#gig-data).
 BEFORE generating, the performer SHALL be able to edit the item line of this one invoice.
 The edit SHALL NOT change the template.
+WHEN the gig data changes after the item line was edited, THEN the form SHALL keep the edit, SHALL say below the line that it no longer matches and SHALL offer to rebuild it from the template.
+IF the edited item line does not contain the gig date, or a start or end time that is set, written as the form shows them, THEN the form SHALL say so below the line.
+abendkasse SHALL then ask once before generating whether to generate the invoice anyway.
 
 - **Example:** the default template produces "DJ-Tätigkeit am 19.09.2026, von 23:00 Uhr bis 20.09.2026 um 01:00 Uhr, „Example Night“, Club Example, Hamburg".
+  Edited to "DJ-Tätigkeit am 19.09.2026, von 23:07 Uhr …" while the start field holds 23:00, the line gets the note "Die Zeile nennt nicht das Datum oder die Zeiten aus den Feldern darüber."
+  Generating then first asks "Rechnung trotzdem erstellen?" with "Trotzdem erstellen" and "Zeile prüfen".
 - **Rationale:** this is the reference invoice's wording.
   It states the date of the service ([REQ-005](#req-005) (f)) without a separate field.
   Some gigs need a different wording, for example a set split in two.
   Editing the line covers that on the phone; the Word export covers bigger changes ([REQ-043](#req-043)).
-- **Decided:** Thomas, 12 November 2026 (the editable line).
+  A typed line can drift from the fields, for example a time typed differently from the start field.
+  A note and one question catch that without refusing a split set, which names other times on purpose.
+  The invoice's own service date comes from the date field, whatever the line says ([REQ-005](#req-005) (f)).
+- **Decided:** Thomas, 12 November 2026 (the editable line); 19 December 2026, after trying slice 3.1 (an edit is kept and marked when the gig data changes; a note and a question before generating when the line leaves out the gig date or times).
 
 <a id="req-007"></a>**REQ-007 — Gigs past midnight (SHALL).**
 WHEN the end time is earlier than the start time, THEN the gig SHALL be taken to end on the following day.
@@ -728,3 +736,4 @@ Git has every earlier wording.
 | 0.21 | 18 Dec 2026 | Before slice 2.3 | Deleting all data asks whether the record of issued numbers is deleted too, and names the consequence for the counter ([REQ-042](#req-042)). |
 | 0.22 | 18 Dec 2026 | Before slice 2.3 | The backup and the export include the invoice data, not the PDFs ([REQ-025](#req-025)). The import is offered in the setup and the settings; it is refused while clients, venues, invoices or issued numbers are stored, and replaces a profile only after asking ([REQ-041](#req-041)). The delete question says that a different number can be typed ([REQ-042](#req-042)). |
 | 0.23 | 19 Dec 2026 | Review of PR 27 | Deleting all data always deletes the record of issued numbers; the question warns about the counter and says how to set it by hand ([REQ-042](#req-042)). |
+| 0.24 | 19 Dec 2026 | Trying slice 3.1 | An edited item line is kept and marked when the gig data changes. A line that leaves out the gig date or a set time gets a note, and generating asks once ([REQ-006](#req-006)). |
