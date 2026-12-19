@@ -1,0 +1,41 @@
+package io.github.thomaswening.abendkasse.form
+
+import io.github.thomaswening.abendkasse.database.KnownClient
+import io.github.thomaswening.abendkasse.database.KnownVenue
+import io.github.thomaswening.abendkasse.invoice.Client
+import io.github.thomaswening.abendkasse.invoice.INVENTED_CLIENT
+import io.github.thomaswening.abendkasse.invoice.ItemLineTemplate
+import io.github.thomaswening.abendkasse.invoice.PostalAddress
+import java.time.LocalDate
+import java.time.LocalDateTime
+
+/*
+ * Invented venues and clients for the invoice form's tests
+ * (REQ-024: https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-024).
+ */
+
+internal val EXAMPLE_EVENTS = KnownClient(id = 1, client = INVENTED_CLIENT)
+
+internal val NORD_BOOKING = KnownClient(
+    id = 2,
+    client = Client("Nord Booking UG", PostalAddress(street = "Hafenstraße 3", postalCode = "20457", city = "Hamburg")),
+)
+
+internal val CLUB_EXAMPLE = KnownVenue(id = 1, name = "Club Example", city = "Hamburg", client = EXAMPLE_EVENTS)
+internal val BAR_EXAMPLE = KnownVenue(id = 2, name = "Bar Example", city = "Köln", client = EXAMPLE_EVENTS)
+internal val HALLE_NORD = KnownVenue(id = 3, name = "Halle Nord", city = "Hamburg", client = NORD_BOOKING)
+
+/** The known venues, the most recently invoiced first, as the database gives them. */
+internal val KNOWN_VENUES = listOf(BAR_EXAMPLE, CLUB_EXAMPLE, HALLE_NORD)
+
+/** The known clients, by name. */
+internal val KNOWN_CLIENTS = listOf(EXAMPLE_EVENTS, NORD_BOOKING)
+
+/** The day of the invented invoices. */
+internal val TODAY: LocalDate = LocalDate.of(2026, 9, 20)
+
+/** The empty form, opened on the evening of [TODAY]. */
+internal val EMPTY_FORM = InvoiceFormState.startingAt(TODAY.atTime(21, 0), ItemLineTemplate.DEFAULT)
+
+/** The empty form opened at [now]. */
+internal fun formOpenedAt(now: LocalDateTime): InvoiceFormState = InvoiceFormState.startingAt(now, ItemLineTemplate.DEFAULT)

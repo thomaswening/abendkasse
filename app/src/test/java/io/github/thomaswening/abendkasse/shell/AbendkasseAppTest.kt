@@ -10,6 +10,7 @@ import androidx.compose.ui.test.performTextInput
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import com.github.takahirom.roborazzi.RobolectricDeviceQualifiers
 import io.github.thomaswening.abendkasse.backup.StoredData
+import io.github.thomaswening.abendkasse.database.KnownVenues
 import io.github.thomaswening.abendkasse.database.emptyDatabase
 import io.github.thomaswening.abendkasse.invoice.INVENTED_PROFILE
 import io.github.thomaswening.abendkasse.profile.ProfileStore
@@ -77,6 +78,22 @@ class AbendkasseAppTest {
 
         // Assert
         waitForText("Neue Rechnung")
+    }
+
+    /** [REQ-046](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-046), [REQ-014](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-014) */
+    @Test
+    fun `Neue Rechnung opens the invoice form`() {
+        // Arrange
+        val store = newStore()
+        runBlocking { store.save(INVENTED_PROFILE) }
+        showApp(store)
+        waitForText("Neue Rechnung")
+
+        // Act
+        composeRule.onNodeWithText("Neue Rechnung").performClick()
+
+        // Assert
+        waitForText("Positionszeile auf der Rechnung")
     }
 
     /** [REQ-046](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-046), [REQ-010](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-010) */
@@ -190,7 +207,8 @@ class AbendkasseAppTest {
     private fun showApp(store: ProfileStore) {
         composeRule.setContent {
             AbendkasseTheme {
-                AbendkasseApp(store, StoredData(emptyDatabase(), store))
+                val database = emptyDatabase()
+                AbendkasseApp(store, StoredData(database, store), KnownVenues(database))
             }
         }
     }

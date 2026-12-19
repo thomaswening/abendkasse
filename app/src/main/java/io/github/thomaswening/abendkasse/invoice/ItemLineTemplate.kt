@@ -80,8 +80,15 @@ internal data class ItemLineTemplate(val text: String) {
      * The item line of [gig]: the template with each placeholder replaced by its value. All placeholders are
      * replaced in one pass, so an event name that itself contains `{Stadt}` stays as it is.
      */
-    fun fill(gig: Gig): String =
-        ANY_PLACEHOLDER_TOKEN.replace(text) { match -> placeholderOf(match.value).valueFor(gig) }
+    fun fill(gig: Gig): String = fill { placeholder -> placeholder.valueFor(gig) }
+
+    /**
+     * The template with each placeholder replaced by [valueOf] it, in one pass. The invoice form uses it to show
+     * the line while some of the gig data is still missing
+     * ([REQ-014](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-014)).
+     */
+    fun fill(valueOf: (ItemLinePlaceholder) -> String): String =
+        ANY_PLACEHOLDER_TOKEN.replace(text) { match -> valueOf(placeholderOf(match.value)) }
 
     private fun placeholderOf(token: String): ItemLinePlaceholder =
         ItemLinePlaceholder.entries.single { placeholder -> placeholder.token == token }
