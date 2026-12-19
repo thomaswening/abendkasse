@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Made by tools/export_logo.py from branding/mark.svg. Do not edit by hand. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <group android:translateX="4.72" android:translateY="19.44" android:scaleX="0.82" android:scaleY="0.82">
+        <path
+            android:pathData="M37 35 A4 4 0 0 1 45 35 V61 A4 4 0 0 1 37 61 Z M46 30 A4 4 0 0 1 54 30 V60 A4 4 0 0 1 46 60 Z M55 32 A4 4 0 0 1 63 32 V60 A4 4 0 0 1 55 60 Z M64 38.5 A3.5 3.5 0 0 1 71 38.5 V61.5 A3.5 3.5 0 0 1 64 61.5 Z M44 46 H64 A7 7 0 0 1 71 53 V79 A7 7 0 0 1 64 86 H44 A7 7 0 0 1 37 79 V53 A7 7 0 0 1 44 46 Z M40 78 H68 V110 H40 Z M35.29 74.55 L24.29 58.55 A4.5 4.5 0 0 1 31.71 53.45 L42.71 69.45 A4.5 4.5 0 0 1 35.29 74.55 Z"
+            android:fillColor="#FFD9B48F" />
+        <path
+            android:pathData="M53.16 52.03 A12 12 0 0 1 64.79 69.26 M63.95 70.71 A12 12 0 0 1 43.04 68.88 M42.46 67.31 A12 12 0 0 1 51.51 52.26"
+            android:strokeColor="#FF1F1F24"
+            android:strokeWidth="3.4"
+            android:strokeLineCap="round" />
+        <path
+            android:pathData="M60 64.24 A6 6 0 1 1 51.92 58.37 A5 5 0 0 0 60 64.24 Z"
+            android:fillColor="#FF1F1F24" />
+    </group>
+    <group android:translateX="76" android:translateY="53" android:rotation="20" android:scaleX="1.1" android:scaleY="1.1">
+        <path
+            android:pathData="M-4 -10 A4 4 0 1 1 4 -10 A4 4 0 1 1 -4 -10 Z M-2 -7 H2 V-2 H-2 Z"
+            android:fillColor="#FFB07A4A" />
+        <path
+            android:pathData="M-6.5 -3 H6.5 A1.5 1.5 0 0 1 8 -1.5 V2.5 A1.5 1.5 0 0 1 6.5 4 H-6.5 A1.5 1.5 0 0 1 -8 2.5 V-1.5 A1.5 1.5 0 0 1 -6.5 -3 Z"
+            android:fillColor="#FF9AA0B4" />
+        <path
+            android:pathData="M-7 4 H7 V6.5 H-7 Z"
+            android:fillColor="#FF1F1F24" />
+    </group>
+</vector>
