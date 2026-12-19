@@ -277,6 +277,49 @@ If one is there, it prints `A download failed. Running Gradle once more in 60 se
 **When it fails anyway:** the second run failed too.
 If its message is a download message again, rerun the job later from the run's page ("Re-run failed jobs").
 
+## Logo export
+
+`tools/export_logo.py` makes the app icon and the README header from the master drawings in `branding/`.
+It runs by hand, never in CI.
+Run it after changing a master, then commit the masters and every file it wrote together.
+No file it writes is edited by hand.
+
+| Master in `branding/` | What it is |
+|---|---|
+| `mark.svg` | the hand with the door stamp and the rubber stamp, full colour, on the 108 × 108 adaptive-icon canvas |
+| `mark-simple.svg` | the same with fewer, thicker shapes, for 32 px and below |
+| `mark-mono.svg` | one colour, the stamp cut out of the hand: the themed icon |
+
+| File it writes | From |
+|---|---|
+| `app/src/main/res/drawable/ic_launcher_foreground.xml` | `mark.svg` |
+| `app/src/main/res/drawable/ic_launcher_monochrome.xml` | `mark-mono.svg` |
+| `app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml` | the three layers above |
+| `app/src/main/res/values/ic_launcher_background.xml` | the background colour in the script |
+| `branding/generated/lockup-light.svg`, `lockup-dark.svg` | `mark.svg`, the background colour and the name in Noto Sans Bold |
+
+The trademark clearance check of the mark and the name is in [branding/clearance.md](../branding/clearance.md).
+
+**Rule: a master is plain shapes on the 108 × 108 canvas.**
+Android's vector drawables know paths and groups that move, turn and scale.
+They know no text, filters, gradients, masks, clipping or embedded pictures.
+The script stops before writing anything when a master breaks the rule, and names the file and the element.
+
+| Master contains | Result |
+|---|---|
+| `<path>` and `<g transform="translate(...) rotate(...) scale(...)">` | accepted |
+| `<text>` | reported: `mark.svg: <text> is not allowed in a master` |
+| `<linearGradient>`, `<filter>`, `<mask>`, `<clipPath>`, `<image>`, `<use>` | reported the same way |
+| `transform="matrix(...)"` or `skewX(...)` | reported: Android has no matrix on a group |
+| `transform="scale(...) translate(...)"` | reported: `must list translate, rotate, scale in that order`, the only order Android applies |
+| a `viewBox` other than `0 0 108 108` | reported |
+
+**When it fails:** change the master as the message says, then run the script again.
+
+**To run it:** `python tools/export_logo.py`.
+It needs Python 3 with `fontTools` (`pip install fonttools`).
+It prints each file it wrote.
+
 ## Docs check
 
 `tools/check_docs.py` checks the documents, and the requirement IDs and `docs/` links in the Kotlin code and tests, on every pull request (`.github/workflows/docs-check.yml`) and on `main` every Monday (`.github/workflows/docs-weekly.yml`).

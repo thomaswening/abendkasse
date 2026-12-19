@@ -1,3 +1,8 @@
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="branding/generated/lockup-dark.svg">
+  <img alt="abendkasse" src="branding/generated/lockup-light.svg" height="80">
+</picture>
+
 # abendkasse
 
 Gig done. Invoice sent.

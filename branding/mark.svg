@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 108" role="img" aria-label="abendkasse: a door stamp on the back of a hand, the rubber stamp beside it">
+  <g transform="translate(4.72 19.44) scale(0.82)">
+    <path fill="#D9B48F" d="M37 35 A4 4 0 0 1 45 35 V61 A4 4 0 0 1 37 61 Z M46 30 A4 4 0 0 1 54 30 V60 A4 4 0 0 1 46 60 Z M55 32 A4 4 0 0 1 63 32 V60 A4 4 0 0 1 55 60 Z M64 38.5 A3.5 3.5 0 0 1 71 38.5 V61.5 A3.5 3.5 0 0 1 64 61.5 Z M44 46 H64 A7 7 0 0 1 71 53 V79 A7 7 0 0 1 64 86 H44 A7 7 0 0 1 37 79 V53 A7 7 0 0 1 44 46 Z M40 78 H68 V110 H40 Z M35.29 74.55 L24.29 58.55 A4.5 4.5 0 0 1 31.71 53.45 L42.71 69.45 A4.5 4.5 0 0 1 35.29 74.55 Z"/>
+    <path fill="none" stroke="#1F1F24" stroke-width="3.4" stroke-linecap="round" d="M53.16 52.03 A12 12 0 0 1 64.79 69.26 M63.95 70.71 A12 12 0 0 1 43.04 68.88 M42.46 67.31 A12 12 0 0 1 51.51 52.26"/>
+    <path fill="#1F1F24" d="M60 64.24 A6 6 0 1 1 51.92 58.37 A5 5 0 0 0 60 64.24 Z"/>
+  </g>
+  <g transform="translate(76 53) rotate(20) scale(1.1)">
+    <path fill="#B07A4A" d="M-4 -10 A4 4 0 1 1 4 -10 A4 4 0 1 1 -4 -10 Z M-2 -7 H2 V-2 H-2 Z"/>
+    <path fill="#9AA0B4" d="M-6.5 -3 H6.5 A1.5 1.5 0 0 1 8 -1.5 V2.5 A1.5 1.5 0 0 1 6.5 4 H-6.5 A1.5 1.5 0 0 1 -8 2.5 V-1.5 A1.5 1.5 0 0 1 -6.5 -3 Z"/>
+    <path fill="#1F1F24" d="M-7 4 H7 V6.5 H-7 Z"/>
+  </g>
+</svg>
