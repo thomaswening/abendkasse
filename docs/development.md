@@ -279,7 +279,7 @@ If its message is a download message again, rerun the job later from the run's p
 
 ## Logo export
 
-`tools/export_logo.py` makes the app icon and the README header from the master drawings in `branding/`.
+`tools/export_logo.py` makes the app icon, the README header and the social preview from the master drawings in `branding/`.
 It runs by hand, never in CI.
 Run it after changing a master, then commit the masters and every file it wrote together.
 No file it writes is edited by hand.
@@ -297,6 +297,10 @@ No file it writes is edited by hand.
 | `app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml` | the three layers above |
 | `app/src/main/res/values/ic_launcher_background.xml` | the background colour in the script |
 | `branding/generated/lockup-light.svg`, `lockup-dark.svg` | `mark.svg`, the background colour and the name in Noto Sans Bold |
+| `branding/generated/social-preview.svg`, `social-preview.png` | the dark lockup on the background colour, 1280 × 640 |
+
+GitHub does not read the social preview from the repository.
+After it changes, upload `social-preview.png` by hand: the repository's Settings, General, Social preview.
 
 The trademark clearance check of the mark and the name is in [branding/clearance.md](../branding/clearance.md).
 
@@ -313,11 +317,12 @@ The script stops before writing anything when a master breaks the rule, and name
 | `transform="matrix(...)"` or `skewX(...)` | reported: Android has no matrix on a group |
 | `transform="scale(...) translate(...)"` | reported: `must list translate, rotate, scale in that order`, the only order Android applies |
 | a `viewBox` other than `0 0 108 108` | reported |
+| `resvg` not on the path | reported: `resvg was not found`, exit code 2, nothing written |
 
 **When it fails:** change the master as the message says, then run the script again.
 
 **To run it:** `python tools/export_logo.py`.
-It needs Python 3 with `fontTools` (`pip install fonttools`).
+It needs Python 3 with `fontTools` (`pip install fonttools`) and [resvg](https://github.com/linebender/resvg), which draws the social preview as a picture (Windows: `winget install linebender.resvg`, then open a new terminal).
 It prints each file it wrote.
 
 ## Docs check

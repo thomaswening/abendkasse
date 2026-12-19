@@ -8,6 +8,8 @@ https://github.com/thomaswening/abendkasse/blob/main/docs/development.md#logo-ex
 """
 import pathlib
 import re
+import shutil
+import subprocess
 import sys
 import xml.etree.ElementTree as ET
 
@@ -38,6 +40,13 @@ FORBIDDEN = ("text", "filter", "linearGradient", "radialGradient", "image", "mas
 
 EXIT_OK = 0
 EXIT_BAD_MASTER = 1
+EXIT_NO_RASTERISER = 2
+
+# GitHub's social preview: the picture a link to the repository shows in a chat or a post.
+SOCIAL_WIDTH = 1280
+SOCIAL_HEIGHT = 640
+SOCIAL_LOCKUP_WIDTH = 840    # the lockup's width on the preview, leaving a margin on every side
+RASTERISER = "resvg"         # https://github.com/linebender/resvg, on Windows: winget install linebender.resvg
 
 
 def tag(element):
@@ -184,6 +193,24 @@ def lockup(master, name_group, name_width, name_colour):
             f"</svg>\n")
 
 
+def social_preview(lockup_svg):
+    """The dark lockup centred on the background colour, as an SVG of the social preview's size."""
+    view_box = re.search(r'viewBox="0 0 ([0-9.]+) ([0-9.]+)"', lockup_svg)
+    width, height = float(view_box[1]), float(view_box[2])
+    shown_height = SOCIAL_LOCKUP_WIDTH * height / width
+    x = (SOCIAL_WIDTH - SOCIAL_LOCKUP_WIDTH) / 2
+    y = (SOCIAL_HEIGHT - shown_height) / 2
+    inner = re.sub(r"<svg [^>]*>", (f'<svg x="{number(x)}" y="{number(round(y, 1))}" '
+                                    f'width="{SOCIAL_LOCKUP_WIDTH}" height="{number(round(shown_height, 1))}" '
+                                    f'viewBox="0 0 {number(width)} {number(height)}">'), lockup_svg, count=1)
+    inner = inner.replace("<!-- Made by tools/export_logo.py from branding/mark.svg. Do not edit by hand. -->\n", "")
+    return (f'<svg xmlns="http://www.w3.org/2000/svg" width="{SOCIAL_WIDTH}" height="{SOCIAL_HEIGHT}" '
+            f'viewBox="0 0 {SOCIAL_WIDTH} {SOCIAL_HEIGHT}">\n'
+            f"<!-- Made by tools/export_logo.py from branding/mark.svg. Do not edit by hand. -->\n"
+            f'<rect width="{SOCIAL_WIDTH}" height="{SOCIAL_HEIGHT}" fill="{BACKGROUND}"/>\n'
+            f"{inner}</svg>\n")
+
+
 def write(path, text, written):
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(text, encoding="utf-8", newline="\n")
@@ -197,6 +224,11 @@ def main(root):
     if problems:
         print("\n".join(problems), file=sys.stderr)
         return EXIT_BAD_MASTER
+    rasteriser = shutil.which(RASTERISER)
+    if rasteriser is None:
+        print(f"{RASTERISER} was not found. Install it (Windows: winget install linebender.resvg) "
+              "and open a new terminal.", file=sys.stderr)
+        return EXIT_NO_RASTERISER
 
     written = []
     res = root / "app/src/main/res"
@@ -209,8 +241,14 @@ def main(root):
     name_group, name_width = name_outline(root / NAME_FONT)
     write(branding / "generated/lockup-light.svg",
           lockup(branding / "mark.svg", name_group, name_width, NAME_COLOUR_LIGHT), written)
-    write(branding / "generated/lockup-dark.svg",
-          lockup(branding / "mark.svg", name_group, name_width, NAME_COLOUR_DARK), written)
+    dark = lockup(branding / "mark.svg", name_group, name_width, NAME_COLOUR_DARK)
+    write(branding / "generated/lockup-dark.svg", dark, written)
+
+    preview_svg = branding / "generated/social-preview.svg"
+    preview_png = preview_svg.with_suffix(".png")
+    write(preview_svg, social_preview(dark), written)
+    subprocess.run([rasteriser, str(preview_svg), str(preview_png)], check=True)
+    written.append(preview_png)
 
     for path in written:
         print(f"wrote {path.relative_to(root).as_posix()}")
