@@ -1,5 +1,5 @@
 # abendkasse: Verifiable Product Requirements
-Version: 0.22 draft | 18 December 2026
+Version: 0.23 draft | 19 December 2026
 
 **Status:**
 
@@ -515,21 +515,21 @@ IF the file is not an export of abendkasse, THEN abendkasse SHALL refuse it and 
 The performer SHALL be able to delete a client or venue.
 Invoices already issued SHALL be kept in the list, because the law requires keeping them ([REQ-021](#req-021)).
 The performer SHALL be able to delete all of abendkasse's data on the phone.
-WHEN the performer deletes all data, THEN abendkasse SHALL ask whether the record of issued numbers is deleted too.
-The question SHALL name the consequence: without the record, the counter starts again at `001` and can propose a number a client already has ([REQ-012](#req-012)).
+Deleting all data SHALL also delete the record of issued numbers.
+WHEN the performer deletes all data, THEN abendkasse SHALL ask first.
+The question SHALL name the consequence: the counter starts again at `001` and can propose a number a client already has ([REQ-012](#req-012)).
 It SHALL also say that the performer can then type a different number ([REQ-038](#req-038)).
-IF the performer keeps the record, THEN abendkasse SHALL delete everything else and the counter SHALL continue from the highest number issued.
 The README SHALL contain a short privacy note: abendkasse keeps data only on the phone, has no network permission and collects nothing.
 The note SHALL also say that the phone's backup goes to the performer's Google account.
 
 - **Example:** `2026-001` to `2026-014` are issued.
-  Keeping the record, the next invoice after deleting all data is proposed `2026-015`; deleting it too, `2026-001`.
+  After deleting all data, the next invoice is proposed `2026-001`; the performer can type `2026-015` instead.
 - **Rationale:** the [GDPR](glossary.md#gdpr) (*DSGVO*) applies to the performer, who stores clients' names and addresses, sometimes those of private persons.
   abendkasse keeps that easy to honour.
   The record of issued numbers holds only years and counters, no names, addresses or amounts.
-  Keeping it lets the performer start over without repeating a number; deleting it suits a phone that is given away.
+  Deleting all data deletes it too: a choice to keep it served a rare case and left only numbers behind, which then blocked an import from the setup ([REQ-041](#req-041)).
   The privacy note tells anyone who installs abendkasse from GitHub what it does with their data.
-- **Decided:** Thomas, 11 November 2026; README note instead of a website notice, 17 December 2026; the question about the issued numbers, 18 December 2026 (before slice 2.3, and the hint at typing a different number).
+- **Decided:** Thomas, 11 November 2026; README note instead of a website notice, 17 December 2026; the question about the issued numbers, 18 December 2026 (before slice 2.3, and the hint at typing a different number); deleting always takes the issued numbers, 19 December 2026 (review of PR 27).
 
 ## 9. Platform, installation and distribution
 
@@ -727,3 +727,4 @@ Git has every earlier wording.
 | 0.20 | 18 Dec 2026 | Before slice 2.2 | The number's year is the invoice date's year; after `999` the counter takes four digits ([REQ-012](#req-012), with the source). A lower typed number leaves the next proposal at the highest plus one ([REQ-038](#req-038)). |
 | 0.21 | 18 Dec 2026 | Before slice 2.3 | Deleting all data asks whether the record of issued numbers is deleted too, and names the consequence for the counter ([REQ-042](#req-042)). |
 | 0.22 | 18 Dec 2026 | Before slice 2.3 | The backup and the export include the invoice data, not the PDFs ([REQ-025](#req-025)). The import is offered in the setup and the settings; it is refused while clients, venues, invoices or issued numbers are stored, and replaces a profile only after asking ([REQ-041](#req-041)). The delete question says that a different number can be typed ([REQ-042](#req-042)). |
+| 0.23 | 19 Dec 2026 | Review of PR 27 | Deleting all data always deletes the record of issued numbers; the question only warns about the counter ([REQ-042](#req-042)). |
