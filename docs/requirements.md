@@ -518,12 +518,12 @@ The performer SHALL be able to delete all of abendkasse's data on the phone.
 Deleting all data SHALL also delete the record of issued numbers.
 WHEN the performer deletes all data, THEN abendkasse SHALL ask first.
 The question SHALL name the consequence: the counter starts again at `001` and can propose a number a client already has ([REQ-012](#req-012)).
-It SHALL also say that the performer can then type a different number ([REQ-038](#req-038)).
+It SHALL also say how to set the counter by hand: type the right number on the next invoice, and abendkasse counts on from it ([REQ-038](#req-038)).
 The README SHALL contain a short privacy note: abendkasse keeps data only on the phone, has no network permission and collects nothing.
 The note SHALL also say that the phone's backup goes to the performer's Google account.
 
 - **Example:** `2026-001` to `2026-014` are issued.
-  After deleting all data, the next invoice is proposed `2026-001`; the performer can type `2026-015` instead.
+  After deleting all data, the next invoice is proposed `2026-001`; the performer types `2026-015` instead, and the invoice after it is proposed `2026-016`.
 - **Rationale:** the [GDPR](glossary.md#gdpr) (*DSGVO*) applies to the performer, who stores clients' names and addresses, sometimes those of private persons.
   abendkasse keeps that easy to honour.
   The record of issued numbers holds only years and counters, no names, addresses or amounts.
@@ -727,4 +727,4 @@ Git has every earlier wording.
 | 0.20 | 18 Dec 2026 | Before slice 2.2 | The number's year is the invoice date's year; after `999` the counter takes four digits ([REQ-012](#req-012), with the source). A lower typed number leaves the next proposal at the highest plus one ([REQ-038](#req-038)). |
 | 0.21 | 18 Dec 2026 | Before slice 2.3 | Deleting all data asks whether the record of issued numbers is deleted too, and names the consequence for the counter ([REQ-042](#req-042)). |
 | 0.22 | 18 Dec 2026 | Before slice 2.3 | The backup and the export include the invoice data, not the PDFs ([REQ-025](#req-025)). The import is offered in the setup and the settings; it is refused while clients, venues, invoices or issued numbers are stored, and replaces a profile only after asking ([REQ-041](#req-041)). The delete question says that a different number can be typed ([REQ-042](#req-042)). |
-| 0.23 | 19 Dec 2026 | Review of PR 27 | Deleting all data always deletes the record of issued numbers; the question only warns about the counter ([REQ-042](#req-042)). |
+| 0.23 | 19 Dec 2026 | Review of PR 27 | Deleting all data always deletes the record of issued numbers; the question warns about the counter and says how to set it by hand ([REQ-042](#req-042)). |
