@@ -37,7 +37,7 @@ flowchart LR
   trigger --> unit["unit-tests<br/>tests + screenshots"]
   trigger --> arch["architecture-tests<br/>Konsist"]
   trigger --> pdf["invoice-pdf<br/>emulator"]
-  apk --> a1(["debug-apk"])
+  apk --> a1(["abendkasse-debug-apk"])
   unit --> a2(["screenshots,<br/>export-sample"])
   pdf --> a3(["invoice-pdf:<br/>PDFs, pictures, font lists"])
 ```

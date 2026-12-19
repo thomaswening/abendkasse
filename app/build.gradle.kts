@@ -12,6 +12,11 @@ plugins {
     alias(libs.plugins.room)
 }
 
+// The APK carries the app's name, abendkasse-debug.apk, not Gradle's module name app-debug.apk.
+base {
+    archivesName = "abendkasse"
+}
+
 android {
     namespace = "io.github.thomaswening.abendkasse"
     compileSdk = 36
