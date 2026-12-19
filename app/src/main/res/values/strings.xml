@@ -108,7 +108,7 @@
     <string name="data_replace_profile_confirm">Ersetzen</string>
     <string name="data_replace_profile_cancel">Abbrechen</string>
     <string name="data_delete_title">Alle Daten löschen?</string>
-    <string name="data_delete_text">Dein Profil, deine Kundschaft, die Veranstaltungsorte, die gespeicherten Rechnungen und die vergebenen Rechnungsnummern werden gelöscht. Die PDFs, die du gespeichert hast, bleiben, wo sie sind.\n\nDanach beginnt der Zähler wieder bei 001 und kann eine Nummer vorschlagen, die eine Rechnung schon hat. Du kannst dann aber selbst eine andere Nummer eintragen.</string>
+    <string name="data_delete_text">Dein Profil, deine Kundschaft, die Veranstaltungsorte, die gespeicherten Rechnungen und die vergebenen Rechnungsnummern werden gelöscht. Die PDFs, die du gespeichert hast, bleiben, wo sie sind.\n\nDanach beginnt der Zähler wieder bei 001 und kann eine Nummer vorschlagen, die eine Rechnung schon hat. Du kannst den Zähler aber selbst setzen: Trag auf der nächsten Rechnung die richtige Nummer ein, dann zählt abendkasse von dort weiter.</string>
     <string name="data_delete_confirm">Löschen</string>
     <string name="data_delete_cancel">Abbrechen</string>
     <string name="data_deleted">Alle Daten gelöscht</string>

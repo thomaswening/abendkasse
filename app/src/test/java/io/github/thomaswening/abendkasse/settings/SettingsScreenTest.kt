@@ -33,8 +33,9 @@ private const val TALL_SCREEN = "w411dp-h1700dp"
 private const val COUNTER_CONSEQUENCE =
     "Danach beginnt der Zähler wieder bei 001 und kann eine Nummer vorschlagen, die eine Rechnung schon hat."
 
-/** The delete question's hint that a different number can be typed (REQ-042, REQ-038). */
-private const val OWN_NUMBER_HINT = "Du kannst dann aber selbst eine andere Nummer eintragen."
+/** The delete question's hint at setting the counter by hand (REQ-042, REQ-038). */
+private const val OWN_NUMBER_HINT =
+    "Trag auf der nächsten Rechnung die richtige Nummer ein, dann zählt abendkasse von dort weiter."
 
 private val DEFAULT_DRAFT = SettingsDraft.of(INVENTED_PROFILE)
 private val OWN_PATTERN_WITHOUT_NUMBER = DEFAULT_DRAFT.copy(fileNameChoice = FileNameChoice.OWN, fileNamePattern = "{Datum}_{Veranstaltungsort}")
@@ -211,7 +212,7 @@ class SettingsScreenTest {
 
     /** [REQ-042](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-042) */
     @Test
-    fun `the delete question says that a different number can be typed`() {
+    fun `the delete question says how to set the counter by hand`() {
         // Arrange
         showSettings(DEFAULT_DRAFT)
 
