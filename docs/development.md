@@ -172,7 +172,7 @@ flowchart LR
 | An export imported into an empty app gives back the same data, and the counter continues | `StoredDataTest` | a field lost on the way, `2026-001` proposed after `2026-014` | the same export file again, `2026-015` |
 | An import is refused while data is stored, and changes nothing then | `StoredDataTest` | `Imported` with an issued number or a client stored | `DataExists`, the data as before |
 | A file that is not abendkasse's export, of a later version or damaged changes nothing | `StoredDataTest` | data stored from such a file | `NotAnExport` or `NewerVersion`, nothing stored |
-| Deleting all data keeps the issued numbers only when asked to ([REQ-042](requirements.md#req-042)) | `StoredDataTest` | `2026-001` proposed after keeping them | `2026-015` when kept, `2026-001` when deleted too |
+| Deleting all data deletes everything, the issued numbers included, and an import works afterwards ([REQ-042](requirements.md#req-042)) | `StoredDataTest` | a row or the profile left behind, the import refused | nothing stored, `2026-001` proposed, `Imported` |
 
 **When the database's tables change**, the export file does not change by itself: its fields have their own names, mapped in `backup/ExportFile.kt`.
 Map the new column there.

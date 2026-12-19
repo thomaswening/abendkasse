@@ -74,7 +74,6 @@ internal fun DataTransfer(
         exportFailed = stringResource(R.string.data_export_failed),
         importUnreadable = stringResource(R.string.data_import_unreadable),
         deleted = stringResource(R.string.data_deleted),
-        deletedKeepingNumbers = stringResource(R.string.data_deleted_keeping_numbers),
         importResults = REPORTED_IMPORT_RESULTS.associateWith { result -> stringResource(messageOf(result)) },
     )
     var fileAwaitingProfileQuestion by remember { mutableStateOf<String?>(null) }
@@ -121,10 +120,10 @@ internal fun DataTransfer(
                     if (storedData.holdsData()) report(ImportResult.DataExists) else openLauncher.launch(IMPORT_MIME_TYPES)
                 }
             },
-            onDeleteAll = { keepsNumbers ->
+            onDeleteAll = {
                 scope.launch {
-                    storedData.deleteAll(keepsNumbers)
-                    show(if (keepsNumbers) messages.deletedKeepingNumbers else messages.deleted)
+                    storedData.deleteAll()
+                    show(messages.deleted)
                 }
             },
         ),
@@ -137,7 +136,6 @@ private class Messages(
     val exportFailed: String,
     val importUnreadable: String,
     val deleted: String,
-    val deletedKeepingNumbers: String,
     val importResults: Map<ImportResult, String>,
 )
 

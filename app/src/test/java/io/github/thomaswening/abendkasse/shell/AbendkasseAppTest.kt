@@ -155,7 +155,7 @@ class AbendkasseAppTest {
         composeRule.onNodeWithText("Alle Daten löschen").performScrollTo().performClick()
 
         // Act
-        composeRule.onNodeWithText("Nummern behalten und löschen").performClick()
+        composeRule.onNodeWithText("Löschen").performClick()
 
         // Assert
         waitForText("Name und Anschrift")
@@ -169,7 +169,7 @@ class AbendkasseAppTest {
         composeRule.onNodeWithText("Alle Daten löschen").performScrollTo().performClick()
 
         // Act
-        composeRule.onNodeWithText("Auch Nummern löschen").performClick()
+        composeRule.onNodeWithText("Löschen").performClick()
 
         // Assert
         waitForText("Alle Daten gelöscht")

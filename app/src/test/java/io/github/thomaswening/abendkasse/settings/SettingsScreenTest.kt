@@ -29,9 +29,9 @@ private const val SCREENSHOT_FOLDER = "build/outputs/roborazzi"
 /** A tall phone, so that one screenshot shows the whole settings page. */
 private const val TALL_SCREEN = "w411dp-h1700dp"
 
-/** What the delete question says happens to the counter without the record of issued numbers (REQ-042). */
+/** What the delete question says happens to the counter (REQ-042). */
 private const val COUNTER_CONSEQUENCE =
-    "Ohne sie beginnt der Zähler wieder bei 001 und kann eine Nummer vorschlagen, die eine Rechnung schon hat."
+    "Danach beginnt der Zähler wieder bei 001 und kann eine Nummer vorschlagen, die eine Rechnung schon hat."
 
 /** The delete question's hint that a different number can be typed (REQ-042, REQ-038). */
 private const val OWN_NUMBER_HINT = "Du kannst dann aber selbst eine andere Nummer eintragen."
@@ -224,40 +224,25 @@ class SettingsScreenTest {
 
     /** [REQ-042](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-042) */
     @Test
-    fun `keeping the numbers deletes the rest and keeps the record`() {
+    fun `confirming the delete question deletes all data`() {
         // Arrange
-        val deletions = mutableListOf<Boolean>()
-        showSettings(DEFAULT_DRAFT, onDeleteAll = { keepsNumbers -> deletions += keepsNumbers })
+        var deletionCount = 0
+        showSettings(DEFAULT_DRAFT, onDeleteAll = { deletionCount++ })
         composeRule.onNodeWithText("Alle Daten löschen").performScrollTo().performClick()
 
         // Act
-        composeRule.onNodeWithText("Nummern behalten und löschen").performClick()
+        composeRule.onNodeWithText("Löschen").performClick()
 
         // Assert
-        assertEquals(listOf(true), deletions)
-    }
-
-    /** [REQ-042](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-042) */
-    @Test
-    fun `deleting the numbers too deletes the record`() {
-        // Arrange
-        val deletions = mutableListOf<Boolean>()
-        showSettings(DEFAULT_DRAFT, onDeleteAll = { keepsNumbers -> deletions += keepsNumbers })
-        composeRule.onNodeWithText("Alle Daten löschen").performScrollTo().performClick()
-
-        // Act
-        composeRule.onNodeWithText("Auch Nummern löschen").performClick()
-
-        // Assert
-        assertEquals(listOf(false), deletions)
+        assertEquals(1, deletionCount)
     }
 
     /** [REQ-042](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-042) */
     @Test
     fun `cancelling the delete question deletes nothing`() {
         // Arrange
-        val deletions = mutableListOf<Boolean>()
-        showSettings(DEFAULT_DRAFT, onDeleteAll = { keepsNumbers -> deletions += keepsNumbers })
+        var deletionCount = 0
+        showSettings(DEFAULT_DRAFT, onDeleteAll = { deletionCount++ })
         composeRule.onNodeWithText("Alle Daten löschen").performScrollTo().performClick()
 
         // Act
@@ -265,7 +250,7 @@ class SettingsScreenTest {
 
         // Assert
         composeRule.onNodeWithText("Alle Daten löschen?").assertDoesNotExist()
-        assertEquals(emptyList<Boolean>(), deletions)
+        assertEquals(0, deletionCount)
     }
 
     @OptIn(ExperimentalRoborazziApi::class)
@@ -284,7 +269,7 @@ class SettingsScreenTest {
         draft: SettingsDraft,
         hasUnsavedChanges: Boolean = false,
         onBack: () -> Unit = {},
-        onDeleteAll: (Boolean) -> Unit = {},
+        onDeleteAll: () -> Unit = {},
     ) {
         composeRule.setContent {
             AbendkasseTheme {

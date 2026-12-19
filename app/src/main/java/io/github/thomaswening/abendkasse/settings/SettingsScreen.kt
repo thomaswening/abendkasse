@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
@@ -18,9 +17,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.AlertDialogDefaults
-import androidx.compose.material3.BasicAlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -32,7 +28,6 @@ import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -61,7 +56,6 @@ import java.time.LocalTime
 private val SCREEN_PADDING = 24.dp
 private val SECTION_SPACING = 12.dp
 private const val MULTI_LINE_FIELD_LINES = 4
-private val DIALOG_TEXT_SPACING = 16.dp
 
 /** Separates the placeholders listed below a field. */
 private const val PLACEHOLDER_SEPARATOR = " "
@@ -90,8 +84,8 @@ internal class DataActions(
     val onExport: () -> Unit,
     /** Takes over an export file ([REQ-041](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-041)). */
     val onImport: () -> Unit,
-    /** Deletes all data, the record of issued numbers too unless it is kept ([REQ-042](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-042)). */
-    val onDeleteAll: (keepsNumbers: Boolean) -> Unit,
+    /** Deletes all data, the record of issued numbers included ([REQ-042](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-042)). */
+    val onDeleteAll: () -> Unit,
 ) {
     companion object {
         /** Actions that do nothing, for a screen drawn on its own. */
@@ -129,9 +123,9 @@ internal fun SettingsScreen(
     }
     if (isAskingToDeleteAll) {
         DeleteAllDialog(
-            onDelete = { keepsNumbers ->
+            onDelete = {
                 isAskingToDeleteAll = false
-                dataActions.onDeleteAll(keepsNumbers)
+                dataActions.onDeleteAll()
             },
             onCancel = { isAskingToDeleteAll = false },
         )
@@ -341,38 +335,14 @@ private fun DataSection(actions: DataActions, onDeleteAll: () -> Unit) {
     Spacer(modifier = Modifier.padding(SECTION_SPACING))
 }
 
-/**
- * Asks before deleting all data, and whether the record of issued numbers goes too. It names the consequence for
- * the counter; keeping the numbers is the highlighted answer
- * ([REQ-042](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-042)). Its three answers are stacked, as Material does for
- * long button labels.
- */
-@OptIn(ExperimentalMaterial3Api::class)
+/** Asks before deleting all data and names the consequence for the counter ([REQ-042](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-042)). */
 @Composable
-private fun DeleteAllDialog(onDelete: (keepsNumbers: Boolean) -> Unit, onCancel: () -> Unit) {
-    BasicAlertDialog(onDismissRequest = onCancel) {
-        Surface(
-            shape = AlertDialogDefaults.shape,
-            color = AlertDialogDefaults.containerColor,
-            tonalElevation = AlertDialogDefaults.TonalElevation,
-        ) {
-            Column(modifier = Modifier.padding(SCREEN_PADDING), horizontalAlignment = Alignment.End) {
-                Text(
-                    text = stringResource(R.string.data_delete_title),
-                    style = MaterialTheme.typography.headlineSmall,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                Spacer(modifier = Modifier.height(DIALOG_TEXT_SPACING))
-                Text(
-                    text = stringResource(R.string.data_delete_text),
-                    style = MaterialTheme.typography.bodyMedium,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                Spacer(modifier = Modifier.height(SCREEN_PADDING))
-                Button(onClick = { onDelete(true) }) { Text(stringResource(R.string.data_delete_keep_numbers)) }
-                TextButton(onClick = { onDelete(false) }) { Text(stringResource(R.string.data_delete_with_numbers)) }
-                TextButton(onClick = onCancel) { Text(stringResource(R.string.data_delete_cancel)) }
-            }
-        }
-    }
+private fun DeleteAllDialog(onDelete: () -> Unit, onCancel: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onCancel,
+        title = { Text(stringResource(R.string.data_delete_title)) },
+        text = { Text(stringResource(R.string.data_delete_text)) },
+        confirmButton = { TextButton(onClick = onDelete) { Text(stringResource(R.string.data_delete_confirm)) } },
+        dismissButton = { TextButton(onClick = onCancel) { Text(stringResource(R.string.data_delete_cancel)) } },
+    )
 }

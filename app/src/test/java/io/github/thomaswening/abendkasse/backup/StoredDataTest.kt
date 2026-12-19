@@ -274,39 +274,12 @@ class StoredDataTest {
 
     /** [REQ-042](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-042) */
     @Test
-    fun `deleting all data but the numbers lets the counter continue`() = runTest {
+    fun `deleting all data starts the counter at 001 again`() = runTest {
         // Arrange
         oldPhone.fillWithInventedData()
 
         // Act
-        oldPhone.storedData.deleteAll(keepsNumbers = true)
-
-        // Assert
-        assertEquals("2026-015", InvoiceArchive(oldPhone.database).nextNumber(DAY_IN_2026).toString())
-    }
-
-    /** [REQ-042](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-042) */
-    @Test
-    fun `deleting all data but the numbers deletes everything else`() = runTest {
-        // Arrange
-        oldPhone.fillWithInventedData()
-
-        // Act
-        oldPhone.storedData.deleteAll(keepsNumbers = true)
-
-        // Assert
-        val file = parsedExport(oldPhone.storedData.export(EXPORT_DAY))
-        assertEquals(EMPTY_APART_FROM_NUMBERS, file.copy(issuedNumbers = emptyList()))
-    }
-
-    /** [REQ-042](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-042) */
-    @Test
-    fun `deleting all data with the numbers starts the counter at 001 again`() = runTest {
-        // Arrange
-        oldPhone.fillWithInventedData()
-
-        // Act
-        oldPhone.storedData.deleteAll(keepsNumbers = false)
+        oldPhone.storedData.deleteAll()
 
         // Assert
         assertEquals("2026-001", InvoiceArchive(oldPhone.database).nextNumber(DAY_IN_2026).toString())
@@ -314,44 +287,31 @@ class StoredDataTest {
 
     /** [REQ-042](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-042) */
     @Test
-    fun `deleting all data with the numbers leaves nothing stored`() = runTest {
+    fun `deleting all data leaves nothing stored, the issued numbers included`() = runTest {
         // Arrange
         oldPhone.fillWithInventedData()
 
         // Act
-        oldPhone.storedData.deleteAll(keepsNumbers = false)
+        oldPhone.storedData.deleteAll()
 
         // Assert
         assertFalse(oldPhone.storedData.holdsData())
         assertNull(oldPhone.profileStore.profile.first())
     }
 
-    /** [REQ-042](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-042) */
-    @Test
-    fun `deleting all data but the numbers deletes the profile, so the setup comes back`() = runTest {
-        // Arrange
-        oldPhone.fillWithInventedData()
-
-        // Act
-        oldPhone.storedData.deleteAll(keepsNumbers = true)
-
-        // Assert
-        assertNull(oldPhone.profileStore.profile.first())
-    }
-
     /** [REQ-041](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-041) */
     @Test
-    fun `an app that kept only its numbers refuses an import`() = runTest {
+    fun `after deleting all data an import is taken over`() = runTest {
         // Arrange
         oldPhone.fillWithInventedData()
         val exported = oldPhone.storedData.export(EXPORT_DAY)
-        oldPhone.storedData.deleteAll(keepsNumbers = true)
+        oldPhone.storedData.deleteAll()
 
         // Act
         val result = oldPhone.storedData.import(exported, replacesProfile = false)
 
         // Assert
-        assertEquals(ImportResult.DataExists, result)
+        assertEquals(ImportResult.Imported, result)
     }
 
     /**
@@ -373,18 +333,6 @@ class StoredDataTest {
         assertTrue(sample.exists())
     }
 }
-
-/** An export of an app that holds nothing, dated [EXPORT_DAY]. */
-private val EMPTY_APART_FROM_NUMBERS = ExportFile(
-    format = EXPORT_FORMAT,
-    version = EXPORT_VERSION,
-    exportedOn = EXPORT_DAY.toString(),
-    profile = emptyMap(),
-    clients = emptyList(),
-    venues = emptyList(),
-    issuedNumbers = emptyList(),
-    invoices = emptyList(),
-)
 
 private fun parsedExport(text: String): ExportFile = Json.decodeFromString(ExportFile.serializer(), text)
 

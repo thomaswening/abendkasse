@@ -84,16 +84,15 @@ internal class StoredData(private val database: AbendkasseDatabase, private val 
     }
 
     /**
-     * Deletes the profile, the clients, the venues and the invoices. The record of issued numbers goes too unless
-     * [keepsNumbers]; kept, the counter continues from its highest number
+     * Deletes the profile, the clients, the venues, the invoices and the record of issued numbers
      * ([REQ-042](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-042)).
      */
-    suspend fun deleteAll(keepsNumbers: Boolean) {
+    suspend fun deleteAll() {
         database.withTransaction {
             database.invoices().deleteInvoices()
             database.venues().deleteAll()
             database.clients().deleteAll()
-            if (!keepsNumbers) database.invoices().deleteNumbers()
+            database.invoices().deleteNumbers()
         }
         // Last, because the app shows the setup as soon as the profile is gone.
         profileStore.clear()
