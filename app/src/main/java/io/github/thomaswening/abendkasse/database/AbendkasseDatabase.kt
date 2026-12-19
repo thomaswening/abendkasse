@@ -7,8 +7,11 @@ import androidx.room.RoomDatabase
 import androidx.room.TypeConverters
 import androidx.room.migration.Migration
 
-/** The file name of the database in the app's own storage, which Android's backup includes ([REQ-025](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-025)). */
-private const val DATABASE_FILE = "abendkasse.db"
+/**
+ * The file name of the database in the app's own storage, which Android's backup includes by this name
+ * ([REQ-025](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-025), `res/xml/backup_rules.xml`).
+ */
+internal const val DATABASE_FILE = "abendkasse.db"
 
 /**
  * The step from each older version of the database to the next. Every new version adds one, and
@@ -36,6 +39,8 @@ internal abstract class AbendkasseDatabase : RoomDatabase() {
 
     abstract fun invoices(): InvoiceDao
 
+    abstract fun storedData(): StoredDataDao
+
     companion object {
         /**
          * The database in the app's own storage, in [fileName]. A version Room has no migration for fails to open,
@@ -45,6 +50,9 @@ internal abstract class AbendkasseDatabase : RoomDatabase() {
         fun open(context: Context, fileName: String = DATABASE_FILE): AbendkasseDatabase =
             Room.databaseBuilder(context, AbendkasseDatabase::class.java, fileName)
                 .addMigrations(*MIGRATIONS.toTypedArray())
+                // Every change lands in the database file itself, not in a separate log file, so the one file the
+                // backup keeps holds all of it ([REQ-025](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-025)).
+                .setJournalMode(RoomDatabase.JournalMode.TRUNCATE)
                 .build()
     }
 }

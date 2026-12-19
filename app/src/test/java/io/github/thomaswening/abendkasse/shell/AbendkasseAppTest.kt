@@ -5,11 +5,15 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import com.github.takahirom.roborazzi.RobolectricDeviceQualifiers
+import io.github.thomaswening.abendkasse.backup.StoredData
+import io.github.thomaswening.abendkasse.database.emptyDatabase
 import io.github.thomaswening.abendkasse.invoice.INVENTED_PROFILE
 import io.github.thomaswening.abendkasse.profile.ProfileStore
+import io.github.thomaswening.abendkasse.profile.inMemoryProfileStore
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -92,6 +96,16 @@ class AbendkasseAppTest {
         assertEquals(INVENTED_PROFILE, runBlocking { store.profile.first() })
     }
 
+    /** [REQ-041](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-041) */
+    @Test
+    fun `on first start the setup offers the import`() {
+        // Act
+        showApp(newStore())
+
+        // Assert
+        waitForText("Daten aus Datei übernehmen")
+    }
+
     /** [REQ-046](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-046) */
     @Test
     fun `the start screen leads to the settings`() {
@@ -133,8 +147,35 @@ class AbendkasseAppTest {
         waitForText("Neue Rechnung")
     }
 
-    private fun openSettingsWithTheInventedProfile() {
-        val store = newStore()
+    /** [REQ-042](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-042), [REQ-046](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-046) */
+    @Test
+    fun `deleting all data in the settings brings back the setup`() {
+        // Arrange
+        openSettingsWithTheInventedProfile(inMemoryProfileStore())
+        composeRule.onNodeWithText("Alle Daten löschen").performScrollTo().performClick()
+
+        // Act
+        composeRule.onNodeWithText("Löschen").performClick()
+
+        // Assert
+        waitForText("Name und Anschrift")
+    }
+
+    /** [REQ-042](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-042) */
+    @Test
+    fun `after deleting all data the setup says so`() {
+        // Arrange
+        openSettingsWithTheInventedProfile(inMemoryProfileStore())
+        composeRule.onNodeWithText("Alle Daten löschen").performScrollTo().performClick()
+
+        // Act
+        composeRule.onNodeWithText("Löschen").performClick()
+
+        // Assert
+        waitForText("Alle Daten gelöscht")
+    }
+
+    private fun openSettingsWithTheInventedProfile(store: ProfileStore = newStore()) {
         runBlocking { store.save(INVENTED_PROFILE) }
         showApp(store)
         waitForText("Einstellungen")
@@ -149,7 +190,7 @@ class AbendkasseAppTest {
     private fun showApp(store: ProfileStore) {
         composeRule.setContent {
             AbendkasseTheme {
-                AbendkasseApp(store)
+                AbendkasseApp(store, StoredData(emptyDatabase(), store))
             }
         }
     }

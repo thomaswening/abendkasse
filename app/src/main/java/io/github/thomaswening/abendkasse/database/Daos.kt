@@ -19,6 +19,16 @@ internal interface ClientDao {
 
     @Query("SELECT * FROM clients WHERE id = :id")
     suspend fun client(id: Long): ClientRow?
+
+    @Query("SELECT * FROM clients ORDER BY id")
+    suspend fun all(): List<ClientRow>
+
+    /** Stores [clients] under their own ids, as an import brings them. */
+    @Insert
+    suspend fun insertAll(clients: List<ClientRow>)
+
+    @Query("DELETE FROM clients")
+    suspend fun deleteAll()
 }
 
 /** Reads and writes the venues ([REQ-011](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-011)). */
@@ -36,6 +46,16 @@ internal interface VenueDao {
 
     @Query("SELECT * FROM venues WHERE id = :id")
     suspend fun venue(id: Long): VenueRow?
+
+    @Query("SELECT * FROM venues ORDER BY id")
+    suspend fun all(): List<VenueRow>
+
+    /** Stores [venues] under their own ids, as an import brings them. */
+    @Insert
+    suspend fun insertAll(venues: List<VenueRow>)
+
+    @Query("DELETE FROM venues")
+    suspend fun deleteAll()
 }
 
 /**
@@ -73,4 +93,33 @@ internal interface InvoiceDao {
 
     @Query("SELECT * FROM invoices WHERE numberYear = :year AND numberSequence = :sequence")
     suspend fun invoice(year: Int, sequence: Int): InvoiceRow?
+
+    @Query("SELECT * FROM issued_numbers ORDER BY year, sequence")
+    suspend fun allNumbers(): List<IssuedNumberRow>
+
+    @Query("SELECT * FROM invoices ORDER BY numberYear, numberSequence")
+    suspend fun allInvoices(): List<InvoiceRow>
+
+    @Insert
+    suspend fun insertNumbers(numbers: List<IssuedNumberRow>)
+
+    @Insert
+    suspend fun insertInvoices(invoices: List<InvoiceRow>)
+
+    @Query("DELETE FROM invoices")
+    suspend fun deleteInvoices()
+
+    @Query("DELETE FROM issued_numbers")
+    suspend fun deleteNumbers()
+}
+
+/** Whether anything at all is stored ([REQ-041](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-041)). */
+@Dao
+internal interface StoredDataDao {
+    /** True if any client, venue, invoice or issued number is stored. */
+    @Query(
+        "SELECT EXISTS(SELECT 1 FROM clients) OR EXISTS(SELECT 1 FROM venues) " +
+            "OR EXISTS(SELECT 1 FROM issued_numbers) OR EXISTS(SELECT 1 FROM invoices)",
+    )
+    suspend fun holdsAny(): Boolean
 }

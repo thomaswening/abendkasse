@@ -19,6 +19,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -138,6 +140,8 @@ private fun keyboardOf(field: PerformerField, kind: TaxIdentifierKind): Keyboard
  * "Weiter" goes on only when the step is complete; otherwise each refused field says what is missing.
  * The last step's button, labelled [doneLabel], calls [onDone] with the finished performer.
  * Editing the profile in the settings uses the same steps, from [initialState].
+ * On first start, [onImport] is given: the first step then offers to take over an export file instead
+ * ([REQ-041](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-041)), with its messages in [snackbarHostState].
  */
 @Composable
 internal fun SetupScreen(
@@ -145,10 +149,13 @@ internal fun SetupScreen(
     modifier: Modifier = Modifier,
     initialState: SetupState = SetupState(),
     @StringRes doneLabel: Int = R.string.setup_finish,
+    onImport: (() -> Unit)? = null,
+    snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
 ) {
     var state by remember { mutableStateOf(initialState) }
     Scaffold(
         modifier = modifier.imePadding(),
+        snackbarHost = { SnackbarHost(snackbarHostState) },
         bottomBar = {
             SetupButtons(
                 state = state,
@@ -171,6 +178,9 @@ internal fun SetupScreen(
                 .padding(SCREEN_PADDING),
         ) {
             SetupHeading(state.step)
+            if (onImport != null && state.isFirstStep) {
+                TextButton(onClick = onImport) { Text(stringResource(R.string.data_import)) }
+            }
             if (state.step == SetupStep.TAX_NUMBER) {
                 TaxIdentifierKindChoice(
                     chosen = state.draft.taxIdentifierKind,

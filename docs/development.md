@@ -38,7 +38,7 @@ flowchart LR
   trigger --> arch["architecture-tests<br/>Konsist"]
   trigger --> pdf["invoice-pdf<br/>emulator"]
   apk --> a1(["debug-apk"])
-  unit --> a2(["screenshots"])
+  unit --> a2(["screenshots,<br/>export-sample"])
   pdf --> a3(["invoice-pdf:<br/>PDFs, pictures, font lists"])
 ```
 
@@ -133,6 +133,56 @@ The pair of year and counter is the key of `issued_numbers`, so the database its
 
 On Windows, `AbendkasseDatabaseTest` opens the older database by its full path with a driver.
 Room's test helper otherwise compares file names by `/` and fails there; on Linux both ways work.
+
+### Backup, export and delete
+
+Android's automatic backup keeps two files of abendkasse, and nothing else ([REQ-025](requirements.md#req-025), [ADR-0002](adr/0002-native-android-app-structure-and-build.md), point 4):
+
+| File | What it holds |
+|---|---|
+| `databases/abendkasse.db` | the [Room](glossary.md#room) database: clients, venues, issued numbers, invoice data |
+| `files/datastore/profile.preferences_pb` | the [profile](glossary.md#profile) in [DataStore](glossary.md#datastore) |
+
+Two rules files in `app/src/main/res/xml/` name them, because Android reads a different file before and after Android 12:
+
+| Android | Rules file | Sections |
+|---|---|---|
+| 10 and 11 | `backup_rules.xml` | one, for the backup to the Google account and a transfer to a new phone |
+| 12 and later | `data_extraction_rules.xml` | `cloud-backup` for the Google account, `device-transfer` for a new phone |
+
+Because the rules name files instead of leaving some out, abendkasse's own PDF copies, which come in slice 3.3, are never part of the backup.
+The database writes every change into its one file (journal mode `TRUNCATE`), so the backup never misses changes that sit in a second file.
+
+The export file is one JSON file of the same data, saved through Android's save dialog ([REQ-025](requirements.md#req-025)).
+Its import refuses to mix data: it works only while no client, venue, invoice or issued number is stored, and asks before it replaces a profile ([REQ-041](requirements.md#req-041)).
+
+```mermaid
+flowchart LR
+  phone["abendkasse on the phone<br/>database + profile"] -- "automatic, daily" --> google[("Google account backup")]
+  phone -- "Daten exportieren" --> file[["abendkasse-export-DATE.json<br/>anywhere the performer saves it"]]
+  google -- "restore on install" --> newphone["abendkasse on a new phone"]
+  file -- "Daten aus Datei übernehmen" --> newphone
+```
+
+| Rule | Test | Reported | Accepted |
+|---|---|---|---|
+| Every rules section names exactly the database and the profile's store | `BackupRulesTest` | a section without one of the two, or with a folder or another file | the two files, by the names the code uses |
+| The two files are where the code writes them | `BackupRulesTest` | the profile or the database written under another name | the file exists after a write |
+| The database has no write-ahead log next to it | `BackupRulesTest` | `abendkasse.db-wal` after a write | no such file |
+| An export imported into an empty app gives back the same data, and the counter continues | `StoredDataTest` | a field lost on the way, `2026-001` proposed after `2026-014` | the same export file again, `2026-015` |
+| An import is refused while data is stored, and changes nothing then | `StoredDataTest` | `Imported` with an issued number or a client stored | `DataExists`, the data as before |
+| A file that is not abendkasse's export, of a later version or damaged changes nothing | `StoredDataTest` | data stored from such a file | `NotAnExport` or `NewerVersion`, nothing stored |
+| Deleting all data deletes everything, the issued numbers included, and an import works afterwards ([REQ-042](requirements.md#req-042)) | `StoredDataTest` | a row or the profile left behind, the import refused | nothing stored, `2026-001` proposed, `Imported` |
+
+**When the database's tables change**, the export file does not change by itself: its fields have their own names, mapped in `backup/ExportFile.kt`.
+Map the new column there.
+If the file's layout must change too, raise `EXPORT_VERSION` and let the import read the older layout, with a test that imports a file of the older version.
+
+**When it fails:**
+
+- `BackupRulesTest`: a rules file or a file name in the code changed. Both rules files name the same two files, by the names in `AbendkasseDatabase.kt` and `ProfileStore.kt`.
+- `StoredDataTest`: the test's name says which rule broke.
+  The test "sample export file of invented data" writes the demo's sample to `app/build/outputs/export-sample/` and compares nothing.
 
 ### Architecture tests
 

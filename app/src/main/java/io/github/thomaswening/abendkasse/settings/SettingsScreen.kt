@@ -17,6 +17,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -25,6 +26,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -75,11 +78,27 @@ private fun labelOf(choice: FileNameChoice): Int = when (choice) {
     FileNameChoice.OWN -> R.string.settings_file_name_own
 }
 
+/** What the settings' data section does with everything stored, apart from the draft. */
+internal class DataActions(
+    /** Saves the export file through Android's save dialog ([REQ-025](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-025)). */
+    val onExport: () -> Unit,
+    /** Takes over an export file ([REQ-041](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-041)). */
+    val onImport: () -> Unit,
+    /** Deletes all data, the record of issued numbers included ([REQ-042](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-042)). */
+    val onDeleteAll: () -> Unit,
+) {
+    companion object {
+        /** Actions that do nothing, for a screen drawn on its own. */
+        val NONE = DataActions(onExport = {}, onImport = {}, onDeleteAll = {})
+    }
+}
+
 /**
- * The settings: a way into the profile's details, the switches, the item line's template, the email templates and
- * the file-name scheme. The [draft] is checked while the performer types; "Speichern" calls [onSave] only when it
- * has no problems. Leaving by the back arrow or Android's back calls [onBack], after asking first when
- * [hasUnsavedChanges]. Every change goes to [onChange]. [performer] gives the example file name its stage name.
+ * The settings: a way into the profile's details, the switches, the item line's template, the email templates,
+ * the file-name scheme and the stored data. The [draft] is checked while the performer types; "Speichern" calls
+ * [onSave] only when it has no problems. Leaving by the back arrow or Android's back calls [onBack], after asking
+ * first when [hasUnsavedChanges]. Every change goes to [onChange]. [performer] gives the example file name its
+ * stage name. [dataActions] export, import and delete the stored data; their messages appear in [snackbarHostState].
  */
 @Composable
 internal fun SettingsScreen(
@@ -91,17 +110,30 @@ internal fun SettingsScreen(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
     hasUnsavedChanges: Boolean = false,
+    dataActions: DataActions = DataActions.NONE,
+    snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
 ) {
     val problems = draft.problems
     var isAskingToDiscard by remember { mutableStateOf(false) }
+    var isAskingToDeleteAll by remember { mutableStateOf(false) }
     val leave = { if (hasUnsavedChanges) isAskingToDiscard = true else onBack() }
     BackHandler(onBack = leave)
     if (isAskingToDiscard) {
         DiscardDialog(onDiscard = onBack, onKeep = { isAskingToDiscard = false })
     }
+    if (isAskingToDeleteAll) {
+        DeleteAllDialog(
+            onDelete = {
+                isAskingToDeleteAll = false
+                dataActions.onDeleteAll()
+            },
+            onCancel = { isAskingToDeleteAll = false },
+        )
+    }
     Scaffold(
         modifier = modifier.imePadding(),
         topBar = { SettingsBar(canSave = problems.isEmpty(), onSave = onSave, onBack = leave) },
+        snackbarHost = { SnackbarHost(snackbarHostState) },
     ) { contentPadding ->
         Column(
             verticalArrangement = Arrangement.spacedBy(SECTION_SPACING),
@@ -143,6 +175,8 @@ internal fun SettingsScreen(
             )
             HorizontalDivider()
             FileNameSection(draft, performer, problems[SettingsField.FILE_NAME_PATTERN], onChange)
+            HorizontalDivider()
+            DataSection(dataActions, onDeleteAll = { isAskingToDeleteAll = true })
         }
     }
 }
@@ -281,5 +315,34 @@ private fun FileNameSection(
         val example = draft.fileNameScheme.fileName(EXAMPLE_INVOICE_NUMBER, EXAMPLE_GIG, performer)
         Text(text = stringResource(R.string.settings_file_name_example, example), style = MaterialTheme.typography.bodyMedium)
     }
+}
+
+/**
+ * Export, import and deleting all data. They act on what is stored, not on the draft
+ * ([REQ-025](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-025), [REQ-041](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-041),
+ * [REQ-042](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-042)).
+ */
+@Composable
+private fun DataSection(actions: DataActions, onDeleteAll: () -> Unit) {
+    SectionHeading(R.string.settings_data_heading)
+    Text(text = stringResource(R.string.settings_data_intro), style = MaterialTheme.typography.bodyMedium)
+    TextButton(onClick = actions.onExport) { Text(stringResource(R.string.settings_export)) }
+    TextButton(onClick = actions.onImport) { Text(stringResource(R.string.data_import)) }
+    TextButton(
+        onClick = onDeleteAll,
+        colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
+    ) { Text(stringResource(R.string.settings_delete_all)) }
     Spacer(modifier = Modifier.padding(SECTION_SPACING))
+}
+
+/** Asks before deleting all data and names the consequence for the counter ([REQ-042](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-042)). */
+@Composable
+private fun DeleteAllDialog(onDelete: () -> Unit, onCancel: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onCancel,
+        title = { Text(stringResource(R.string.data_delete_title)) },
+        text = { Text(stringResource(R.string.data_delete_text)) },
+        confirmButton = { TextButton(onClick = onDelete) { Text(stringResource(R.string.data_delete_confirm)) } },
+        dismissButton = { TextButton(onClick = onCancel) { Text(stringResource(R.string.data_delete_cancel)) } },
+    )
 }

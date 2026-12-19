@@ -49,6 +49,12 @@ jobs:
         with:
           name: screenshots
           path: app/build/outputs/roborazzi/
+      - name: Keep the sample export file
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: export-sample
+          path: app/build/outputs/export-sample/
       - name: Keep the test reports
         if: failure()
         uses: actions/upload-artifact@v4
