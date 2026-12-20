@@ -1,5 +1,5 @@
 # abendkasse: Implementation Roadmap
-Draft | 19 December 2026 | Based on [requirements](requirements.md) v0.25
+Draft | 20 December 2026 | Based on [requirements](requirements.md) v0.29
 
 This roadmap says in which order the [first release](glossary.md#first-release) is built.
 Each phase is split into slices.
@@ -16,6 +16,34 @@ How the app is built is decided in [ADR-0002](adr/0002-native-android-app-struct
   Each slice adds tests for its requirements, tagged with their IDs.
 - **Two requirements constrain every phase.** Item text, units and tax handling are data, not code ([REQ-003](requirements.md#req-003), [REQ-030](requirements.md#req-030)).
   The repository, its examples and its tests use invented data only ([REQ-024](requirements.md#req-024)).
+
+## Where the project stands
+
+Updated after each completed slice. As of 20 December 2026:
+
+| Phase | State | Finished |
+|---|---|---|
+| [0: Foundations](#phase-0-foundations) | done | 17 December 2026 |
+| [1: Invoice PDF](#phase-1-invoice-pdf) | done | 17 December 2026 |
+| [2: Profile and stored data](#phase-2-profile-and-stored-data) | done | 19 December 2026 |
+| [3: Invoice flow](#phase-3-invoice-flow) | in progress: 3.1 the form and 3.2 number and fee done; 3.3 preview and save and 3.4 email and shortcuts left | |
+| [4: List, correction and Word export](#phase-4-list-correction-and-word-export) | not started | |
+| [5: Signed release](#phase-5-signed-release) | not started | |
+
+Next: slice 3.3, preview and save ([REQ-047](requirements.md#req-047), [REQ-019](requirements.md#req-019), [REQ-020](requirements.md#req-020), [REQ-021](requirements.md#req-021)).
+
+```mermaid
+flowchart LR
+  p0["Phase 0<br/>done"] --> p1["Phase 1<br/>done"]
+  p1 --> p2["Phase 2<br/>done"]
+  p2 --> p3["Phase 3<br/>in progress"]
+  p3 --> p4["Phase 4<br/>not started"]
+  p4 --> p5["Phase 5<br/>not started"]
+  classDef done fill:#2e7d32,color:#fff
+  classDef doing fill:#f9a825,color:#000
+  class p0,p1,p2 done
+  class p3 doing
+```
 
 ## How each slice is reviewed (client mode)
 

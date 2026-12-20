@@ -1,4 +1,4 @@
-# check_docs.py 1.4 (claude-config project-docs)
+# check_docs.py 1.5 (claude-config project-docs)
 """Check a project's documents and code for drift: links, anchors, IDs, ADRs, diagrams, glossary.
 
     check_docs.py [repo-root] [--source GLOB ...] [--tests GLOB ...] [--repo-url URL]
@@ -11,6 +11,7 @@ copy it into tools/ and keep the version line above, so a stale copy can be reco
 Requirements (when docs/requirements.md exists):
   * every requirement definition has an anchor matching its id and a level;
   * every OPEN definition has an anchor matching its id; no id is defined twice;
+  * no requirement's head or statement (up to the first blank line) uses the keyword MAY;
   * REQ-nnn / OPEN-x / ADR-nnnn mentions in docs/ are defined, and are links (warning only).
 Links (every Markdown file under docs/, README.md, and the files --markdown globs match):
   * relative links point at existing files;
@@ -51,6 +52,8 @@ REQ_DEF = re.compile(
     r'(?:<a id="(?P<anchor>[a-z0-9-]+)"></a>)?\*\*(?P<id>REQ-\d{3}) — (?P<title>[^(*]+?)'
     r'\((?P<level>SHALL|SHALL NOT|SHOULD|SHOULD NOT|COULD|MAY|OUT OF SCOPE)\)\.\*\*')
 OPEN_DEF = re.compile(r'(?:<a id="(?P<anchor>[a-z0-9-]+)"></a>)?\*\*(?P<id>OPEN-[A-Z]{1,2}) — ')
+# MAY in capitals, the keyword; "may" in lower case is ordinary English.
+MAY = re.compile(r"\bMAY\b")
 LOOSE_DEF = re.compile(r"\*\*(?P<id>REQ-\d{3}|OPEN-[A-Z]{1,2}) — ")
 ANCHOR = re.compile(r'<a id="([a-z0-9-]+)"></a>')
 HTML_ID = re.compile(r'<[a-zA-Z][^>]*?\b(?:id|name)="([^"]+)"')
@@ -195,6 +198,12 @@ def check_code_file(path, rel, text, root, ids, adrs, repo_url, is_source, error
                 continue
             if is_source and COMMENT_LINE.match(line) and definition_target(mention, adrs) not in line:
                 (errors if strict else warnings).append(f"{rel}:{n}: unlinked mention of {mention}")
+
+
+def statement_of(req_text, start):
+    """A requirement's head and statement: from its definition to the first blank line, without inline code."""
+    end = req_text.find("\n\n", start)
+    return strip_code(req_text[start:end if end != -1 else len(req_text)])
 
 
 def open_entries(req_text):
@@ -633,6 +642,9 @@ def main():
                 errors.append(f"{rid} defined twice")
             ids[rid] = m["anchor"]
             levels[rid] = m["level"]
+            if MAY.search(statement_of(req_text, m.start())):
+                errors.append(f"{rid}: statement uses MAY; write a SHALL with a WHEN condition"
+                              " and a SHALL NOT for every other case")
             if m["anchor"] != rid.lower():
                 errors.append(f"{rid}: anchor missing or wrong (expected <a id=\"{rid.lower()}\"></a>)")
         for m in OPEN_DEF.finditer(req_text):

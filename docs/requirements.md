@@ -1,5 +1,5 @@
 # abendkasse: Verifiable Product Requirements
-Version: 0.28 draft | 20 December 2026
+Version: 0.29 draft | 20 December 2026
 
 **Status:**
 
@@ -25,6 +25,9 @@ Version: 0.28 draft | 20 December 2026
 **SHALL** = mandatory for the stated release; **SHOULD** = preferred, with an acceptable documented exception; **COULD** = optional or future capability.
 Each requirement has a stable ID and is never renumbered.
 Conditions are expressed as **WHEN … THEN …**, **IF … THEN …**, **BEFORE …**, **WHILE …** or **AFTER …**.
+**WHEN** introduces every condition or event that triggers behaviour, including a case that only sometimes holds.
+**IF** introduces only a fault or error the app must survive, such as invalid input or a file that is not an export of abendkasse.
+No requirement uses **MAY**: a permission is a **SHALL** with a **WHEN** condition, plus a **SHALL NOT** for every other case.
 An implementation technique is not a product requirement unless explicitly stated.
 Items marked **OPEN** require a decision before they can be treated as acceptance criteria.
 **OUT OF SCOPE** marks a capability explicitly not required for the first release.
@@ -137,7 +140,7 @@ The service SHALL be described by one item line built from a template in the [pr
 BEFORE generating, the performer SHALL be able to edit the item line of this one invoice.
 The edit SHALL NOT change the template.
 WHEN the gig data changes after the item line was edited, THEN the form SHALL keep the edit, SHALL say below the line that it no longer matches and SHALL offer to rebuild it from the template.
-IF the edited item line does not contain the gig date, or a start or end time that is set, written as the form shows them, THEN the form SHALL say so below the line.
+WHEN the edited item line does not contain the gig date, or a start or end time that is set, written as the form shows them, THEN the form SHALL say so below the line.
 abendkasse SHALL then ask once before generating whether to generate the invoice anyway.
 
 - **Example:** the default template produces "DJ-Tätigkeit am 19.09.2026, von 23:00 Uhr bis 20.09.2026 um 01:00 Uhr, „Example Night“, Club Example, Hamburg".
@@ -421,7 +424,7 @@ The PDF SHALL stay the invoice that is sent and archived.
 WHEN the performer presses the button of [REQ-014](#req-014), THEN abendkasse SHALL open Android's save dialog for the PDF before it opens the email.
 The performer SHALL choose the place in that dialog each time, for example a folder in Google Drive.
 abendkasse SHALL also keep its own copy of every PDF it generated.
-IF the performer cancels the save dialog, THEN abendkasse SHALL return to the form and SHALL NOT use up the invoice number.
+WHEN the performer cancels the save dialog, THEN abendkasse SHALL return to the form and SHALL NOT use up the invoice number.
 
 - **Rationale:** the PDFs saved where the performer chose are the archive.
   A PDF only attached to an email can be lost with the email.
@@ -528,7 +531,7 @@ WHEN abendkasse is installed on a new phone, THEN it SHALL take over the data of
 The counter SHALL continue from the highest number issued.
 abendkasse SHALL offer the import on the first step of the setup ([REQ-046](#req-046)) and in the settings.
 A successful import from the setup SHALL end the setup.
-IF a client, a venue, an invoice or an issued number is stored, THEN abendkasse SHALL refuse the import, change nothing and say that all data must be deleted first ([REQ-042](#req-042)).
+WHEN a client, a venue, an invoice or an issued number is stored, THEN abendkasse SHALL refuse the import, change nothing and say that all data must be deleted first ([REQ-042](#req-042)).
 WHEN the performer imports a file while only a profile is stored, THEN abendkasse SHALL ask before the file's profile replaces it.
 IF the file is not an export of abendkasse, THEN abendkasse SHALL refuse it and change nothing.
 
@@ -770,3 +773,4 @@ Git has every earlier wording.
 | 0.26 | 19 Dec 2026 | Trying slice 3.2 | An end time equal to the start time and an invoice date in the future are refused ([REQ-016](#req-016)). |
 | 0.27 | 20 Dec 2026 | Trying slice 3.2 | An invoice date before the gig date is refused ([REQ-016](#req-016)). |
 | 0.28 | 20 Dec 2026 | Trying slice 3.2 | An end time equal to the start time means 24 hours, no longer refused ([REQ-007](#req-007)). A new client's postal code has five digits. Notes below a street without a number and below a gig over 12 hours ([REQ-016](#req-016)). |
+| 0.29 | 20 Dec 2026 | New document rules | **IF** only for faults and errors; a normal choice or state is **WHEN** ([REQ-006](#req-006), [REQ-019](#req-019), [REQ-041](#req-041)). No **MAY** (none was used). |
