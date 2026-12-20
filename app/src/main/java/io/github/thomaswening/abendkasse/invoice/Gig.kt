@@ -28,12 +28,11 @@ internal data class Gig(
     val end: LocalTime,
 ) {
     /**
-     * Whether the gig ends on the day after [date]: its end time is earlier than its start time
-     * ([REQ-007](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-007)).
-     * An end time equal to the start time is the same day, so such a gig has no length.
+     * Whether the gig ends on the day after [date]: its end time is earlier than or equal to its start time, so that
+     * equal times mean a gig of 24 hours ([REQ-007](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-007)).
      */
     val endsNextDay: Boolean
-        get() = end < start
+        get() = end <= start
 
     /** The day the gig ends: [date], or the day after it for a gig past midnight. */
     val endDate: LocalDate

@@ -31,7 +31,7 @@ class GigTest {
 
     /** [REQ-007](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-007) */
     @Test
-    fun `a gig that ends at its start time ends the same day`() {
+    fun `a gig that ends at its start time ends the next day`() {
         // Arrange
         val gig = EVENING_GIG.copy(end = EVENING_GIG.start)
 
@@ -39,7 +39,20 @@ class GigTest {
         val endDate = gig.endDate
 
         // Assert
-        assertEquals(gig.date, endDate)
+        assertEquals(gig.date.plusDays(1), endDate)
+    }
+
+    /** [REQ-007](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-007), [REQ-048](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-048) */
+    @Test
+    fun `a gig that ends at its start time lasts 24 hours`() {
+        // Arrange
+        val gig = EVENING_GIG.copy(end = EVENING_GIG.start)
+
+        // Act
+        val length = gig.length
+
+        // Assert
+        assertEquals(Duration.ofHours(24), length)
     }
 
     /** [REQ-048](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-048) */

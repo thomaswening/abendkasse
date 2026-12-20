@@ -6,6 +6,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import io.github.thomaswening.abendkasse.backup.StoredData
 import io.github.thomaswening.abendkasse.database.AbendkasseDatabase
+import io.github.thomaswening.abendkasse.database.InvoiceArchive
 import io.github.thomaswening.abendkasse.database.KnownVenues
 import io.github.thomaswening.abendkasse.profile.ProfileStore
 import io.github.thomaswening.abendkasse.profile.profileDataStore
@@ -23,7 +24,7 @@ class MainActivity : ComponentActivity() {
         val knownVenues = KnownVenues(database)
         setContent {
             AbendkasseTheme {
-                AbendkasseApp(store, storedData, knownVenues)
+                AbendkasseApp(store, storedData, knownVenues, InvoiceArchive(database))
             }
         }
     }

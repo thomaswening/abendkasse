@@ -11,13 +11,16 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import io.github.thomaswening.abendkasse.R
 import io.github.thomaswening.abendkasse.backup.StoredData
+import io.github.thomaswening.abendkasse.database.InvoiceArchive
 import io.github.thomaswening.abendkasse.database.KnownClient
 import io.github.thomaswening.abendkasse.database.KnownVenue
 import io.github.thomaswening.abendkasse.database.KnownVenues
 import io.github.thomaswening.abendkasse.form.InvoiceFormScreen
 import io.github.thomaswening.abendkasse.form.InvoiceFormState
+import io.github.thomaswening.abendkasse.invoice.IssuedNumbers
 import io.github.thomaswening.abendkasse.profile.Profile
 import io.github.thomaswening.abendkasse.profile.ProfileStore
 import io.github.thomaswening.abendkasse.settings.SettingsDraft
@@ -28,6 +31,7 @@ import io.github.thomaswening.abendkasse.start.StartScreen
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import java.time.LocalDate
 import java.time.LocalDateTime
 
 /** What the store holds: nothing read yet, no profile (first start), or the profile. */
@@ -51,16 +55,23 @@ private sealed interface Destination {
     data class NewInvoice(val form: InvoiceFormState, val initial: InvoiceFormState) : Destination
 }
 
-/** What the invoice form offers to pick from. */
-private data class KnownPlaces(val venues: List<KnownVenue>, val clients: List<KnownClient>)
+/** What the invoice form offers to pick from, and the numbers it checks against. */
+private data class FormData(val venues: List<KnownVenue>, val clients: List<KnownClient>, val issuedNumbers: IssuedNumbers)
 
 /**
  * The app's screens. On first start, while [store] has no profile, the setup is shown; once it has saved one,
  * the start screen ([REQ-046](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-046)).
- * The setup and the settings export, import and delete [storedData]. The invoice form offers [knownVenues].
+ * The setup and the settings export, import and delete [storedData]. The invoice form offers [knownVenues] and
+ * proposes the next number of [archive].
  */
 @Composable
-internal fun AbendkasseApp(store: ProfileStore, storedData: StoredData, knownVenues: KnownVenues, modifier: Modifier = Modifier) {
+internal fun AbendkasseApp(
+    store: ProfileStore,
+    storedData: StoredData,
+    knownVenues: KnownVenues,
+    archive: InvoiceArchive,
+    modifier: Modifier = Modifier,
+) {
     val storedProfiles = remember(store) {
         store.profile.map { profile -> profile?.let(StoredProfile::Present) ?: StoredProfile.Missing }
     }
@@ -84,6 +95,7 @@ internal fun AbendkasseApp(store: ProfileStore, storedData: StoredData, knownVen
             onSave = { profile -> scope.launch { store.save(profile) } },
             transfer = Transfer(storedData, snackbarHostState, scope),
             knownVenues = knownVenues,
+            archive = archive,
             modifier = modifier,
         )
     }
@@ -99,6 +111,7 @@ private fun ProfileScreens(
     onSave: (Profile) -> Unit,
     transfer: Transfer,
     knownVenues: KnownVenues,
+    archive: InvoiceArchive,
     modifier: Modifier = Modifier,
 ) {
     var destination by remember { mutableStateOf<Destination>(Destination.Start) }
@@ -147,17 +160,25 @@ private fun ProfileScreens(
             )
         }
         is Destination.NewInvoice -> {
-            val places by produceState(KnownPlaces(emptyList(), emptyList()), knownVenues) {
-                value = KnownPlaces(knownVenues.mostRecentFirst(), knownVenues.clients())
+            val formData by produceState<FormData?>(null, knownVenues, archive) {
+                value = FormData(knownVenues.mostRecentFirst(), knownVenues.clients(), archive.issuedNumbers())
             }
+            // Shown once the numbers are read, so that the proposed number is never one already issued.
+            val data = formData ?: return
+            val checkedMessage = stringResource(R.string.form_checked_next_step)
             InvoiceFormScreen(
                 state = shown.form,
-                knownVenues = places.venues,
-                knownClients = places.clients,
+                knownVenues = data.venues,
+                knownClients = data.clients,
+                issuedNumbers = data.issuedNumbers,
+                today = LocalDate.now(),
                 onChange = { form -> destination = shown.copy(form = form) },
+                // Until slice 3.3 adds the preview and the save step, a form that passes its checks ends here.
+                onGenerate = { transfer.scope.launch { transfer.snackbarHostState.showSnackbar(checkedMessage) } },
                 onBack = { destination = Destination.Start },
                 modifier = modifier,
                 hasUnsavedChanges = shown.form != shown.initial,
+                snackbarHostState = transfer.snackbarHostState,
             )
         }
     }

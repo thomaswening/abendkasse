@@ -4,10 +4,13 @@ import io.github.thomaswening.abendkasse.database.KnownClient
 import io.github.thomaswening.abendkasse.database.KnownVenue
 import io.github.thomaswening.abendkasse.invoice.Client
 import io.github.thomaswening.abendkasse.invoice.INVENTED_CLIENT
+import io.github.thomaswening.abendkasse.invoice.InvoiceNumber
+import io.github.thomaswening.abendkasse.invoice.IssuedNumbers
 import io.github.thomaswening.abendkasse.invoice.ItemLineTemplate
 import io.github.thomaswening.abendkasse.invoice.PostalAddress
 import java.time.LocalDate
 import java.time.LocalDateTime
+import java.time.LocalTime
 
 /*
  * Invented venues and clients for the invoice form's tests
@@ -23,7 +26,8 @@ internal val NORD_BOOKING = KnownClient(
 
 internal val CLUB_EXAMPLE = KnownVenue(id = 1, name = "Club Example", city = "Hamburg", client = EXAMPLE_EVENTS)
 internal val BAR_EXAMPLE = KnownVenue(id = 2, name = "Bar Example", city = "Köln", client = EXAMPLE_EVENTS)
-internal val HALLE_NORD = KnownVenue(id = 3, name = "Halle Nord", city = "Hamburg", client = NORD_BOOKING)
+/** A venue that pays by the hour, 50,00 EUR. */
+internal val HALLE_NORD = KnownVenue(id = 3, name = "Halle Nord", city = "Hamburg", client = NORD_BOOKING, hourlyRateCents = 5_000)
 
 /** The known venues, the most recently invoiced first, as the database gives them. */
 internal val KNOWN_VENUES = listOf(BAR_EXAMPLE, CLUB_EXAMPLE, HALLE_NORD)
@@ -39,3 +43,24 @@ internal val EMPTY_FORM = InvoiceFormState.startingAt(TODAY.atTime(21, 0), ItemL
 
 /** The empty form opened at [now]. */
 internal fun formOpenedAt(now: LocalDateTime): InvoiceFormState = InvoiceFormState.startingAt(now, ItemLineTemplate.DEFAULT)
+
+/** The numbers issued so far in the invented year: 2026-001 to 2026-005, so the next proposal is 2026-006. */
+internal val ISSUED_NUMBERS = IssuedNumbers((1..5).map { sequence -> InvoiceNumber(2026, sequence) }.toSet())
+
+/** A form that passes every check: a known venue, the gig of last night from 23:00 to 01:00, a flat fee of 300 EUR. */
+internal val COMPLETE_FORM = EMPTY_FORM
+    .afterVenuePicked(CLUB_EXAMPLE)
+    .afterEventNameTyped("Example Night")
+    .afterGigDatePicked(TODAY.minusDays(1))
+    .afterStartPicked(LocalTime.of(23, 0))
+    .afterEndPicked(LocalTime.of(1, 0))
+    .afterFeeTyped("300")
+
+/** [COMPLETE_FORM] with a new venue whose new client has a full address. */
+internal val COMPLETE_FORM_WITH_NEW_CLIENT = COMPLETE_FORM
+    .afterVenueTyped("Keller Example", KNOWN_VENUES)
+    .afterVenueCityTyped("Bremen")
+    .afterClientTyped("Keller Kultur e. V.", KNOWN_CLIENTS)
+    .afterClientAddressTyped(ClientAddressField.STREET, "Kellerweg 1")
+    .afterClientAddressTyped(ClientAddressField.POSTAL_CODE, "28195")
+    .afterClientAddressTyped(ClientAddressField.CITY, "Bremen")

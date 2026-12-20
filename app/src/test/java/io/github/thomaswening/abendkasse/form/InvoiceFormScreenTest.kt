@@ -4,11 +4,14 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
@@ -30,6 +33,16 @@ private const val SCREENSHOT_FOLDER = "build/outputs/roborazzi"
 
 /** A screen tall enough to show the whole form in one screenshot. */
 private const val TALL_SCREEN = "+h1050dp"
+
+/** Taller still, for the form with a message below many of its fields. */
+private const val TALLER_SCREEN = "+h1400dp"
+
+/** For a new venue and a new client with a message below each of their fields. */
+private const val TALLEST_SCREEN = "+h1900dp"
+
+private const val GENERATE_LABEL = "Rechnung erstellen"
+private const val NUMBER_LABEL = "Rechnungsnummer"
+private const val QUESTION_TITLE = "Rechnung trotzdem erstellen?"
 
 private const val VENUE_LABEL = "Veranstaltungsort"
 private const val ITEM_LINE_LABEL = "Positionszeile auf der Rechnung"
@@ -252,6 +265,261 @@ class InvoiceFormScreenTest {
         composeRule.onRoot().captureRoboImage("$SCREENSHOT_FOLDER/form-3-known-venue-dark.png")
     }
 
+    /** [REQ-016](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-016) */
+    @Test
+    fun `the button names an empty field below it`() {
+        // Arrange
+        showForm(EMPTY_FORM)
+
+        // Act
+        tapGenerate()
+
+        // Assert
+        composeRule.onNodeWithText("Bitte gib den Namen der Veranstaltung ein.").assertExists()
+    }
+
+    /** [REQ-016](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-016) */
+    @Test
+    fun `the button of a form with a problem does not generate`() {
+        // Arrange
+        val shown = showForm(EMPTY_FORM)
+
+        // Act
+        tapGenerate()
+
+        // Assert
+        assertEquals(0, shown.generateCount)
+    }
+
+    /** [REQ-016](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-016) */
+    @Test
+    fun `the button of a complete form generates`() {
+        // Arrange
+        val shown = showForm(COMPLETE_FORM)
+
+        // Act
+        tapGenerate()
+
+        // Assert
+        assertEquals(1, shown.generateCount)
+    }
+
+    /** [REQ-006](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-006) */
+    @Test
+    fun `a line that leaves out the gig data asks before generating`() {
+        // Arrange
+        val shown = showForm(COMPLETE_FORM.afterItemLineEdited(OTHER_TIMES_LINE))
+
+        // Act
+        tapGenerate()
+
+        // Assert
+        composeRule.onNodeWithText(QUESTION_TITLE).assertExists()
+        assertEquals(0, shown.generateCount)
+    }
+
+    /** [REQ-006](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-006) */
+    @Test
+    fun `generating anyway after the question generates`() {
+        // Arrange
+        val shown = showForm(COMPLETE_FORM.afterItemLineEdited(OTHER_TIMES_LINE))
+        tapGenerate()
+
+        // Act
+        composeRule.onNodeWithText("Trotzdem erstellen").performClick()
+
+        // Assert
+        assertEquals(1, shown.generateCount)
+    }
+
+    /** [REQ-006](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-006) */
+    @Test
+    fun `checking the line after the question does not generate`() {
+        // Arrange
+        val shown = showForm(COMPLETE_FORM.afterItemLineEdited(OTHER_TIMES_LINE))
+        tapGenerate()
+
+        // Act
+        composeRule.onNodeWithText("Zeile prüfen").performClick()
+
+        // Assert
+        assertEquals(0, shown.generateCount)
+    }
+
+    /** [REQ-038](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-038) */
+    @Test
+    fun `the number field proposes the next free number`() {
+        // Arrange
+        showForm(EMPTY_FORM)
+
+        // Act
+        val field = composeRule.onNodeWithText("2026-006")
+
+        // Assert
+        field.assertExists()
+    }
+
+    /** [REQ-038](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-038) */
+    @Test
+    fun `a number issued before is refused while typing`() {
+        // Arrange
+        showForm(EMPTY_FORM)
+
+        // Act
+        composeRule.onNodeWithText(NUMBER_LABEL).performScrollTo().performTextReplacement("2026-003")
+
+        // Assert
+        composeRule.onNodeWithText("Die Nummer 2026-003 ist schon vergeben. Frei ist zum Beispiel 2026-006.").assertExists()
+    }
+
+    /** [REQ-048](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-048) */
+    @Test
+    fun `an hourly rate shows the calculated fee`() {
+        // Arrange
+        val form = EMPTY_FORM.afterVenuePicked(HALLE_NORD).afterStartPicked(LocalTime.of(23, 0)).afterEndPicked(LocalTime.of(5, 30))
+
+        // Act
+        showForm(form)
+
+        // Assert
+        composeRule.onNodeWithText("Honorar: 325,00 EUR für 6 Std. 30 Min.").assertExists()
+    }
+
+    /** [REQ-048](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-048) */
+    @Test
+    fun `the box to keep a changed rate starts unticked and can be ticked`() {
+        // Arrange
+        showForm(EMPTY_FORM.afterVenuePicked(HALLE_NORD).afterFeeTyped("60"))
+
+        // Act
+        composeRule.onNodeWithText("Stundensatz für Halle Nord merken").performScrollTo().performClick()
+
+        // Assert
+        composeRule.onNode(isToggleable()).assertIsOn()
+    }
+
+    @Test
+    @Config(qualifiers = TALLER_SCREEN)
+    fun `screenshot of the empty fields named after tapping the button`() {
+        // Arrange
+        showForm(EMPTY_FORM.afterGenerateTapped())
+
+        // Act and assert
+        composeRule.onRoot().captureRoboImage("$SCREENSHOT_FOLDER/form-7-empty-fields.png")
+    }
+
+    @Test
+    @Config(qualifiers = TALLEST_SCREEN)
+    fun `screenshot of the empty fields of a new venue and a new client`() {
+        // Arrange
+        val form = COMPLETE_FORM
+            .afterVenueTyped("Keller Example", KNOWN_VENUES)
+            .afterClientTyped("Keller Kultur e. V.", KNOWN_CLIENTS)
+            .afterGenerateTapped()
+        showForm(form)
+
+        // Act and assert
+        composeRule.onRoot().captureRoboImage("$SCREENSHOT_FOLDER/form-8-new-venue-empty-fields.png")
+    }
+
+    @Test
+    @Config(qualifiers = TALLER_SCREEN)
+    fun `screenshot of a gig in the future, a fee of zero and a number issued before`() {
+        // Arrange
+        val form = COMPLETE_FORM.afterGigDatePicked(TODAY.plusDays(1)).afterFeeTyped("0").afterNumberTyped("2026-003")
+        showForm(form)
+
+        // Act and assert
+        composeRule.onRoot().captureRoboImage("$SCREENSHOT_FOLDER/form-9-future-zero-issued.png")
+    }
+
+    @Test
+    @Config(qualifiers = TALLER_SCREEN)
+    fun `screenshot of a fee that is no amount and a number of another year`() {
+        // Arrange
+        showForm(COMPLETE_FORM.afterFeeTyped("1.250").afterNumberTyped("2025-010"))
+
+        // Act and assert
+        composeRule.onRoot().captureRoboImage("$SCREENSHOT_FOLDER/form-10-amount-and-year.png")
+    }
+
+    @Test
+    @Config(qualifiers = TALLER_SCREEN)
+    fun `screenshot of an hourly rate of zero and a number of the wrong form`() {
+        // Arrange
+        val form = COMPLETE_FORM.afterFeeKindChosen(FeeKind.HOURLY).afterFeeTyped("0").afterNumberTyped("2026-7")
+        showForm(form)
+
+        // Act and assert
+        composeRule.onRoot().captureRoboImage("$SCREENSHOT_FOLDER/form-11-rate-zero-and-form.png")
+    }
+
+    @Test
+    @Config(qualifiers = TALLER_SCREEN)
+    fun `screenshot of an invoice date in the future`() {
+        // Arrange
+        showForm(COMPLETE_FORM.afterInvoiceDatePicked(TODAY.plusDays(1)))
+
+        // Act and assert
+        composeRule.onRoot().captureRoboImage("$SCREENSHOT_FOLDER/form-12-future-invoice-date.png")
+    }
+
+    @Test
+    @Config(qualifiers = TALLEST_SCREEN)
+    fun `screenshot of the notes for a street without a number and a long gig, and a postal code refused`() {
+        // Arrange
+        val form = COMPLETE_FORM_WITH_NEW_CLIENT
+            .afterClientAddressTyped(ClientAddressField.STREET, "Am Markt")
+            .afterClientAddressTyped(ClientAddressField.POSTAL_CODE, "2819")
+            .afterStartPicked(LocalTime.of(22, 0))
+            .afterEndPicked(LocalTime.of(21, 0))
+        showForm(form)
+
+        // Act and assert
+        composeRule.onRoot().captureRoboImage("$SCREENSHOT_FOLDER/form-12c-notes-and-postal-code.png")
+    }
+
+    @Test
+    @Config(qualifiers = TALLER_SCREEN)
+    fun `screenshot of an invoice date before the gig date`() {
+        // Arrange
+        showForm(COMPLETE_FORM.afterInvoiceDatePicked(TODAY.minusDays(3)))
+
+        // Act and assert
+        composeRule.onRoot().captureRoboImage("$SCREENSHOT_FOLDER/form-12b-invoice-date-before-gig.png")
+    }
+
+    @Test
+    @Config(qualifiers = TALLER_SCREEN)
+    fun `screenshot of a venue's hourly rate changed for this gig`() {
+        // Arrange
+        val form = COMPLETE_FORM
+            .afterVenuePicked(HALLE_NORD)
+            .afterEndPicked(LocalTime.of(5, 30))
+            .afterFeeTyped("60")
+        showForm(form)
+
+        // Act and assert
+        composeRule.onRoot().captureRoboImage("$SCREENSHOT_FOLDER/form-13-hourly-rate.png")
+    }
+
+    @OptIn(ExperimentalRoborazziApi::class)
+    @Test
+    fun `screenshot of the question before generating with a line that leaves out the gig data`() {
+        // Arrange
+        showForm(COMPLETE_FORM.afterItemLineEdited(OTHER_TIMES_LINE))
+
+        // Act
+        tapGenerate()
+
+        // Assert
+        captureScreenRoboImage("$SCREENSHOT_FOLDER/form-14-item-line-question.png")
+    }
+
+    private fun tapGenerate() {
+        composeRule.onNodeWithText(GENERATE_LABEL).performScrollTo().performClick()
+    }
+
     /** Shows the form, which keeps its own state as the app does, starting from [initial]. */
     private fun showForm(initial: InvoiceFormState): ShownForm {
         val shown = ShownForm()
@@ -262,7 +530,10 @@ class InvoiceFormScreenTest {
                     state = state,
                     knownVenues = KNOWN_VENUES,
                     knownClients = KNOWN_CLIENTS,
+                    issuedNumbers = ISSUED_NUMBERS,
+                    today = TODAY,
                     onChange = { changed -> state = changed },
+                    onGenerate = { shown.generateCount += 1 },
                     onBack = { shown.backCount += 1 },
                     hasUnsavedChanges = state != initial,
                 )
@@ -271,8 +542,9 @@ class InvoiceFormScreenTest {
         return shown
     }
 
-    /** How often the shown form was left. */
+    /** How often the shown form was left, and how often it passed its checks and asked to generate. */
     private class ShownForm {
         var backCount = 0
+        var generateCount = 0
     }
 }

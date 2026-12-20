@@ -2,12 +2,15 @@ package io.github.thomaswening.abendkasse.form
 
 import io.github.thomaswening.abendkasse.database.KnownClient
 import io.github.thomaswening.abendkasse.database.KnownVenue
+import io.github.thomaswening.abendkasse.invoice.Fee
 import io.github.thomaswening.abendkasse.invoice.Gig
 import io.github.thomaswening.abendkasse.invoice.InvoiceTexts
+import io.github.thomaswening.abendkasse.invoice.IssuedNumbers
 import io.github.thomaswening.abendkasse.invoice.ItemLinePlaceholder
 import io.github.thomaswening.abendkasse.invoice.ItemLineTemplate
 import io.github.thomaswening.abendkasse.invoice.formatGermanDate
 import io.github.thomaswening.abendkasse.invoice.formatGermanTime
+import java.time.Duration
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
@@ -84,9 +87,13 @@ internal sealed interface ItemLineChoice {
 
 /**
  * What the invoice form holds: the [gig data](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#gig-data)
- * without the fee, the item line and the invoice date
+ * with the fee, the item line, the invoice date and the number
  * ([REQ-014](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-014)).
  * Each change is a member that returns the next state. [template] is the profile's item line template.
+ * [typedNumber] is null while the form proposes the number
+ * ([REQ-038](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-038)).
+ * [isShowingAllProblems] turns true on the first tap of the button that generates, so that empty fields are named
+ * only from then on ([REQ-016](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-016)).
  */
 internal data class InvoiceFormState(
     val template: ItemLineTemplate,
@@ -97,6 +104,9 @@ internal data class InvoiceFormState(
     val start: LocalTime? = null,
     val end: LocalTime? = null,
     val itemLineChoice: ItemLineChoice = ItemLineChoice.FromTemplate,
+    val fee: FeeInput = FeeInput(),
+    val typedNumber: String? = null,
+    val isShowingAllProblems: Boolean = false,
 ) {
     /** The item line as the template builds it from the gig data, with [MISSING_VALUE_MARK] for what is missing. */
     val templateLine: String
@@ -156,8 +166,9 @@ internal data class InvoiceFormState(
         return copy(venue = newVenue.copy(name = text))
     }
 
-    /** The performer picked [picked] from the list; its client comes with it. */
-    fun afterVenuePicked(picked: KnownVenue): InvoiceFormState = copy(venue = VenueChoice.Known(picked))
+    /** The performer picked [picked] from the list; its client and its hourly rate, if any, come with it. */
+    fun afterVenuePicked(picked: KnownVenue): InvoiceFormState =
+        copy(venue = VenueChoice.Known(picked), fee = fee.forVenueRate(picked.hourlyRateCents))
 
     /** The city of a new venue holds [text]. */
     fun afterVenueCityTyped(text: String): InvoiceFormState = withNewVenue { newVenue -> newVenue.copy(city = text) }
@@ -211,6 +222,49 @@ internal data class InvoiceFormState(
 
     /** The performer dropped their own wording; the line follows the template again. */
     fun afterItemLineRebuilt(): InvoiceFormState = copy(itemLineChoice = ItemLineChoice.FromTemplate)
+
+    fun afterFeeKindChosen(kind: FeeKind): InvoiceFormState = copy(fee = fee.afterKindChosen(kind))
+
+    fun afterFeeTyped(text: String): InvoiceFormState = copy(fee = fee.afterTyped(text))
+
+    fun afterKeepingRateChosen(isKeeping: Boolean): InvoiceFormState = copy(fee = fee.afterKeepingRateChosen(isKeeping))
+
+    /** The performer overwrote the proposed number with [text]. */
+    fun afterNumberTyped(text: String): InvoiceFormState = copy(typedNumber = text)
+
+    /** The performer tapped the button that generates: from now on every problem shows below its field. */
+    fun afterGenerateTapped(): InvoiceFormState = copy(isShowingAllProblems = true)
+
+    /** The number the field shows: the one typed, or else the next one for the invoice date's year. */
+    fun number(issued: IssuedNumbers): String = typedNumber ?: issued.next(invoiceDate).toString()
+
+    /** The hourly rate the venue keeps: a known venue's, or none for a new venue. */
+    val venueRateCents: Long?
+        get() = (venue as? VenueChoice.Known)?.venue?.hourlyRateCents
+
+    /**
+     * Whether the form offers to keep the typed rate for the venue: while the fee is hourly and its rate differs
+     * from the venue's, also for a venue that keeps none
+     * ([REQ-048](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-048)).
+     */
+    val offersKeepingRate: Boolean
+        get() = fee.kind == FeeKind.HOURLY && fee.cents.let { rate -> rate != null && rate > 0 && rate != venueRateCents }
+
+    /** The gig's length, once both times are set. */
+    val gigLength: Duration?
+        get() = timedGigOrNull()?.length
+
+    /**
+     * The fee an hourly rate gives for the gig, in cents, once the rate is an amount and both times are set
+     * ([REQ-048](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-048)).
+     */
+    val calculatedFeeCents: Long?
+        get() {
+            if (fee.kind != FeeKind.HOURLY) return null
+            val rate = fee.cents ?: return null
+            val gig = timedGigOrNull() ?: return null
+            return Fee.Hourly(rate).centsFor(gig)
+        }
 
     private fun withNewVenue(change: (VenueChoice.New) -> VenueChoice.New): InvoiceFormState {
         val newVenue = venue as? VenueChoice.New ?: return this
