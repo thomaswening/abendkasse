@@ -1,5 +1,5 @@
 # abendkasse: Verifiable Product Requirements
-Version: 0.27 draft | 20 December 2026
+Version: 0.28 draft | 20 December 2026
 
 **Status:**
 
@@ -153,7 +153,8 @@ abendkasse SHALL then ask once before generating whether to generate the invoice
 - **Decided:** Thomas, 12 November 2026 (the editable line); 19 December 2026, after trying slice 3.1 (an edit is kept and marked when the gig data changes; a note and a question before generating when the line leaves out the gig date or times).
 
 <a id="req-007"></a>**REQ-007 — Gigs past midnight (SHALL).**
-WHEN the end time is earlier than the start time, THEN the gig SHALL be taken to end on the following day.
+WHEN the end time is earlier than or equal to the start time, THEN the gig SHALL be taken to end on the following day.
+An end time equal to the start time SHALL thus mean a gig of 24 hours.
 The item text SHALL then name both dates.
 WHEN the clocks change during the gig, THEN the item text SHALL mark its start and end time as winter time ([MEZ](glossary.md#mez)) or summer time ([MESZ](glossary.md#mesz)).
 
@@ -161,11 +162,13 @@ WHEN the clocks change during the gig, THEN the item text SHALL mark its start a
   A gig on any other night shows no such mark.
 - **Rationale:** most club gigs end after midnight.
   The reference invoice shows such a gig.
+  A gig of no length cannot happen, so equal times are read as a full day rather than refused.
+  The note on long gigs of [REQ-016](#req-016) catches a slip.
   On the night the clocks change, the clock times alone do not say how long the gig lasted ([REQ-048](#req-048)).
   The marks do.
   The law calls the two times *mitteleuropäische Zeit* and *mitteleuropäische Sommerzeit* (§ 4 [EinhZeitG](https://www.gesetze-im-internet.de/me_einhg/__4.html)).
   MEZ and MESZ are their usual abbreviations, not the law's.
-- **Decided:** Thomas, 17 December 2026 (the marks, in the review of slice 1.2).
+- **Decided:** Thomas, 17 December 2026 (the marks, in the review of slice 1.2); 20 December 2026 (equal times mean 24 hours, after trying slice 3.2).
 
 <a id="req-008"></a>**REQ-008 — Small-business note (SHALL).**
 The invoice SHALL carry the note "Gemäß § 19 UStG wird keine Umsatzsteuer berechnet (Steuerbefreiung für Kleinunternehmer)."
@@ -354,20 +357,26 @@ The invoice SHALL show only the total, not the hours or the rate.
 - **Note:** a rounding rule in the app is a later COULD ([REQ-049](#req-049)).
 
 <a id="req-016"></a>**REQ-016 — Input checks (SHALL).**
-BEFORE generating, abendkasse SHALL refuse an empty required field, a fee or hourly rate of zero or less, a gig date in the future, an invoice date in the future or before the gig date, and an end time equal to the start time, each with a message that names the field.
+BEFORE generating, abendkasse SHALL refuse an empty required field, a fee or hourly rate of zero or less, a gig date in the future, an invoice date in the future or before the gig date, and a new client's postal code that is not five digits, each with a message that names the field.
 The required fields SHALL be the venue, the event name, the start and end time, the fee or hourly rate, and the invoice number; for a new venue also its city and client, and for a new client also its street, postal code and city.
 IF the profile lacks a mandatory detail of [REQ-005](#req-005), THEN abendkasse SHALL refuse to generate and SHALL say which one.
+abendkasse SHALL show a note below a new client's street that holds no digit, and below the end time of a gig longer than 12 hours.
+A note SHALL NOT block generating.
 
 - **Example:** an empty event name is refused with "Bitte gib den Namen der Veranstaltung ein." below the field.
+  A gig from 22:00 to 21:00 shows "Der Auftritt dauert 23 Std. Stimmen Beginn und Ende?" below the end time.
 - **Rationale:** an invoice missing a mandatory detail may be rejected by the client's bookkeeping.
   The performer then has to write a corrected one.
   The item line, the file name and the email use the event name, so an empty one would leave "…" in the invoice.
-  An end time equal to the start time gives a gig of no length, whether the fee is flat or hourly, so it is a typing slip.
+  The clients are businesses in Germany, so their postal code has five digits, as the performer's has ([REQ-046](#req-046)).
+  A street without a house number is usually a slip, but some addresses have none ("Am Markt"), so it is only noted.
+  A slip in the time picker can give a very long gig, which an hourly rate bills in full; a real gig of more than 12 hours is rare, so it is only noted.
   An invoice is written on the day it is dated, on the night of the gig at the earliest.
   A date in the future or before the gig is a slip of the date picker.
-- **Decided:** Thomas, 19 December 2026 (the event name is required, before slice 3.2; equal times and a future invoice date refused, after trying slice 3.2); 20 December 2026 (an invoice date before the gig date refused).
+- **Decided:** Thomas, 19 December 2026 (the event name is required, before slice 3.2; a future invoice date refused, after trying slice 3.2); 20 December 2026 (an invoice date before the gig date and a client's postal code not of five digits refused; notes for a street without a number and a gig over 12 hours; equal times no longer refused, see [REQ-007](#req-007)).
 - **Note:** an invoice prepared before the gig and sent after it is a later COULD ([REQ-050](#req-050)).
   Until then, a gig date in the future is refused.
+  A client abroad, whose postal code has another form, is not supported yet.
 
 ## 5. PDF and Word document
 
@@ -760,3 +769,4 @@ Git has every earlier wording.
 | 0.25 | 19 Dec 2026 | Before slice 3.2 | The required fields are listed; the event name is one of them ([REQ-016](#req-016)). The box to keep a rate for the venue shows while the rate differs from the venue's, also for a venue without one ([REQ-048](#req-048)). Invoices prepared before the gig are a later COULD ([REQ-050](#req-050), new). |
 | 0.26 | 19 Dec 2026 | Trying slice 3.2 | An end time equal to the start time and an invoice date in the future are refused ([REQ-016](#req-016)). |
 | 0.27 | 20 Dec 2026 | Trying slice 3.2 | An invoice date before the gig date is refused ([REQ-016](#req-016)). |
+| 0.28 | 20 Dec 2026 | Trying slice 3.2 | An end time equal to the start time means 24 hours, no longer refused ([REQ-007](#req-007)). A new client's postal code has five digits. Notes below a street without a number and below a gig over 12 hours ([REQ-016](#req-016)). |
