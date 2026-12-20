@@ -1,5 +1,5 @@
 # abendkasse: Verifiable Product Requirements
-Version: 0.26 draft | 19 December 2026
+Version: 0.27 draft | 20 December 2026
 
 **Status:**
 
@@ -354,7 +354,7 @@ The invoice SHALL show only the total, not the hours or the rate.
 - **Note:** a rounding rule in the app is a later COULD ([REQ-049](#req-049)).
 
 <a id="req-016"></a>**REQ-016 — Input checks (SHALL).**
-BEFORE generating, abendkasse SHALL refuse an empty required field, a fee or hourly rate of zero or less, a gig date in the future, an invoice date in the future, and an end time equal to the start time, each with a message that names the field.
+BEFORE generating, abendkasse SHALL refuse an empty required field, a fee or hourly rate of zero or less, a gig date in the future, an invoice date in the future or before the gig date, and an end time equal to the start time, each with a message that names the field.
 The required fields SHALL be the venue, the event name, the start and end time, the fee or hourly rate, and the invoice number; for a new venue also its city and client, and for a new client also its street, postal code and city.
 IF the profile lacks a mandatory detail of [REQ-005](#req-005), THEN abendkasse SHALL refuse to generate and SHALL say which one.
 
@@ -363,8 +363,9 @@ IF the profile lacks a mandatory detail of [REQ-005](#req-005), THEN abendkasse 
   The performer then has to write a corrected one.
   The item line, the file name and the email use the event name, so an empty one would leave "…" in the invoice.
   An end time equal to the start time gives a gig of no length, whether the fee is flat or hourly, so it is a typing slip.
-  An invoice is written on the day it is dated; a date in the future is a slip of the date picker.
-- **Decided:** Thomas, 19 December 2026 (the event name is required, before slice 3.2; equal times and a future invoice date refused, after trying slice 3.2).
+  An invoice is written on the day it is dated, on the night of the gig at the earliest.
+  A date in the future or before the gig is a slip of the date picker.
+- **Decided:** Thomas, 19 December 2026 (the event name is required, before slice 3.2; equal times and a future invoice date refused, after trying slice 3.2); 20 December 2026 (an invoice date before the gig date refused).
 - **Note:** an invoice prepared before the gig and sent after it is a later COULD ([REQ-050](#req-050)).
   Until then, a gig date in the future is refused.
 
@@ -758,3 +759,4 @@ Git has every earlier wording.
 | 0.24 | 19 Dec 2026 | Trying slice 3.1 | An edited item line is kept and marked when the gig data changes. A line that leaves out the gig date or a set time gets a note, and generating asks once ([REQ-006](#req-006)). |
 | 0.25 | 19 Dec 2026 | Before slice 3.2 | The required fields are listed; the event name is one of them ([REQ-016](#req-016)). The box to keep a rate for the venue shows while the rate differs from the venue's, also for a venue without one ([REQ-048](#req-048)). Invoices prepared before the gig are a later COULD ([REQ-050](#req-050), new). |
 | 0.26 | 19 Dec 2026 | Trying slice 3.2 | An end time equal to the start time and an invoice date in the future are refused ([REQ-016](#req-016)). |
+| 0.27 | 20 Dec 2026 | Trying slice 3.2 | An invoice date before the gig date is refused ([REQ-016](#req-016)). |
