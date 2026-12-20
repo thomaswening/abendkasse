@@ -17,6 +17,7 @@ internal enum class FormField {
     START,
     END,
     FEE,
+    INVOICE_DATE,
     NUMBER,
 }
 
@@ -31,10 +32,10 @@ internal enum class FormProblem {
     /** The fee or rate is zero. */
     NOT_ABOVE_ZERO,
 
-    /** The rate is above zero, but start and end are the same, so the hourly fee is zero. */
-    NO_LENGTH,
+    /** The end time equals the start time: a gig of no length, whether the fee is flat or hourly. */
+    SAME_AS_START,
 
-    /** The gig date is after today. */
+    /** The gig date or the invoice date is after today. */
     IN_FUTURE,
 
     /** The number does not have the form `YYYY-NNN` ([REQ-012](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-012)). */
@@ -77,8 +78,9 @@ private fun InvoiceFormState.problemWith(field: FormField, issued: IssuedNumbers
     FormField.EVENT_NAME -> missingIf(eventName.isBlank())
     FormField.GIG_DATE -> FormProblem.IN_FUTURE.takeIf { gigDate.isAfter(today) }
     FormField.START -> missingIf(start == null)
-    FormField.END -> missingIf(end == null)
+    FormField.END -> missingIf(end == null) ?: FormProblem.SAME_AS_START.takeIf { end == start }
     FormField.FEE -> feeProblem()
+    FormField.INVOICE_DATE -> FormProblem.IN_FUTURE.takeIf { invoiceDate.isAfter(today) }
     FormField.NUMBER -> numberProblem(issued)
 }
 
@@ -91,15 +93,11 @@ private fun InvoiceFormState.newVenue(): VenueChoice.New? = (venue as? VenueChoi
 private fun InvoiceFormState.newClient(): ClientChoice.New? =
     (newVenue()?.client as? ClientChoice.New)?.takeIf { client -> client.name.isNotBlank() }
 
-/** A fee or rate of zero or less is refused, and so is an hourly fee of zero from equal times. */
+/** A fee or rate of zero or less is refused. Equal times, which make an hourly fee zero, are refused at the end time. */
 private fun InvoiceFormState.feeProblem(): FormProblem? {
     if (fee.shownText.isBlank()) return FormProblem.MISSING
     val cents = fee.cents ?: return FormProblem.NOT_AN_AMOUNT
-    return when {
-        cents <= 0 -> FormProblem.NOT_ABOVE_ZERO
-        calculatedFeeCents == 0L -> FormProblem.NO_LENGTH
-        else -> null
-    }
+    return FormProblem.NOT_ABOVE_ZERO.takeIf { cents <= 0 }
 }
 
 /** Only a typed number can have a problem: the proposal is free and of the right form by construction. */

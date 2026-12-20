@@ -456,13 +456,13 @@ class InvoiceFormScreenTest {
 
     @Test
     @Config(qualifiers = TALLER_SCREEN)
-    fun `screenshot of an hourly gig whose start and end are the same`() {
+    fun `screenshot of an end time equal to the start time and an invoice date in the future`() {
         // Arrange
-        val form = COMPLETE_FORM.afterFeeKindChosen(FeeKind.HOURLY).afterFeeTyped("50").afterEndPicked(LocalTime.of(23, 0))
+        val form = COMPLETE_FORM.afterEndPicked(LocalTime.of(23, 0)).afterInvoiceDatePicked(TODAY.plusDays(1))
         showForm(form)
 
         // Act and assert
-        composeRule.onRoot().captureRoboImage("$SCREENSHOT_FOLDER/form-12-no-length.png")
+        composeRule.onRoot().captureRoboImage("$SCREENSHOT_FOLDER/form-12-equal-times-future-invoice-date.png")
     }
 
     @Test

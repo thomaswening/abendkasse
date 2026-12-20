@@ -47,8 +47,10 @@ internal class FieldContext(
             FormProblem.NOT_ABOVE_ZERO -> stringResource(
                 if (state.fee.kind == FeeKind.FLAT) R.string.form_flat_fee_not_above_zero else R.string.form_rate_not_above_zero,
             )
-            FormProblem.NO_LENGTH -> stringResource(R.string.form_no_length)
-            FormProblem.IN_FUTURE -> stringResource(R.string.form_gig_date_in_future)
+            FormProblem.SAME_AS_START -> stringResource(R.string.form_end_same_as_start)
+            FormProblem.IN_FUTURE -> stringResource(
+                if (field == FormField.INVOICE_DATE) R.string.form_invoice_date_in_future else R.string.form_gig_date_in_future,
+            )
             FormProblem.NOT_A_NUMBER -> stringResource(R.string.form_not_a_number, proposal)
             FormProblem.NUMBER_ISSUED -> stringResource(R.string.form_number_issued, number.trim(), proposal)
             FormProblem.NUMBER_YEAR_DIFFERS -> stringResource(R.string.form_number_year_differs, state.invoiceDate.year.toString())
@@ -69,6 +71,6 @@ internal class FieldContext(
         FormField.FEE -> stringResource(if (state.fee.kind == FeeKind.FLAT) R.string.form_missing_flat_fee else R.string.form_missing_rate)
         FormField.NUMBER -> stringResource(R.string.form_missing_number, proposal)
         // A date always holds a value, so it is never missing.
-        FormField.GIG_DATE -> error("The gig date always holds a date.")
+        FormField.GIG_DATE, FormField.INVOICE_DATE -> error("A date field always holds a date.")
     }
 }

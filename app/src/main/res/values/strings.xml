@@ -176,7 +176,8 @@
     <string name="form_not_an_amount">Bitte gib einen Betrag in Euro ein, zum Beispiel 250 oder 250,50.</string>
     <string name="form_flat_fee_not_above_zero">Das Honorar muss mehr als 0,00 EUR sein.</string>
     <string name="form_rate_not_above_zero">Der Stundensatz muss mehr als 0,00 EUR sein.</string>
-    <string name="form_no_length">Beginn und Ende sind gleich, das Honorar wäre 0,00 EUR.</string>
+    <string name="form_end_same_as_start">Das Ende ist gleich dem Beginn. Bitte prüfe die Zeiten.</string>
+    <string name="form_invoice_date_in_future">Das Rechnungsdatum liegt in der Zukunft. Bitte wähle heute oder einen Tag davor.</string>
     <string name="form_gig_date_in_future">Das Datum liegt in der Zukunft. Bitte wähle den Tag, an dem der Auftritt war.</string>
     <string name="form_missing_number">Bitte gib eine Rechnungsnummer ein, zum Beispiel %1$s.</string>
     <string name="form_not_a_number">Die Nummer hat die Form JJJJ-NNN, zum Beispiel %1$s.</string>

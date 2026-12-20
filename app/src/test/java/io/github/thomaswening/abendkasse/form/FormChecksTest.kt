@@ -102,9 +102,19 @@ class FormChecksTest {
         assertEquals(mapOf(FormField.FEE to FormProblem.NOT_ABOVE_ZERO), problems)
     }
 
+    /** [REQ-016](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-016) */
+    @Test
+    fun `an end time equal to the start time is refused with a flat fee`() {
+        // Act
+        val problems = COMPLETE_FORM.afterEndPicked(LocalTime.of(23, 0)).problems(ISSUED_NUMBERS, TODAY)
+
+        // Assert
+        assertEquals(mapOf(FormField.END to FormProblem.SAME_AS_START), problems)
+    }
+
     /** [REQ-016](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-016), [REQ-048](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-048) */
     @Test
-    fun `an hourly fee from equal start and end is refused`() {
+    fun `an end time equal to the start time is refused with an hourly rate`() {
         // Arrange
         val form = COMPLETE_FORM.afterFeeKindChosen(FeeKind.HOURLY).afterFeeTyped("50").afterEndPicked(LocalTime.of(23, 0))
 
@@ -112,7 +122,17 @@ class FormChecksTest {
         val problems = form.problems(ISSUED_NUMBERS, TODAY)
 
         // Assert
-        assertEquals(mapOf(FormField.FEE to FormProblem.NO_LENGTH), problems)
+        assertEquals(mapOf(FormField.END to FormProblem.SAME_AS_START), problems)
+    }
+
+    /** [REQ-016](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-016) */
+    @Test
+    fun `an invoice date in the future is refused`() {
+        // Act
+        val problems = COMPLETE_FORM.afterInvoiceDatePicked(TODAY.plusDays(1)).problems(ISSUED_NUMBERS, TODAY)
+
+        // Assert
+        assertEquals(mapOf(FormField.INVOICE_DATE to FormProblem.IN_FUTURE), problems)
     }
 
     /** [REQ-038](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-038) */

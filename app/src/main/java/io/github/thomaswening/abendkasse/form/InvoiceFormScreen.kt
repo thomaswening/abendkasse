@@ -177,7 +177,13 @@ internal fun InvoiceFormScreen(
             TimeFields(fields)
             FeeFields(fields)
             ItemLineField(state, onChange, Modifier.bringIntoViewRequester(requesters.itemLine))
-            DateField(R.string.form_invoice_date, state.invoiceDate, onPick = { date -> onChange(state.afterInvoiceDatePicked(date)) })
+            DateField(
+                label = R.string.form_invoice_date,
+                date = state.invoiceDate,
+                onPick = { date -> onChange(state.afterInvoiceDatePicked(date)) },
+                error = fields.messageFor(FormField.INVOICE_DATE),
+                modifier = fields.placeOf(FormField.INVOICE_DATE),
+            )
             NumberField(fields)
             Button(onClick = generate, modifier = Modifier.fillMaxWidth()) {
                 Text(stringResource(R.string.form_generate))
