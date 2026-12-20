@@ -467,6 +467,16 @@ class InvoiceFormScreenTest {
 
     @Test
     @Config(qualifiers = TALLER_SCREEN)
+    fun `screenshot of an invoice date before the gig date`() {
+        // Arrange
+        showForm(COMPLETE_FORM.afterInvoiceDatePicked(TODAY.minusDays(3)))
+
+        // Act and assert
+        composeRule.onRoot().captureRoboImage("$SCREENSHOT_FOLDER/form-12b-invoice-date-before-gig.png")
+    }
+
+    @Test
+    @Config(qualifiers = TALLER_SCREEN)
     fun `screenshot of a venue's hourly rate changed for this gig`() {
         // Arrange
         val form = COMPLETE_FORM

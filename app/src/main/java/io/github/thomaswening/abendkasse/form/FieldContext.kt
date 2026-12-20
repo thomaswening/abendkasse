@@ -48,6 +48,7 @@ internal class FieldContext(
                 if (state.fee.kind == FeeKind.FLAT) R.string.form_flat_fee_not_above_zero else R.string.form_rate_not_above_zero,
             )
             FormProblem.SAME_AS_START -> stringResource(R.string.form_end_same_as_start)
+            FormProblem.BEFORE_GIG -> stringResource(R.string.form_invoice_date_before_gig)
             FormProblem.IN_FUTURE -> stringResource(
                 if (field == FormField.INVOICE_DATE) R.string.form_invoice_date_in_future else R.string.form_gig_date_in_future,
             )

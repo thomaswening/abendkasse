@@ -135,6 +135,26 @@ class FormChecksTest {
         assertEquals(mapOf(FormField.INVOICE_DATE to FormProblem.IN_FUTURE), problems)
     }
 
+    /** [REQ-016](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-016) */
+    @Test
+    fun `an invoice date before the gig date is refused`() {
+        // Act
+        val problems = COMPLETE_FORM.afterInvoiceDatePicked(TODAY.minusDays(2)).problems(ISSUED_NUMBERS, TODAY)
+
+        // Assert
+        assertEquals(mapOf(FormField.INVOICE_DATE to FormProblem.BEFORE_GIG), problems)
+    }
+
+    /** [REQ-016](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-016) */
+    @Test
+    fun `an invoice dated the gig day is accepted`() {
+        // Act
+        val problems = COMPLETE_FORM.afterInvoiceDatePicked(TODAY.minusDays(1)).problems(ISSUED_NUMBERS, TODAY)
+
+        // Assert
+        assertEquals(emptyMap<FormField, FormProblem>(), problems)
+    }
+
     /** [REQ-038](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-038) */
     @Test
     fun `a number issued before is refused`() {

@@ -38,6 +38,9 @@ internal enum class FormProblem {
     /** The gig date or the invoice date is after today. */
     IN_FUTURE,
 
+    /** The invoice date is before the gig date. The gig day itself is allowed: the invoice is written that night at the earliest. */
+    BEFORE_GIG,
+
     /** The number does not have the form `YYYY-NNN` ([REQ-012](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-012)). */
     NOT_A_NUMBER,
 
@@ -80,11 +83,21 @@ private fun InvoiceFormState.problemWith(field: FormField, issued: IssuedNumbers
     FormField.START -> missingIf(start == null)
     FormField.END -> missingIf(end == null) ?: FormProblem.SAME_AS_START.takeIf { end == start }
     FormField.FEE -> feeProblem()
-    FormField.INVOICE_DATE -> FormProblem.IN_FUTURE.takeIf { invoiceDate.isAfter(today) }
+    FormField.INVOICE_DATE -> invoiceDateProblem(today)
     FormField.NUMBER -> numberProblem(issued)
 }
 
 private fun missingIf(isMissing: Boolean): FormProblem? = FormProblem.MISSING.takeIf { isMissing }
+
+/**
+ * A gig date in the future is refused at the gig date alone: comparing the invoice date with it as well would point
+ * to the wrong field.
+ */
+private fun InvoiceFormState.invoiceDateProblem(today: LocalDate): FormProblem? = when {
+    invoiceDate.isAfter(today) -> FormProblem.IN_FUTURE
+    invoiceDate.isBefore(gigDate) && !gigDate.isAfter(today) -> FormProblem.BEFORE_GIG
+    else -> null
+}
 
 /** The new venue, once its name is typed, so that its city and client fields show. */
 private fun InvoiceFormState.newVenue(): VenueChoice.New? = (venue as? VenueChoice.New)?.takeIf { newVenue -> newVenue.name.isNotBlank() }
