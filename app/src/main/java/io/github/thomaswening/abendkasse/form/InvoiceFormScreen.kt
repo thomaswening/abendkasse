@@ -49,6 +49,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -142,7 +143,7 @@ internal fun InvoiceFormScreen(
             else -> onGenerate()
         }
     }
-    val fields = FieldContext(state, state.shownProblems(issuedNumbers, today), issuedNumbers, requesters, onChange)
+    val fields = FieldContext(state, state.shownProblems(issuedNumbers, today), state.notes(), issuedNumbers, requesters, onChange)
     Scaffold(
         modifier = modifier.imePadding(),
         topBar = { FormBar(onBack = leave) },
@@ -282,6 +283,7 @@ private fun NewClientAddressFields(fields: FieldContext, client: ClientChoice.Ne
         text = client.street,
         onEdit = { text -> onChange(state.afterClientAddressTyped(ClientAddressField.STREET, text)) },
         error = fields.messageFor(FormField.CLIENT_STREET),
+        hint = fields.noteFor(FormField.CLIENT_STREET),
         modifier = fields.placeOf(FormField.CLIENT_STREET),
     )
     Row(horizontalArrangement = Arrangement.spacedBy(FIELD_SPACING)) {
@@ -323,6 +325,7 @@ private fun TimeFields(fields: FieldContext) {
             timeOnEmptyClock = END_ON_EMPTY_CLOCK,
             onPick = { time -> onChange(state.afterEndPicked(time)) },
             error = fields.messageFor(FormField.END),
+            note = fields.noteFor(FormField.END),
             modifier = fields.placeOf(FormField.END).weight(1f),
         )
     }
@@ -472,10 +475,11 @@ private fun TimeField(
     onPick: (LocalTime) -> Unit,
     error: String?,
     modifier: Modifier = Modifier,
+    note: String? = null,
 ) {
     var isPicking by remember { mutableStateOf(false) }
     val shown = time?.let(::formatGermanTime) ?: stringResource(R.string.form_time_unset)
-    TappableField(label, shown, onTap = { isPicking = true }, error = error, modifier = modifier)
+    TappableField(label, shown, onTap = { isPicking = true }, error = error, note = note, modifier = modifier)
     if (isPicking) {
         TimePickerFor(time ?: timeOnEmptyClock, onPick = { picked -> onPick(picked).also { isPicking = false } }, onCancel = { isPicking = false })
     }
@@ -489,6 +493,7 @@ private fun TappableField(
     onTap: () -> Unit,
     error: String?,
     modifier: Modifier = Modifier,
+    note: String? = null,
 ) {
     val labelText = stringResource(label)
     Column(modifier = modifier.fillMaxWidth()) {
@@ -509,16 +514,19 @@ private fun TappableField(
             )
         }
         // Below the box that catches the tap, so the message is not part of the tappable area.
-        error?.let { message -> ErrorText(message) }
+        when {
+            error != null -> TextBelow(error, MaterialTheme.colorScheme.error)
+            note != null -> TextBelow(note, MaterialTheme.colorScheme.onSurfaceVariant)
+        }
     }
 }
 
-/** A message below a field that shows no supporting text of its own, styled as the text field's own error. */
+/** A message or note below a field that shows no supporting text of its own, styled as a text field's own. */
 @Composable
-private fun ErrorText(message: String) {
+private fun TextBelow(message: String, color: Color) {
     Text(
         text = message,
-        color = MaterialTheme.colorScheme.error,
+        color = color,
         style = MaterialTheme.typography.bodySmall,
         modifier = Modifier.padding(start = ERROR_TEXT_INDENT, top = ERROR_TEXT_GAP),
     )
@@ -615,7 +623,7 @@ private fun calculatedFeeText(state: InvoiceFormState): String {
 }
 
 @Composable
-private fun lengthText(length: Duration): String {
+internal fun lengthText(length: Duration): String {
     val hours = length.toHours()
     val minutes = length.toMinutes() % MINUTES_PER_HOUR
     return if (minutes == 0L) {

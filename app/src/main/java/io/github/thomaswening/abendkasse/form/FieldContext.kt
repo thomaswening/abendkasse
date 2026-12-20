@@ -21,6 +21,7 @@ internal class FieldRequesters {
 internal class FieldContext(
     val state: InvoiceFormState,
     private val problems: Map<FormField, FormProblem>,
+    private val notes: Map<FormField, FormNote>,
     private val issuedNumbers: IssuedNumbers,
     private val requesters: FieldRequesters,
     val onChange: (InvoiceFormState) -> Unit,
@@ -47,7 +48,7 @@ internal class FieldContext(
             FormProblem.NOT_ABOVE_ZERO -> stringResource(
                 if (state.fee.kind == FeeKind.FLAT) R.string.form_flat_fee_not_above_zero else R.string.form_rate_not_above_zero,
             )
-            FormProblem.SAME_AS_START -> stringResource(R.string.form_end_same_as_start)
+            FormProblem.NOT_FIVE_DIGITS -> stringResource(R.string.form_client_postal_code_not_five_digits)
             FormProblem.BEFORE_GIG -> stringResource(R.string.form_invoice_date_before_gig)
             FormProblem.IN_FUTURE -> stringResource(
                 if (field == FormField.INVOICE_DATE) R.string.form_invoice_date_in_future else R.string.form_gig_date_in_future,
@@ -56,6 +57,14 @@ internal class FieldContext(
             FormProblem.NUMBER_ISSUED -> stringResource(R.string.form_number_issued, number.trim(), proposal)
             FormProblem.NUMBER_YEAR_DIFFERS -> stringResource(R.string.form_number_year_differs, state.invoiceDate.year.toString())
         }
+    }
+
+    /** The grey note below [field], or null while it has none; it never blocks generating. */
+    @Composable
+    fun noteFor(field: FormField): String? = when (notes[field]) {
+        FormNote.NO_HOUSE_NUMBER -> stringResource(R.string.form_note_no_house_number)
+        FormNote.LONG_GIG -> state.gigLength?.let { length -> stringResource(R.string.form_note_long_gig, lengthText(length)) }
+        null -> null
     }
 
     @Composable

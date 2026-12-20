@@ -55,3 +55,12 @@ internal val COMPLETE_FORM = EMPTY_FORM
     .afterStartPicked(LocalTime.of(23, 0))
     .afterEndPicked(LocalTime.of(1, 0))
     .afterFeeTyped("300")
+
+/** [COMPLETE_FORM] with a new venue whose new client has a full address. */
+internal val COMPLETE_FORM_WITH_NEW_CLIENT = COMPLETE_FORM
+    .afterVenueTyped("Keller Example", KNOWN_VENUES)
+    .afterVenueCityTyped("Bremen")
+    .afterClientTyped("Keller Kultur e. V.", KNOWN_CLIENTS)
+    .afterClientAddressTyped(ClientAddressField.STREET, "Kellerweg 1")
+    .afterClientAddressTyped(ClientAddressField.POSTAL_CODE, "28195")
+    .afterClientAddressTyped(ClientAddressField.CITY, "Bremen")

@@ -2,6 +2,8 @@ package io.github.thomaswening.abendkasse.form
 
 import io.github.thomaswening.abendkasse.invoice.InvoiceNumber
 import io.github.thomaswening.abendkasse.invoice.IssuedNumbers
+import io.github.thomaswening.abendkasse.profile.isValidPostalCode
+import java.time.Duration
 import java.time.LocalDate
 
 /** The fields of the invoice form that can be refused, in the order the form shows them. */
@@ -32,8 +34,8 @@ internal enum class FormProblem {
     /** The fee or rate is zero. */
     NOT_ABOVE_ZERO,
 
-    /** The end time equals the start time: a gig of no length, whether the fee is flat or hourly. */
-    SAME_AS_START,
+    /** A new client's postal code is not five digits. */
+    NOT_FIVE_DIGITS,
 
     /** The gig date or the invoice date is after today. */
     IN_FUTURE,
@@ -50,6 +52,26 @@ internal enum class FormProblem {
     /** The number's year is not the invoice date's ([REQ-012](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-012)). */
     NUMBER_YEAR_DIFFERS,
 }
+
+/** A remark below a field that never blocks generating ([REQ-016](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-016)). */
+internal enum class FormNote {
+    /** A new client's street holds no digit, so it probably lacks the house number. */
+    NO_HOUSE_NUMBER,
+
+    /** The gig lasts longer than [LONG_GIG], which is more often a slip in the time picker than a real gig. */
+    LONG_GIG,
+}
+
+/** Above this length a gig gets [FormNote.LONG_GIG] ([REQ-016](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-016)). */
+internal val LONG_GIG: Duration = Duration.ofHours(12)
+
+/** The notes of the form as it is, at most one per field. */
+internal fun InvoiceFormState.notes(): Map<FormField, FormNote> = listOfNotNull(
+    (FormField.CLIENT_STREET to FormNote.NO_HOUSE_NUMBER).takeIf { newClient()?.street?.let(::lacksHouseNumber) == true },
+    (FormField.END to FormNote.LONG_GIG).takeIf { gigLength?.let { length -> length > LONG_GIG } == true },
+).toMap()
+
+private fun lacksHouseNumber(street: String): Boolean = street.isNotBlank() && street.none(Char::isDigit)
 
 /**
  * Every problem of the form as it is, one per field, in the order of [FormField]
@@ -76,18 +98,25 @@ private fun InvoiceFormState.problemWith(field: FormField, issued: IssuedNumbers
     FormField.VENUE_CITY -> missingIf(newVenue()?.city?.isBlank() == true)
     FormField.CLIENT -> missingIf(newVenue()?.client?.name?.isBlank() == true)
     FormField.CLIENT_STREET -> missingIf(newClient()?.street?.isBlank() == true)
-    FormField.CLIENT_POSTAL_CODE -> missingIf(newClient()?.postalCode?.isBlank() == true)
+    FormField.CLIENT_POSTAL_CODE -> newClient()?.postalCode?.let(::postalCodeProblem)
     FormField.CLIENT_CITY -> missingIf(newClient()?.city?.isBlank() == true)
     FormField.EVENT_NAME -> missingIf(eventName.isBlank())
     FormField.GIG_DATE -> FormProblem.IN_FUTURE.takeIf { gigDate.isAfter(today) }
     FormField.START -> missingIf(start == null)
-    FormField.END -> missingIf(end == null) ?: FormProblem.SAME_AS_START.takeIf { end == start }
+    FormField.END -> missingIf(end == null)
     FormField.FEE -> feeProblem()
     FormField.INVOICE_DATE -> invoiceDateProblem(today)
     FormField.NUMBER -> numberProblem(issued)
 }
 
 private fun missingIf(isMissing: Boolean): FormProblem? = FormProblem.MISSING.takeIf { isMissing }
+
+/** Five digits, as the setup asks of the performer's ([REQ-046](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-046)). */
+private fun postalCodeProblem(postalCode: String): FormProblem? = when {
+    postalCode.isBlank() -> FormProblem.MISSING
+    !isValidPostalCode(postalCode) -> FormProblem.NOT_FIVE_DIGITS
+    else -> null
+}
 
 /**
  * A gig date in the future is refused at the gig date alone: comparing the invoice date with it as well would point
@@ -106,7 +135,7 @@ private fun InvoiceFormState.newVenue(): VenueChoice.New? = (venue as? VenueChoi
 private fun InvoiceFormState.newClient(): ClientChoice.New? =
     (newVenue()?.client as? ClientChoice.New)?.takeIf { client -> client.name.isNotBlank() }
 
-/** A fee or rate of zero or less is refused. Equal times, which make an hourly fee zero, are refused at the end time. */
+/** A fee or rate of zero or less is refused. */
 private fun InvoiceFormState.feeProblem(): FormProblem? {
     if (fee.shownText.isBlank()) return FormProblem.MISSING
     val cents = fee.cents ?: return FormProblem.NOT_AN_AMOUNT

@@ -102,27 +102,99 @@ class FormChecksTest {
         assertEquals(mapOf(FormField.FEE to FormProblem.NOT_ABOVE_ZERO), problems)
     }
 
-    /** [REQ-016](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-016) */
+    /** [REQ-016](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-016), [REQ-007](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-007) */
     @Test
-    fun `an end time equal to the start time is refused with a flat fee`() {
+    fun `an end time equal to the start time is accepted`() {
         // Act
         val problems = COMPLETE_FORM.afterEndPicked(LocalTime.of(23, 0)).problems(ISSUED_NUMBERS, TODAY)
 
         // Assert
-        assertEquals(mapOf(FormField.END to FormProblem.SAME_AS_START), problems)
+        assertEquals(emptyMap<FormField, FormProblem>(), problems)
     }
 
-    /** [REQ-016](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-016), [REQ-048](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-048) */
+    /** [REQ-016](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-016) */
     @Test
-    fun `an end time equal to the start time is refused with an hourly rate`() {
+    fun `a new client's postal code of four digits is refused`() {
         // Arrange
-        val form = COMPLETE_FORM.afterFeeKindChosen(FeeKind.HOURLY).afterFeeTyped("50").afterEndPicked(LocalTime.of(23, 0))
+        val form = COMPLETE_FORM_WITH_NEW_CLIENT.afterClientAddressTyped(ClientAddressField.POSTAL_CODE, "2819")
 
         // Act
         val problems = form.problems(ISSUED_NUMBERS, TODAY)
 
         // Assert
-        assertEquals(mapOf(FormField.END to FormProblem.SAME_AS_START), problems)
+        assertEquals(mapOf(FormField.CLIENT_POSTAL_CODE to FormProblem.NOT_FIVE_DIGITS), problems)
+    }
+
+    /** [REQ-016](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-016) */
+    @Test
+    fun `a new client's postal code of six digits is refused`() {
+        // Arrange
+        val form = COMPLETE_FORM_WITH_NEW_CLIENT.afterClientAddressTyped(ClientAddressField.POSTAL_CODE, "281950")
+
+        // Act
+        val problems = form.problems(ISSUED_NUMBERS, TODAY)
+
+        // Assert
+        assertEquals(mapOf(FormField.CLIENT_POSTAL_CODE to FormProblem.NOT_FIVE_DIGITS), problems)
+    }
+
+    /** [REQ-016](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-016) */
+    @Test
+    fun `a complete form has no note`() {
+        // Act
+        val notes = COMPLETE_FORM_WITH_NEW_CLIENT.notes()
+
+        // Assert
+        assertEquals(emptyMap<FormField, FormNote>(), notes)
+    }
+
+    /** [REQ-016](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-016) */
+    @Test
+    fun `a new client's street without a digit is noted, not refused`() {
+        // Arrange
+        val form = COMPLETE_FORM_WITH_NEW_CLIENT.afterClientAddressTyped(ClientAddressField.STREET, "Am Markt")
+
+        // Act
+        val notes = form.notes()
+
+        // Assert
+        assertEquals(mapOf(FormField.CLIENT_STREET to FormNote.NO_HOUSE_NUMBER), notes)
+    }
+
+    /** [REQ-016](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-016) */
+    @Test
+    fun `a gig of 23 hours is noted, not refused`() {
+        // Arrange
+        val form = COMPLETE_FORM.afterStartPicked(LocalTime.of(22, 0)).afterEndPicked(LocalTime.of(21, 0))
+
+        // Act
+        val notes = form.notes()
+
+        // Assert
+        assertEquals(mapOf(FormField.END to FormNote.LONG_GIG), notes)
+    }
+
+    /** [REQ-016](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-016) */
+    @Test
+    fun `a gig of exactly 12 hours is not noted`() {
+        // Arrange
+        val form = COMPLETE_FORM.afterStartPicked(LocalTime.of(13, 0)).afterEndPicked(LocalTime.of(1, 0))
+
+        // Act
+        val notes = form.notes()
+
+        // Assert
+        assertEquals(emptyMap<FormField, FormNote>(), notes)
+    }
+
+    /** [REQ-016](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-016), [REQ-007](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-007) */
+    @Test
+    fun `a gig whose end equals its start is noted as long`() {
+        // Act
+        val notes = COMPLETE_FORM.afterEndPicked(LocalTime.of(23, 0)).notes()
+
+        // Assert
+        assertEquals(mapOf(FormField.END to FormNote.LONG_GIG), notes)
     }
 
     /** [REQ-016](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-016) */

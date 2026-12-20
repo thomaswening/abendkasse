@@ -456,13 +456,27 @@ class InvoiceFormScreenTest {
 
     @Test
     @Config(qualifiers = TALLER_SCREEN)
-    fun `screenshot of an end time equal to the start time and an invoice date in the future`() {
+    fun `screenshot of an invoice date in the future`() {
         // Arrange
-        val form = COMPLETE_FORM.afterEndPicked(LocalTime.of(23, 0)).afterInvoiceDatePicked(TODAY.plusDays(1))
+        showForm(COMPLETE_FORM.afterInvoiceDatePicked(TODAY.plusDays(1)))
+
+        // Act and assert
+        composeRule.onRoot().captureRoboImage("$SCREENSHOT_FOLDER/form-12-future-invoice-date.png")
+    }
+
+    @Test
+    @Config(qualifiers = TALLEST_SCREEN)
+    fun `screenshot of the notes for a street without a number and a long gig, and a postal code refused`() {
+        // Arrange
+        val form = COMPLETE_FORM_WITH_NEW_CLIENT
+            .afterClientAddressTyped(ClientAddressField.STREET, "Am Markt")
+            .afterClientAddressTyped(ClientAddressField.POSTAL_CODE, "2819")
+            .afterStartPicked(LocalTime.of(22, 0))
+            .afterEndPicked(LocalTime.of(21, 0))
         showForm(form)
 
         // Act and assert
-        composeRule.onRoot().captureRoboImage("$SCREENSHOT_FOLDER/form-12-equal-times-future-invoice-date.png")
+        composeRule.onRoot().captureRoboImage("$SCREENSHOT_FOLDER/form-12c-notes-and-postal-code.png")
     }
 
     @Test
