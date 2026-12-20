@@ -364,7 +364,7 @@ abendkasse SHALL show a note below a new client's street that holds no digit, an
 A note SHALL NOT block generating.
 
 - **Example:** an empty event name is refused with "Bitte gib den Namen der Veranstaltung ein." below the field.
-  A gig from 22:00 to 21:00 shows "Der Auftritt dauert 23 Std. Stimmen Beginn und Ende?" below the end time.
+  A gig from 22:00 to 21:00 shows "Stimmen Beginn und Ende? Der Auftritt dauert 23 Std." below the end time.
 - **Rationale:** an invoice missing a mandatory detail may be rejected by the client's bookkeeping.
   The performer then has to write a corrected one.
   The item line, the file name and the email use the event name, so an empty one would leave "…" in the invoice.
