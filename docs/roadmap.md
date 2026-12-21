@@ -1,5 +1,5 @@
 # abendkasse: Implementation Roadmap
-Draft | 20 December 2026 | Based on [requirements](requirements.md) v0.29
+Draft | 21 December 2026 | Based on [requirements](requirements.md) v0.29
 
 This roadmap says in which order the [first release](glossary.md#first-release) is built.
 Each phase is split into slices.
@@ -19,18 +19,18 @@ How the app is built is decided in [ADR-0002](adr/0002-native-android-app-struct
 
 ## Where the project stands
 
-Updated after each completed slice. As of 20 December 2026:
+Updated after each completed slice. As of 21 December 2026:
 
 | Phase | State | Finished |
 |---|---|---|
 | [0: Foundations](#phase-0-foundations) | done | 17 December 2026 |
 | [1: Invoice PDF](#phase-1-invoice-pdf) | done | 17 December 2026 |
 | [2: Profile and stored data](#phase-2-profile-and-stored-data) | done | 19 December 2026 |
-| [3: Invoice flow](#phase-3-invoice-flow) | in progress: 3.1 the form and 3.2 number and fee done; 3.3 preview and save and 3.4 email and shortcuts left | |
+| [3: Invoice flow](#phase-3-invoice-flow) | in progress: 3.1 the form, 3.2 number and fee, and 3.3 preview and save done; 3.4 email and shortcuts left | |
 | [4: List, correction and Word export](#phase-4-list-correction-and-word-export) | not started | |
 | [5: Signed release](#phase-5-signed-release) | not started | |
 
-Next: slice 3.3, preview and save ([REQ-047](requirements.md#req-047), [REQ-019](requirements.md#req-019), [REQ-020](requirements.md#req-020), [REQ-021](requirements.md#req-021)).
+Next: slice 3.4, email and shortcuts ([REQ-022](requirements.md#req-022), [REQ-023](requirements.md#req-023), [REQ-015](requirements.md#req-015), [REQ-046](requirements.md#req-046)).
 
 ```mermaid
 flowchart LR

@@ -8,6 +8,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.relocation.bringIntoViewRequester
@@ -42,6 +44,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -49,6 +52,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
@@ -660,18 +665,28 @@ private fun KeepRateBox(state: InvoiceFormState, onChange: (InvoiceFormState) ->
 @Composable
 private fun NumberField(fields: FieldContext) {
     val state = fields.state
+    val message = fields.messageFor(FormField.NUMBER)
+    var isFocused by remember { mutableStateOf(false) }
+    // Changes while the keyboard slides in, so that the field follows it to its final place.
+    val keyboardHeight = WindowInsets.ime.getBottom(LocalDensity.current)
+    // The last field sits right above the keyboard: its message below it is scrolled into view with it.
+    LaunchedEffect(isFocused, keyboardHeight, message) {
+        if (isFocused) fields.bringIntoView(FormField.NUMBER)
+    }
     OutlinedTextField(
         value = fields.number,
         onValueChange = { text -> fields.onChange(state.afterNumberTyped(text)) },
         label = { Text(stringResource(R.string.form_number)) },
-        isError = fields.messageFor(FormField.NUMBER) != null,
+        isError = message != null,
         supportingText = {
             val hint = if (state.typedNumber == null) stringResource(R.string.form_number_proposed) else null
-            (fields.messageFor(FormField.NUMBER) ?: hint)?.let { shown -> Text(shown) }
+            (message ?: hint)?.let { shown -> Text(shown) }
         },
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
         singleLine = true,
-        modifier = fields.placeOf(FormField.NUMBER).fillMaxWidth(),
+        modifier = fields.placeOf(FormField.NUMBER)
+            .onFocusChanged { focus -> isFocused = focus.isFocused }
+            .fillMaxWidth(),
     )
 }
 

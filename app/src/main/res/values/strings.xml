@@ -10,6 +10,7 @@
     <string name="start_no_invoices">Noch keine Rechnungen</string>
     <string name="start_new_invoice">Neue Rechnung</string>
     <string name="start_settings">Einstellungen</string>
+    <string name="start_invoice_number_and_date">%1$s · %2$s</string>
 
     <!-- Setup of the profile on first start (REQ-046), also used to edit the profile -->
     <string name="setup_title">Dein Profil</string>
@@ -161,7 +162,6 @@
     <string name="form_omits_gig_data_text">Die Positionszeile nennt nicht das Datum oder die Zeiten aus den Feldern darüber.</string>
     <string name="form_omits_gig_data_confirm">Trotzdem erstellen</string>
     <string name="form_omits_gig_data_cancel">Zeile prüfen</string>
-    <string name="form_checked_next_step">Alles geprüft. Vorschau und Speichern kommen im nächsten Schritt der App.</string>
     <string name="form_missing_venue">Bitte gib den Veranstaltungsort ein.</string>
     <string name="form_missing_venue_city">Bitte gib die Stadt des Veranstaltungsorts ein.</string>
     <string name="form_missing_client">Bitte gib an, an wen die Rechnung geht.</string>
@@ -186,4 +186,17 @@
     <string name="form_not_a_number">Die Nummer hat die Form JJJJ-NNN, zum Beispiel %1$s.</string>
     <string name="form_number_issued">Die Nummer %1$s ist schon vergeben. Frei ist zum Beispiel %2$s.</string>
     <string name="form_number_year_differs">Die Nummer muss mit dem Jahr des Rechnungsdatums beginnen, %1$s.</string>
+
+    <!-- Preview and saving (REQ-019, REQ-021, REQ-047) -->
+    <string name="preview_title">Vorschau %1$s</string>
+    <string name="preview_back">Zurück zum Formular</string>
+    <string name="preview_page">Rechnung %1$s als PDF</string>
+    <string name="preview_save">Speichern</string>
+    <string name="save_done">Rechnung %1$s gespeichert</string>
+    <string name="save_not_written">Die Datei konnte nicht gespeichert werden. Die Nummer %1$s ist noch frei.</string>
+    <string name="save_number_issued">Die Nummer %1$s ist schon vergeben. Es wurde nichts gespeichert.</string>
+    <!-- Worded by Thomas, 20 December 2026 (REQ-021). -->
+    <string name="retention_title">Rechnungen aufbewahren</string>
+    <string name="retention_text">Rechnungen musst du acht Jahre lang aufbewahren (§ 14b UStG). Dein Archiv sind die PDFs, die du speicherst, etwa in Google Drive. Die Kopie in abendkasse ist kein Archiv: Sie geht verloren, wenn du die App deinstallierst oder ihre Daten löschst.</string>
+    <string name="retention_confirm">Verstanden</string>
 </resources>

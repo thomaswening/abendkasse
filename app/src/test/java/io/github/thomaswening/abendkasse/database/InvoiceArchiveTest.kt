@@ -1,7 +1,9 @@
 package io.github.thomaswening.abendkasse.database
 
+import io.github.thomaswening.abendkasse.invoice.INVENTED_CLIENT
 import io.github.thomaswening.abendkasse.invoice.INVENTED_PERFORMER
 import io.github.thomaswening.abendkasse.invoice.InvoiceNumber
+import io.github.thomaswening.abendkasse.invoice.PAST_MIDNIGHT_GIG
 import io.github.thomaswening.abendkasse.invoice.PostalAddress
 import kotlinx.coroutines.test.runTest
 import org.junit.After
@@ -286,4 +288,117 @@ class InvoiceArchiveTest {
         // Assert
         assertEquals(InvoiceNumber(2026, 8), issued.next(LocalDate.of(2026, 9, 20)))
     }
+
+    /** [REQ-011](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-011) */
+    @Test
+    fun `issuing an invoice for a new venue stores the venue and its new client`() = runTest {
+        // Arrange
+        val toIssue = TO_ISSUE.copy(venue = VenueOfInvoice.New("Keller Example", "Bremen", ClientOfVenue.New(INVENTED_CLIENT)))
+
+        // Act
+        archive.issue(toIssue)
+
+        // Assert
+        val venue = database.venues().all().single()
+        assertEquals(listOf("Keller Example", "Bremen"), listOf(venue.name, venue.city))
+        assertEquals(INVENTED_CLIENT.name, database.clients().client(venue.clientId)?.name)
+    }
+
+    /** [REQ-011](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-011) */
+    @Test
+    fun `the invoice for a new venue is linked to it`() = runTest {
+        // Arrange
+        val toIssue = TO_ISSUE.copy(venue = VenueOfInvoice.New("Keller Example", "Bremen", ClientOfVenue.New(INVENTED_CLIENT)))
+
+        // Act
+        archive.issue(toIssue)
+
+        // Assert
+        val venueId = database.venues().all().single().id
+        assertEquals(venueId, archive.invoice(InvoiceNumber(2026, 2))?.venueId)
+    }
+
+    /** [REQ-048](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-048) */
+    @Test
+    fun `a rate kept for a known venue is stored with the venue`() = runTest {
+        // Arrange
+        val venueId = storedVenue()
+        val toIssue = TO_ISSUE.copy(venue = VenueOfInvoice.Known(venueId, keptRateCents = 6_000))
+
+        // Act
+        archive.issue(toIssue)
+
+        // Assert
+        assertEquals(6_000L, database.venues().venue(venueId)?.hourlyRateCents)
+    }
+
+    /** [REQ-048](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-048) */
+    @Test
+    fun `a known venue keeps its rate when none is kept with the invoice`() = runTest {
+        // Arrange
+        val venueId = storedVenue(hourlyRateCents = 5_000)
+
+        // Act
+        archive.issue(TO_ISSUE.copy(venue = VenueOfInvoice.Known(venueId)))
+
+        // Assert
+        assertEquals(5_000L, database.venues().venue(venueId)?.hourlyRateCents)
+    }
+
+    /** [REQ-012](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-012) */
+    @Test
+    fun `an invoice refused for its number stores no new venue`() = runTest {
+        // Arrange
+        archive.issue(STORED_FLAT_INVOICE)
+        val toIssue = TO_ISSUE.copy(venue = VenueOfInvoice.New("Keller Example", "Bremen", ClientOfVenue.New(INVENTED_CLIENT)))
+
+        // Act
+        val result = archive.issue(toIssue)
+
+        // Assert
+        assertEquals(IssueResult.NumberAlreadyIssued, result)
+        assertEquals(emptyList<VenueRow>(), database.venues().all())
+    }
+
+    /** [REQ-033](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-033) */
+    @Test
+    fun `the list shows the newest number first`() = runTest {
+        // Arrange
+        archive.issue(STORED_FLAT_INVOICE.numbered("2025-009"))
+        archive.issue(STORED_FLAT_INVOICE.numbered("2026-002"))
+        archive.issue(STORED_FLAT_INVOICE.numbered("2026-001"))
+
+        // Act
+        val numbers = archive.listed().map { listed -> listed.number.toString() }
+
+        // Assert
+        assertEquals(listOf("2026-002", "2026-001", "2025-009"), numbers)
+    }
+
+    /** [REQ-033](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-033) */
+    @Test
+    fun `a listed invoice shows its date, venue and what the client pays`() = runTest {
+        // Arrange
+        archive.issue(STORED_FLAT_INVOICE)
+
+        // Act
+        val listed = archive.listed().single()
+
+        // Assert
+        val expected = ListedInvoice(InvoiceNumber(2026, 2), LocalDate.of(2026, 9, 21), PAST_MIDNIGHT_GIG.venueName, 25_000)
+        assertEquals(expected, listed)
+    }
+
+    private suspend fun storedVenue(hourlyRateCents: Long? = null): Long {
+        val clientId = database.clients().insert(INVENTED_CLIENT_ROW)
+        return database.venues().insert(VenueRow(name = "Club Example", city = "Hamburg", clientId = clientId, hourlyRateCents = hourlyRateCents))
+    }
 }
+
+/** [STORED_FLAT_INVOICE] as the form hands it over, for a venue each test sets. */
+private val TO_ISSUE = InvoiceToIssue(
+    invoice = STORED_FLAT_INVOICE.invoice,
+    gig = STORED_FLAT_INVOICE.gig,
+    fee = STORED_FLAT_INVOICE.fee,
+    venue = VenueOfInvoice.Known(id = 0),
+)

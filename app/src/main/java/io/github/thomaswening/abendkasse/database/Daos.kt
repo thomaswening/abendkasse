@@ -6,6 +6,7 @@ import androidx.room.Insert
 import androidx.room.Query
 import androidx.room.Transaction
 import androidx.room.Update
+import java.time.LocalDate
 
 /** Reads and writes the clients ([REQ-011](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-011)). */
 @Dao
@@ -111,6 +112,47 @@ internal interface InvoiceDao {
         return true
     }
 
+    @Insert
+    suspend fun insertClient(client: ClientRow): Long
+
+    @Insert
+    suspend fun insertVenue(venue: VenueRow): Long
+
+    /** Keeps [rateCents] as the hourly rate of the venue with [venueId] ([REQ-048](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-048)). */
+    @Query("UPDATE venues SET hourlyRateCents = :rateCents WHERE id = :venueId")
+    suspend fun keepRate(venueId: Long, rateCents: Long)
+
+    /**
+     * Stores the new venue and client of [venue], or keeps the rate of a known one, then uses up [number] and stores
+     * [invoice] for that venue: all or nothing. Returns false, and stores nothing, if the number was issued before
+     * ([REQ-012](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-012)).
+     */
+    @Transaction
+    suspend fun issueForVenue(number: IssuedNumberRow, invoice: InvoiceRow, venue: VenueOfInvoice): Boolean {
+        if (isIssued(number.year, number.sequence)) return false
+        val venueId = when (venue) {
+            is VenueOfInvoice.Known -> venue.id
+            is VenueOfInvoice.New -> {
+                val clientId = when (val client = venue.client) {
+                    is ClientOfVenue.Known -> client.id
+                    is ClientOfVenue.New -> insertClient(client.row)
+                }
+                insertVenue(VenueRow(name = venue.name, city = venue.city, clientId = clientId, hourlyRateCents = venue.keptRateCents))
+            }
+        }
+        if (venue is VenueOfInvoice.Known && venue.keptRateCents != null) keepRate(venueId, venue.keptRateCents)
+        insertNumber(number)
+        insertInvoice(invoice.copy(venueId = venueId))
+        return true
+    }
+
+    /** What the list shows of each invoice, the newest number first ([REQ-033](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-033)). */
+    @Query(
+        "SELECT numberYear, numberSequence, invoiceDate, gig_venueName AS venueName, netCents, vatCents FROM invoices " +
+            "ORDER BY numberYear DESC, numberSequence DESC",
+    )
+    suspend fun listed(): List<ListedInvoiceRow>
+
     @Query("SELECT * FROM invoices WHERE numberYear = :year AND numberSequence = :sequence")
     suspend fun invoice(year: Int, sequence: Int): InvoiceRow?
 
@@ -143,3 +185,13 @@ internal interface StoredDataDao {
     )
     suspend fun holdsAny(): Boolean
 }
+
+/** One line of the invoice list, as [InvoiceDao.listed] reads it. */
+internal data class ListedInvoiceRow(
+    val numberYear: Int,
+    val numberSequence: Int,
+    val invoiceDate: LocalDate,
+    val venueName: String,
+    val netCents: Long,
+    val vatCents: Long,
+)

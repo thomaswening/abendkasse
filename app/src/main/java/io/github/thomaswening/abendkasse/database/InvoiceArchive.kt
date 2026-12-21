@@ -26,6 +26,52 @@ internal data class StoredInvoice(
     val venueId: Long?,
 )
 
+/**
+ * The venue a new invoice is written for: one abendkasse knows, under its [id][Known.id], or a new one, stored
+ * together with the invoice ([REQ-011](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-011)).
+ * [keptRateCents] is the hourly rate the performer chose to keep for the venue, or null
+ * ([REQ-048](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-048)).
+ */
+internal sealed interface VenueOfInvoice {
+    val keptRateCents: Long?
+
+    data class Known(val id: Long, override val keptRateCents: Long? = null) : VenueOfInvoice
+
+    data class New(
+        val name: String,
+        val city: String,
+        val client: ClientOfVenue,
+        override val keptRateCents: Long? = null,
+    ) : VenueOfInvoice
+}
+
+/** The client of a new venue: one abendkasse knows, or a new one, stored with the venue. */
+internal sealed interface ClientOfVenue {
+    data class Known(val id: Long) : ClientOfVenue
+
+    data class New(val client: Client) : ClientOfVenue {
+        /** The client as a row of the clients table. Its email address comes with slice 3.4. */
+        val row: ClientRow
+            get() = ClientRow(name = client.name, address = client.address.toColumns(), email = "")
+    }
+}
+
+/** A new invoice, ready to be issued: what it shows, the [gig] and [fee] it came from, and its [venue]. */
+internal data class InvoiceToIssue(
+    val invoice: Invoice,
+    val gig: Gig,
+    val fee: Fee,
+    val venue: VenueOfInvoice,
+)
+
+/** What the invoice list shows of one invoice ([REQ-033](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-033)). */
+internal data class ListedInvoice(
+    val number: InvoiceNumber,
+    val invoiceDate: LocalDate,
+    val venueName: String,
+    val totalCents: Long,
+)
+
 /** What became of an invoice handed to [InvoiceArchive.issue]. */
 internal sealed interface IssueResult {
     /** The invoice is stored and its number is used up. */
@@ -71,6 +117,24 @@ internal class InvoiceArchive(private val database: AbendkasseDatabase) {
         if (number.year != stored.invoice.invoiceDate.year) return IssueResult.YearDiffersFromInvoiceDate
         val isIssued = database.invoices().issueIfFree(IssuedNumberRow(number.year, number.sequence), stored.toRow(number))
         return if (isIssued) IssueResult.Issued else IssueResult.NumberAlreadyIssued
+    }
+
+    /**
+     * Stores [toIssue] with its venue, its venue's client and the rate kept for the venue, and uses up its number:
+     * all or nothing. Refuses the same numbers as the [issue] of a [StoredInvoice].
+     */
+    suspend fun issue(toIssue: InvoiceToIssue): IssueResult {
+        val invoice = toIssue.invoice
+        val number = InvoiceNumber.parse(invoice.number) ?: return IssueResult.NotANumber
+        if (number.year != invoice.invoiceDate.year) return IssueResult.YearDiffersFromInvoiceDate
+        val row = StoredInvoice(invoice, toIssue.gig, toIssue.fee, venueId = null).toRow(number)
+        val isIssued = database.invoices().issueForVenue(IssuedNumberRow(number.year, number.sequence), row, toIssue.venue)
+        return if (isIssued) IssueResult.Issued else IssueResult.NumberAlreadyIssued
+    }
+
+    /** Every invoice issued, the newest number first ([REQ-033](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-033)). */
+    suspend fun listed(): List<ListedInvoice> = database.invoices().listed().map { row ->
+        ListedInvoice(InvoiceNumber(row.numberYear, row.numberSequence), row.invoiceDate, row.venueName, row.netCents + row.vatCents)
     }
 
     /** Every number issued so far, for the form to propose and check one ([REQ-038](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-038)). */
