@@ -197,6 +197,6 @@
     <string name="save_number_issued">Die Nummer %1$s ist schon vergeben. Es wurde nichts gespeichert.</string>
     <!-- Worded by Thomas, 20 December 2026 (REQ-021). -->
     <string name="retention_title">Rechnungen aufbewahren</string>
-    <string name="retention_text">Rechnungen musst du acht Jahre lang aufbewahren (§ 14b UStG). Dein Archiv sind die PDFs, die du speicherst, etwa in Google Drive. Die Kopie in abendkasse ist kein Archiv: Sie geht verloren, wenn du die App deinstallierst oder ihre Daten löschst.</string>
+    <string name="retention_text">Rechnungen musst du acht Jahre lang aufbewahren (§\u00A014b UStG). Dein Archiv sind die PDFs, die du speicherst, etwa in Google Drive. Die Kopie in abendkasse ist kein Archiv: Sie geht verloren, wenn du die App deinstallierst oder ihre Daten löschst.</string>
     <string name="retention_confirm">Verstanden</string>
 </resources>
