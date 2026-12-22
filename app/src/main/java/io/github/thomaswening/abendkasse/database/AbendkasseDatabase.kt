@@ -6,6 +6,7 @@ import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.TypeConverters
 import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 
 /**
  * The file name of the database in the app's own storage, which Android's backup includes by this name
@@ -14,21 +15,43 @@ import androidx.room.migration.Migration
 internal const val DATABASE_FILE = "abendkasse.db"
 
 /**
- * The step from each older version of the database to the next. Every new version adds one, and
- * `AbendkasseDatabaseMigrationTest` opens a database of every older version through them
- * ([ADR-0002](https://github.com/thomaswening/abendkasse/blob/main/docs/adr/0002-native-android-app-structure-and-build.md), Consequences).
- * Version 1 is the first, so there is none yet.
+ * Version 2 adds the invoice drafts ([REQ-051](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-051));
+ * nothing stored before changes.
  */
-internal val MIGRATIONS: List<Migration> = emptyList()
+private val ADD_DRAFTS = object : Migration(1, 2) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            """CREATE TABLE IF NOT EXISTS `drafts` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+               `editedAtMillis` INTEGER NOT NULL, `venueId` INTEGER, `venueName` TEXT NOT NULL, `venueCity` TEXT NOT NULL,
+               `clientId` INTEGER, `eventName` TEXT NOT NULL, `gigDate` TEXT NOT NULL, `isGigDatePicked` INTEGER NOT NULL,
+               `start` TEXT, `end` TEXT, `editedItemLine` TEXT, `editedItemLineBasis` TEXT, `pickedInvoiceDate` TEXT,
+               `typedNumber` TEXT, `client_name` TEXT NOT NULL, `client_street` TEXT NOT NULL,
+               `client_postalCode` TEXT NOT NULL, `client_city` TEXT NOT NULL, `fee_kind` TEXT NOT NULL,
+               `fee_flatText` TEXT NOT NULL, `fee_rateText` TEXT NOT NULL, `fee_isKeepingRate` INTEGER NOT NULL,
+               `fee_prefilledRateCents` INTEGER,
+               FOREIGN KEY(`venueId`) REFERENCES `venues`(`id`) ON UPDATE NO ACTION ON DELETE SET NULL,
+               FOREIGN KEY(`clientId`) REFERENCES `clients`(`id`) ON UPDATE NO ACTION ON DELETE SET NULL)""",
+        )
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_drafts_venueId` ON `drafts` (`venueId`)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_drafts_clientId` ON `drafts` (`clientId`)")
+    }
+}
 
 /**
- * abendkasse's database: invoices, issued numbers, venues and clients
+ * The step from each older version of the database to the next. Every new version adds one, and
+ * `AbendkasseDatabaseTest` opens a database of every older version through them
+ * ([ADR-0002](https://github.com/thomaswening/abendkasse/blob/main/docs/adr/0002-native-android-app-structure-and-build.md), Consequences).
+ */
+internal val MIGRATIONS: List<Migration> = listOf(ADD_DRAFTS)
+
+/**
+ * abendkasse's database: invoices, issued numbers, venues, clients and invoice drafts
  * ([ADR-0002](https://github.com/thomaswening/abendkasse/blob/main/docs/adr/0002-native-android-app-structure-and-build.md), point 3).
  * Each version's tables are written to `app/schemas` and committed.
  */
 @Database(
-    entities = [ClientRow::class, VenueRow::class, IssuedNumberRow::class, InvoiceRow::class],
-    version = 1,
+    entities = [ClientRow::class, VenueRow::class, IssuedNumberRow::class, InvoiceRow::class, DraftRow::class],
+    version = 2,
     exportSchema = true,
 )
 @TypeConverters(Converters::class)
@@ -38,6 +61,8 @@ internal abstract class AbendkasseDatabase : RoomDatabase() {
     abstract fun venues(): VenueDao
 
     abstract fun invoices(): InvoiceDao
+
+    abstract fun drafts(): DraftDao
 
     abstract fun storedData(): StoredDataDao
 

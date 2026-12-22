@@ -58,7 +58,8 @@ private fun messageOf(result: ImportResult): Int = when (result) {
  * [REQ-041](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-041),
  * [REQ-042](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-042)).
  * [scope] must outlive the screen: an import or a deletion changes the profile, which changes the screen.
- * [content] draws the screen with the actions. [onImported] follows a successful import.
+ * [content] draws the screen with the actions. [onImported] follows a successful import. [onReplacingData] comes before
+ * an import or a deletion, so that nothing still on offer brings old data back into the new.
  */
 @Composable
 internal fun DataTransfer(
@@ -66,6 +67,7 @@ internal fun DataTransfer(
     snackbarHostState: SnackbarHostState,
     scope: CoroutineScope,
     onImported: () -> Unit = {},
+    onReplacingData: () -> Unit = {},
     content: @Composable (DataActions) -> Unit,
 ) {
     val resolver = LocalContext.current.contentResolver
@@ -96,6 +98,7 @@ internal fun DataTransfer(
             show(messages.importUnreadable)
             return
         }
+        onReplacingData()
         val result = storedData.import(text, replacesProfile = false)
         if (result == ImportResult.ProfileExists) fileAwaitingProfileQuestion = text else report(result)
     }
@@ -121,6 +124,7 @@ internal fun DataTransfer(
                 }
             },
             onDeleteAll = {
+                onReplacingData()
                 scope.launch {
                     storedData.deleteAll()
                     show(messages.deleted)

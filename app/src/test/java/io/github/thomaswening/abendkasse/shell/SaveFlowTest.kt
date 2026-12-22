@@ -13,16 +13,19 @@ import androidx.compose.ui.test.performScrollTo
 import com.github.takahirom.roborazzi.RobolectricDeviceQualifiers
 import com.github.takahirom.roborazzi.captureRoboImage
 import io.github.thomaswening.abendkasse.backup.StoredData
+import io.github.thomaswening.abendkasse.database.Drafts
 import io.github.thomaswening.abendkasse.database.InvoiceArchive
 import io.github.thomaswening.abendkasse.database.KnownVenues
 import io.github.thomaswening.abendkasse.database.emptyDatabase
 import io.github.thomaswening.abendkasse.form.COMPLETE_FORM_WITH_NEW_CLIENT
+import io.github.thomaswening.abendkasse.form.TODAY
 import io.github.thomaswening.abendkasse.invoice.INVENTED_PROFILE
 import io.github.thomaswening.abendkasse.profile.Profile
 import io.github.thomaswening.abendkasse.profile.inMemoryProfileStore
 import io.github.thomaswening.abendkasse.saving.FakeDocuments
 import io.github.thomaswening.abendkasse.saving.OWN_COPIES_FOLDER
 import io.github.thomaswening.abendkasse.saving.OwnCopies
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -180,6 +183,35 @@ class SaveFlowTest {
         assertTrue(CHOSEN_PLACE in documents.written)
     }
 
+    /** [REQ-051](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-051) */
+    @Test
+    fun `a cancelled save keeps the draft`() {
+        // Arrange
+        saveDialog.answer = null
+        openForm(PROFILE_WITHOUT_PREVIEW)
+
+        // Act
+        tapGenerate()
+
+        // Assert
+        waitForText("Rechnung erstellen")
+        assertEquals(listOf("Keller Example"), draftVenues())
+    }
+
+    /** [REQ-051](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-051) */
+    @Test
+    fun `a saved invoice takes its draft with it`() {
+        // Arrange
+        openForm(PROFILE_WITHOUT_PREVIEW)
+
+        // Act
+        tapGenerate()
+
+        // Assert
+        waitForSavedInvoice()
+        assertEquals(emptyList<String>(), draftVenues())
+    }
+
     /** [REQ-033](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-033), [REQ-046](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-046) */
     @Test
     fun `after saving, the start screen lists the new invoice`() {
@@ -263,7 +295,9 @@ class SaveFlowTest {
                         store = store,
                         storedData = StoredData(database, store),
                         knownVenues = KnownVenues(database),
+                        drafts = Drafts(database),
                         files = files,
+                        currentDay = { TODAY },
                         newInvoiceForm = { COMPLETE_FORM_WITH_NEW_CLIENT },
                     )
                 }
@@ -273,6 +307,8 @@ class SaveFlowTest {
         composeRule.onNodeWithText("Neue Rechnung").performClick()
         waitForText("Rechnung erstellen")
     }
+
+    private fun draftVenues(): List<String> = runBlocking { Drafts(database).listed.first() }.map { draft -> draft.venueName }
 
     private fun tapGenerate() {
         waitForText("Rechnung erstellen")

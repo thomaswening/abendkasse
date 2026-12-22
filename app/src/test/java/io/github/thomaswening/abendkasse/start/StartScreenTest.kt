@@ -1,15 +1,19 @@
 package io.github.thomaswening.abendkasse.start
 
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import com.github.takahirom.roborazzi.RobolectricDeviceQualifiers
 import com.github.takahirom.roborazzi.captureRoboImage
+import io.github.thomaswening.abendkasse.database.ListedDraft
 import io.github.thomaswening.abendkasse.database.ListedInvoice
 import io.github.thomaswening.abendkasse.invoice.InvoiceNumber
 import io.github.thomaswening.abendkasse.shell.AbendkasseTheme
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -23,6 +27,13 @@ private val LISTED_INVOICES = listOf(
     ListedInvoice(InvoiceNumber(2026, 3), LocalDate.of(2026, 10, 12), "Halle Nord", 30_000),
     ListedInvoice(InvoiceNumber(2026, 2), LocalDate.of(2026, 9, 21), "Bar Example", 125_000),
     ListedInvoice(InvoiceNumber(2026, 1), LocalDate.of(2026, 8, 17), "Club Example", 25_000),
+)
+
+/** Three invented drafts, the one edited last first: complete, without an event, and without a venue. */
+private val LISTED_DRAFTS = listOf(
+    ListedDraft(id = 3, venueName = "Club Example", eventName = "Winter Night", gigDate = LocalDate.of(2026, 12, 19)),
+    ListedDraft(id = 2, venueName = "Bar Muster", eventName = "", gigDate = LocalDate.of(2026, 12, 20)),
+    ListedDraft(id = 1, venueName = "", eventName = "Hofkonzert", gigDate = LocalDate.of(2026, 12, 26)),
 )
 
 /** Where CI collects the screenshots for the pull request's demo report. */
@@ -102,6 +113,114 @@ class StartScreenTest {
         composeRule.onNodeWithText("Noch keine Rechnungen").assertDoesNotExist()
     }
 
+    /** [REQ-052](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-052) */
+    @Test
+    fun `a draft shows its venue, event and gig date`() {
+        // Act
+        showStartScreen(drafts = LISTED_DRAFTS)
+
+        // Assert
+        composeRule.onNodeWithText("Entwürfe").assertExists()
+        composeRule.onNodeWithText("Club Example").assertExists()
+        composeRule.onNodeWithText("Winter Night · 19.12.2026").assertExists()
+    }
+
+    /** [REQ-052](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-052) */
+    @Test
+    fun `a draft without an event says so`() {
+        // Act
+        showStartScreen(drafts = LISTED_DRAFTS)
+
+        // Assert
+        composeRule.onNodeWithText("noch ohne Veranstaltung · 20.12.2026").assertExists()
+    }
+
+    /** [REQ-052](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-052) */
+    @Test
+    fun `a draft without a venue says so`() {
+        // Act
+        showStartScreen(drafts = LISTED_DRAFTS)
+
+        // Assert
+        composeRule.onNodeWithText("Noch ohne Veranstaltungsort").assertExists()
+    }
+
+    /** [REQ-052](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-052) */
+    @Test
+    fun `the drafts stand above the invoices`() {
+        // Act
+        showStartScreen(invoices = LISTED_INVOICES, drafts = LISTED_DRAFTS)
+
+        // Assert
+        assertTrue(topOf("noch ohne Veranstaltung · 20.12.2026") < topOf("2026-003 · 12.10.2026"))
+    }
+
+    /** [REQ-052](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-052) */
+    @Test
+    fun `without a draft there is no section for them`() {
+        // Act
+        showStartScreen(invoices = LISTED_INVOICES)
+
+        // Assert
+        composeRule.onNodeWithText("Entwürfe").assertDoesNotExist()
+    }
+
+    /** [REQ-052](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-052) */
+    @Test
+    fun `tapping a draft opens it`() {
+        // Arrange
+        var openedDraft: ListedDraft? = null
+        showStartScreen(drafts = LISTED_DRAFTS, onOpenDraft = { draft -> openedDraft = draft })
+
+        // Act
+        composeRule.onNodeWithText("Bar Muster").performClick()
+
+        // Assert
+        assertEquals(LISTED_DRAFTS[1], openedDraft)
+    }
+
+    /** [REQ-052](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-052) */
+    @Test
+    fun `the bin of a row deletes that draft`() {
+        // Arrange
+        var deletedDraft: ListedDraft? = null
+        showStartScreen(drafts = LISTED_DRAFTS, onDeleteDraft = { draft -> deletedDraft = draft })
+
+        // Act
+        composeRule.onNodeWithContentDescription("Entwurf löschen: Bar Muster").performClick()
+
+        // Assert
+        assertEquals(LISTED_DRAFTS[1], deletedDraft)
+    }
+
+    @Test
+    fun `screenshot of the start screen with drafts and invoices`() {
+        // Arrange
+        showStartScreen(invoices = LISTED_INVOICES, drafts = LISTED_DRAFTS)
+
+        // Act and assert
+        composeRule.onRoot().captureRoboImage("$SCREENSHOT_FOLDER/start-screen-drafts-light.png")
+    }
+
+    @Test
+    @Config(qualifiers = "+night")
+    fun `screenshot of the start screen with drafts and invoices in dark mode`() {
+        // Arrange
+        showStartScreen(invoices = LISTED_INVOICES, drafts = LISTED_DRAFTS)
+
+        // Act and assert
+        composeRule.onRoot().captureRoboImage("$SCREENSHOT_FOLDER/start-screen-drafts-dark.png")
+    }
+
+    @Test
+    fun `screenshot of the start screen with drafts and no invoice`() {
+        // Arrange
+        showStartScreen(drafts = LISTED_DRAFTS)
+
+        // Act and assert
+        composeRule.onRoot().captureRoboImage("$SCREENSHOT_FOLDER/start-screen-drafts-only-light.png")
+    }
+
     @Test
     fun `screenshot of the start screen with invoices`() {
         // Arrange
@@ -140,14 +259,27 @@ class StartScreenTest {
         composeRule.onRoot().captureRoboImage("$SCREENSHOT_FOLDER/start-screen-dark.png")
     }
 
+    /** How far below the screen's top edge [text] stands. */
+    private fun topOf(text: String) = composeRule.onNodeWithText(text).getUnclippedBoundsInRoot().top
+
     private fun showStartScreen(
         invoices: List<ListedInvoice> = emptyList(),
         onNewInvoice: () -> Unit = {},
         onOpenSettings: () -> Unit = {},
+        drafts: List<ListedDraft> = emptyList(),
+        onOpenDraft: (ListedDraft) -> Unit = {},
+        onDeleteDraft: (ListedDraft) -> Unit = {},
     ) {
         composeRule.setContent {
             AbendkasseTheme {
-                StartScreen(invoices = invoices, onNewInvoice = onNewInvoice, onOpenSettings = onOpenSettings)
+                StartScreen(
+                    invoices = invoices,
+                    onNewInvoice = onNewInvoice,
+                    onOpenSettings = onOpenSettings,
+                    drafts = drafts,
+                    onOpenDraft = onOpenDraft,
+                    onDeleteDraft = onDeleteDraft,
+                )
             }
         }
     }

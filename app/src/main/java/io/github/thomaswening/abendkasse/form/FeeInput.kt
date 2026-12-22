@@ -9,13 +9,16 @@ internal enum class FeeKind {
 /**
  * The fee as the form holds it: a flat fee or an hourly rate, each as typed, and whether a changed rate is kept for
  * the venue ([REQ-048](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-048)).
- * The flat fee and the rate are kept apart, so switching between them loses neither.
+ * The flat fee and the rate are kept apart, so switching between them loses neither. [prefilledRateCents] is the venue's
+ * rate as it was pre-filled, or null for a venue without one, so that a draft notices when the venue's rate changes
+ * ([REQ-053](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-053)).
  */
 internal data class FeeInput(
     val kind: FeeKind = FeeKind.FLAT,
     val flatText: String = "",
     val rateText: String = "",
     val isKeepingRate: Boolean = false,
+    val prefilledRateCents: Long? = null,
 ) {
     /** What the amount field shows for the chosen [kind]. */
     val shownText: String
@@ -41,6 +44,11 @@ internal data class FeeInput(
      * The fee for a venue just picked: its hourly rate if it keeps one
      * ([REQ-048](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-048)), else a flat fee.
      */
-    fun forVenueRate(rateCents: Long?): FeeInput =
-        if (rateCents == null) copy(kind = FeeKind.FLAT) else copy(kind = FeeKind.HOURLY, rateText = formatEuroForInput(rateCents))
+    fun forVenueRate(rateCents: Long?): FeeInput = when (rateCents) {
+        null -> copy(kind = FeeKind.FLAT, prefilledRateCents = null)
+        else -> copy(kind = FeeKind.HOURLY, rateText = formatEuroForInput(rateCents), prefilledRateCents = rateCents)
+    }
+
+    /** The performer took over the venue's new rate; there is nothing left to keep for the venue. */
+    fun afterRateTakenOver(rateCents: Long): FeeInput = forVenueRate(rateCents).copy(isKeepingRate = false)
 }

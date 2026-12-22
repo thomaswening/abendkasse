@@ -7,6 +7,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import io.github.thomaswening.abendkasse.R
 import io.github.thomaswening.abendkasse.invoice.IssuedNumbers
+import io.github.thomaswening.abendkasse.invoice.formatGermanDate
 
 /** One requester per field that can be refused, and one for the item line, so that the form can scroll to them. */
 internal class FieldRequesters {
@@ -55,9 +56,8 @@ internal class FieldContext(
             )
             FormProblem.NOT_FIVE_DIGITS -> stringResource(R.string.form_client_postal_code_not_five_digits)
             FormProblem.BEFORE_GIG -> stringResource(R.string.form_invoice_date_before_gig)
-            FormProblem.IN_FUTURE -> stringResource(
-                if (field == FormField.INVOICE_DATE) R.string.form_invoice_date_in_future else R.string.form_gig_date_in_future,
-            )
+            FormProblem.IN_FUTURE ->
+                if (field == FormField.INVOICE_DATE) stringResource(R.string.form_invoice_date_in_future) else gigAheadText()
             FormProblem.NOT_A_NUMBER -> stringResource(R.string.form_not_a_number, proposal)
             FormProblem.NUMBER_ISSUED -> stringResource(R.string.form_number_issued, number.trim(), proposal)
             FormProblem.NUMBER_YEAR_DIFFERS -> stringResource(R.string.form_number_year_differs, state.invoiceDate.year.toString())
@@ -69,8 +69,14 @@ internal class FieldContext(
     fun noteFor(field: FormField): String? = when (notes[field]) {
         FormNote.NO_HOUSE_NUMBER -> stringResource(R.string.form_note_no_house_number)
         FormNote.LONG_GIG -> state.gigLength?.let { length -> stringResource(R.string.form_note_long_gig, lengthText(length)) }
+        FormNote.GIG_AHEAD -> gigAheadText()
+        FormNote.INVOICE_DATE_AHEAD -> stringResource(R.string.form_invoice_date_ahead, formatGermanDate(state.invoiceDate))
+        FormNote.INVOICE_DATE_FOLLOWS_TODAY -> stringResource(R.string.form_invoice_date_follows_today)
         null -> null
     }
+
+    @Composable
+    private fun gigAheadText(): String = stringResource(R.string.form_gig_ahead, formatGermanDate(state.gigDate))
 
     @Composable
     private fun missingMessage(field: FormField, proposal: String): String = when (field) {

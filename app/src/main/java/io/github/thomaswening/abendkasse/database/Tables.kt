@@ -12,7 +12,7 @@ import java.time.LocalDate
 import java.time.LocalTime
 
 /*
- * The tables of abendkasse's database, version 1
+ * The tables of abendkasse's database, version 2
  * ([ADR-0002](https://github.com/thomaswening/abendkasse/blob/main/docs/adr/0002-native-android-app-structure-and-build.md), point 3).
  * A change to any of them needs a new database version and a migration in AbendkasseDatabase.
  */
@@ -100,6 +100,76 @@ internal data class InvoiceRow(
     @Embedded(prefix = "fee_") val fee: FeeColumns,
     val itemDescription: String,
     @Embedded val amounts: AmountColumns,
+)
+
+/**
+ * One [invoice draft](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#invoice-draft), last
+ * edited at [editedAtMillis], in milliseconds since 1970
+ * ([REQ-051](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-051),
+ * [REQ-052](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-052)).
+ * Deleting its venue or its client keeps the draft with the last details of both
+ * ([REQ-053](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-053)).
+ */
+@Entity(
+    tableName = "drafts",
+    foreignKeys = [
+        ForeignKey(
+            entity = VenueRow::class,
+            parentColumns = ["id"],
+            childColumns = ["venueId"],
+            onDelete = ForeignKey.SET_NULL,
+        ),
+        ForeignKey(
+            entity = ClientRow::class,
+            parentColumns = ["id"],
+            childColumns = ["clientId"],
+            onDelete = ForeignKey.SET_NULL,
+        ),
+    ],
+    indices = [Index("venueId"), Index("clientId")],
+)
+internal data class DraftRow(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val editedAtMillis: Long,
+    @Embedded val content: DraftContent,
+)
+
+/**
+ * What the performer entered so far, as typed, so that nothing unfinished is lost
+ * ([REQ-051](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-051)).
+ * [venueId] and [clientId] name a known venue and client; the names and addresses are their last details, or what was
+ * typed for new ones. [editedItemLine] is null while the item line follows the template, [pickedInvoiceDate] and
+ * [typedNumber] while the performer has not changed them
+ * ([REQ-053](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-053)).
+ */
+internal data class DraftContent(
+    val venueId: Long?,
+    val venueName: String,
+    val venueCity: String,
+    val clientId: Long?,
+    @Embedded(prefix = "client_") val client: ClientColumns,
+    val eventName: String,
+    val gigDate: LocalDate,
+    val isGigDatePicked: Boolean,
+    val start: LocalTime?,
+    val end: LocalTime?,
+    @Embedded(prefix = "fee_") val fee: DraftFeeColumns,
+    val editedItemLine: String?,
+    val editedItemLineBasis: String?,
+    val pickedInvoiceDate: LocalDate?,
+    val typedNumber: String?,
+)
+
+/**
+ * The fee of a draft: the flat fee and the hourly rate as typed, and the venue's rate that was pre-filled, or null
+ * ([REQ-053](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-053)).
+ */
+internal data class DraftFeeColumns(
+    val kind: FeeKind,
+    val flatText: String,
+    val rateText: String,
+    val isKeepingRate: Boolean,
+    val prefilledRateCents: Long?,
 )
 
 /** A postal address as columns of the table that holds it. */
