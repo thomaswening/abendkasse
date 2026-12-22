@@ -7,6 +7,7 @@ import io.github.thomaswening.abendkasse.profile.EmailText
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeFalse
 import org.junit.Test
@@ -76,9 +77,11 @@ class InvoiceEmailTest {
         emailStep.open(INVENTED_EMAIL)
 
         // Assert
-        val offered = startedIntent().selector
+        val intent = startedIntent()
+        val offered = intent.selector
         assertEquals(Intent.ACTION_SENDTO, offered?.action)
         assertEquals("mailto", offered?.data?.scheme)
+        assertNull("With a type, Android finds no email app", intent.type)
     }
 
     /** [REQ-022](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-022) */
@@ -99,7 +102,7 @@ class InvoiceEmailTest {
     fun `abendkasse's own copy is shared under the name of the saved file`() {
         // Arrange
         // FileProvider compares paths by '/' and refuses every file on Windows; CI runs on Linux.
-        assumeFalse(System.getProperty("os.name").startsWith("Windows"))
+        assumeFalse(System.getProperty("os.name").orEmpty().startsWith("Windows"))
         val copy = OwnCopies(activity.filesDir.resolve(OWN_COPIES_FOLDER)).fileOf("2026-003")
 
         // Act

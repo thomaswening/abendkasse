@@ -194,6 +194,8 @@ abendkasse hands a saved invoice to the email app and sends nothing itself ([REQ
 - **Which copy.** The attachment is abendkasse's own copy of the PDF, under the name proposed for the saved file.
 - **Who may read it.** A `FileProvider` shares only the folder of these copies (`app/src/main/res/xml/shared_files.xml`), one file at a time, with the app the performer picks.
 - **Which apps.** Only email apps are offered, in Android's own chooser, because abendkasse's own would have no "Always".
+  The request names no file type: with `application/pdf`, Android 16 found no email app although Gmail was installed.
+  Robolectric does not notice this, so a change to this step needs a try on an emulator or a phone.
 
 The shortcut "Neue Rechnung" ([REQ-046](requirements.md#req-046)) is published each time abendkasse starts, not declared in the manifest.
 A declared one has to name the application ID, which differs between the test build and the release.

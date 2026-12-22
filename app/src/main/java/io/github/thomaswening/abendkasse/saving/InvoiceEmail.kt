@@ -53,7 +53,6 @@ internal class PhoneEmailStep(
     private fun intentFor(email: InvoiceEmail): Intent {
         val attachment = uriOf(email.pdf, email.attachmentName)
         return Intent(Intent.ACTION_SEND).apply {
-            type = PDF_MIME_TYPE
             putExtra(Intent.EXTRA_SUBJECT, email.text.subject)
             putExtra(Intent.EXTRA_TEXT, email.text.body)
             putExtra(Intent.EXTRA_STREAM, attachment)
@@ -62,6 +61,7 @@ internal class PhoneEmailStep(
             clipData = ClipData.newRawUri(null, attachment)
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             // ACTION_SEND alone also offers messengers and cloud drives. Not Intent.createChooser, which has no "Always".
+            // The intent sets no type: Android would look for an email app that declares it for `mailto:`, and none does.
             selector = Intent(Intent.ACTION_SENDTO, Uri.parse(ANY_EMAIL_ADDRESS))
         }
     }
