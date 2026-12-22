@@ -7,22 +7,26 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import io.github.thomaswening.abendkasse.R
 import io.github.thomaswening.abendkasse.invoice.IssuedNumbers
+import io.github.thomaswening.abendkasse.invoice.formatEuro
 import io.github.thomaswening.abendkasse.invoice.formatGermanDate
 
-/** One requester per field that can be refused, and one for the item line, so that the form can scroll to them. */
+/** One requester per field, so that the form can scroll to a refused one or one with a note. */
 internal class FieldRequesters {
     private val byField = FormField.entries.associateWith { BringIntoViewRequester() }
-
-    val itemLine = BringIntoViewRequester()
 
     fun of(field: FormField): BringIntoViewRequester = byField.getValue(field)
 }
 
-/** What each field of the form needs: the [state], its [problems] to show, and where changes go. */
+/**
+ * What each field of the form needs: the [state], its [problems] and [notes] to show, and where changes go.
+ * [needsVenueDetails] says whether the city or the client of a new venue is still missing or refused
+ * ([REQ-014](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-014)).
+ */
 internal class FieldContext(
     val state: InvoiceFormState,
     private val problems: Map<FormField, FormProblem>,
     private val notes: Map<FormField, FormNote>,
+    val needsVenueDetails: Boolean,
     private val issuedNumbers: IssuedNumbers,
     private val requesters: FieldRequesters,
     val onChange: (InvoiceFormState) -> Unit,
@@ -36,7 +40,7 @@ internal class FieldContext(
         requesters.of(field).bringIntoView()
     }
 
-    /** The place of [field], to scroll to when it is the first refused one. */
+    /** The place of [field], to scroll to when it is the first refused one or the first with a note. */
     fun placeOf(field: FormField): Modifier = Modifier.bringIntoViewRequester(requesters.of(field))
 
     /**
@@ -69,10 +73,31 @@ internal class FieldContext(
     fun noteFor(field: FormField): String? = when (notes[field]) {
         FormNote.NO_HOUSE_NUMBER -> stringResource(R.string.form_note_no_house_number)
         FormNote.LONG_GIG -> state.gigLength?.let { length -> stringResource(R.string.form_note_long_gig, lengthText(length)) }
+        FormNote.CHANGED_RATE -> changedRateText()
+        FormNote.ITEM_LINE_OMITS_GIG_DATA -> stringResource(R.string.form_item_line_omits_gig_data)
         FormNote.GIG_AHEAD -> gigAheadText()
         FormNote.INVOICE_DATE_AHEAD -> stringResource(R.string.form_invoice_date_ahead, formatGermanDate(state.invoiceDate))
         FormNote.INVOICE_DATE_FOLLOWS_TODAY -> stringResource(R.string.form_invoice_date_follows_today)
         null -> null
+    }
+
+    /**
+     * The note of [field] as the question before generating lists it. It names the values it is about, because the
+     * field may be on another part ([REQ-016](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-016)).
+     */
+    @Composable
+    fun questionFor(field: FormField): String? = when (notes[field]) {
+        FormNote.NO_HOUSE_NUMBER -> stringResource(R.string.form_question_no_house_number, state.streetOfNewClient)
+        FormNote.ITEM_LINE_OMITS_GIG_DATA ->
+            stringResource(R.string.form_question_item_line, state.gigDataMissingInItemLine.joinToString())
+        else -> noteFor(field)
+    }
+
+    @Composable
+    private fun changedRateText(): String? {
+        val venueRateCents = state.changedVenueRateCents ?: return null
+        val draftRateCents = state.fee.cents ?: return null
+        return stringResource(R.string.form_rate_changed, state.venue.name, formatEuro(venueRateCents), formatEuro(draftRateCents))
     }
 
     @Composable
@@ -91,7 +116,7 @@ internal class FieldContext(
         FormField.END -> stringResource(R.string.form_missing_end)
         FormField.FEE -> stringResource(if (state.fee.kind == FeeKind.FLAT) R.string.form_missing_flat_fee else R.string.form_missing_rate)
         FormField.NUMBER -> stringResource(R.string.form_missing_number, proposal)
-        // A date always holds a value, so it is never missing.
-        FormField.GIG_DATE, FormField.INVOICE_DATE -> error("A date field always holds a date.")
+        // A date always holds a value, and the item line may be left empty.
+        FormField.GIG_DATE, FormField.INVOICE_DATE, FormField.ITEM_LINE -> error("$field is never missing.")
     }
 }

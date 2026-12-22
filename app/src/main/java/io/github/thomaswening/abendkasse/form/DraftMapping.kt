@@ -4,6 +4,7 @@ import io.github.thomaswening.abendkasse.database.AddressColumns
 import io.github.thomaswening.abendkasse.database.ClientColumns
 import io.github.thomaswening.abendkasse.database.DraftContent
 import io.github.thomaswening.abendkasse.database.DraftFeeColumns
+import io.github.thomaswening.abendkasse.database.FormPart
 import io.github.thomaswening.abendkasse.database.KnownClient
 import io.github.thomaswening.abendkasse.database.KnownVenue
 import io.github.thomaswening.abendkasse.invoice.ItemLineTemplate
@@ -44,6 +45,8 @@ internal fun InvoiceFormState.toDraftContent(): DraftContent {
         editedItemLineBasis = editedLine?.basis,
         pickedInvoiceDate = invoiceDate.takeIf { isInvoiceDatePicked },
         typedNumber = typedNumber,
+        part = part,
+        confirmedNotes = confirmedNotes.sorted(),
     )
 }
 
@@ -51,36 +54,43 @@ internal fun InvoiceFormState.toDraftContent(): DraftContent {
  * The form this draft was left in, opened on [today] with the profile's [template]
  * ([REQ-053](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-053)).
  * A venue or client in [knownVenues] and [knownClients] shows its present details; one deleted meanwhile, the last
- * details the draft kept. An invoice date the performer never changed is [today].
+ * details the draft kept. An invoice date the performer never changed is [today]. The form opens at the part where it
+ * was left ([REQ-052](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-052)).
  */
 internal fun DraftContent.toForm(
     template: ItemLineTemplate,
     knownVenues: List<KnownVenue>,
     knownClients: List<KnownClient>,
     today: LocalDate,
-): InvoiceFormState = InvoiceFormState(
-    template = template,
-    gigDate = gigDate,
-    invoiceDate = pickedInvoiceDate ?: today,
-    venue = venueChoice(knownVenues, knownClients),
-    eventName = eventName,
-    start = start,
-    end = end,
-    itemLineChoice = itemLineChoice(),
-    fee = FeeInput(
-        kind = when (fee.kind) {
-            StoredFeeKind.FLAT -> FeeKind.FLAT
-            StoredFeeKind.HOURLY -> FeeKind.HOURLY
-        },
-        flatText = fee.flatText,
-        rateText = fee.rateText,
-        isKeepingRate = fee.isKeepingRate,
-        prefilledRateCents = fee.prefilledRateCents,
-    ),
-    typedNumber = typedNumber,
-    isGigDatePicked = isGigDatePicked,
-    isInvoiceDatePicked = pickedInvoiceDate != null,
-)
+): InvoiceFormState {
+    val venue = venueChoice(knownVenues, knownClients)
+    return InvoiceFormState(
+        template = template,
+        gigDate = gigDate,
+        invoiceDate = pickedInvoiceDate ?: today,
+        venue = venue,
+        eventName = eventName,
+        start = start,
+        end = end,
+        itemLineChoice = itemLineChoice(),
+        fee = FeeInput(
+            kind = when (fee.kind) {
+                StoredFeeKind.FLAT -> FeeKind.FLAT
+                StoredFeeKind.HOURLY -> FeeKind.HOURLY
+            },
+            flatText = fee.flatText,
+            rateText = fee.rateText,
+            isKeepingRate = fee.isKeepingRate,
+            prefilledRateCents = fee.prefilledRateCents,
+        ),
+        typedNumber = typedNumber,
+        isGigDatePicked = isGigDatePicked,
+        isInvoiceDatePicked = pickedInvoiceDate != null,
+        // A new venue stored meanwhile has nothing left to ask for on its own screen.
+        part = if (part == FormPart.NEW_VENUE && venue is VenueChoice.Known) FormPart.GIG else part,
+        confirmedNotes = confirmedNotes.toSet(),
+    )
+}
 
 private fun VenueChoice.knownClient(): KnownClient? = when (this) {
     is VenueChoice.Known -> venue.client

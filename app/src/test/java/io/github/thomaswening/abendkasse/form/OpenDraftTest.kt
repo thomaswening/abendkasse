@@ -1,6 +1,7 @@
 package io.github.thomaswening.abendkasse.form
 
 import io.github.thomaswening.abendkasse.database.Drafts
+import io.github.thomaswening.abendkasse.database.FormPart
 import io.github.thomaswening.abendkasse.database.emptyDatabase
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
@@ -104,6 +105,22 @@ class OpenDraftTest {
 
         // Assert
         assertEquals(listOf("Summer Night", "Winter Night"), eventNames())
+    }
+
+    /** [REQ-052](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-052) */
+    @Test
+    fun `moving to part 2 keeps the draft's place in the list and its part`() = runTest {
+        // Arrange
+        val older = EMPTY_FORM.afterEventNameTyped("Winter Night")
+        val olderId = drafts.keep(null, older.toDraftContent())
+        drafts.keep(null, EMPTY_FORM.afterEventNameTyped("Summer Night").toDraftContent())
+
+        // Act
+        OpenDraft(drafts, olderId, opened = older).keep(older.at(FormPart.INVOICE))
+
+        // Assert
+        assertEquals(listOf("Summer Night", "Winter Night"), eventNames())
+        assertEquals(FormPart.INVOICE, drafts.content(olderId)?.part)
     }
 
     /** The event names of the stored drafts, in the order of the list. */

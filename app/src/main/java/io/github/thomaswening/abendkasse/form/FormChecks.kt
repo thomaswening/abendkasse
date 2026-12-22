@@ -1,26 +1,31 @@
 package io.github.thomaswening.abendkasse.form
 
+import io.github.thomaswening.abendkasse.database.FormPart
 import io.github.thomaswening.abendkasse.invoice.InvoiceNumber
 import io.github.thomaswening.abendkasse.invoice.IssuedNumbers
 import io.github.thomaswening.abendkasse.profile.isValidPostalCode
 import java.time.Duration
 import java.time.LocalDate
 
-/** The fields of the invoice form that can be refused, in the order the form shows them. */
-internal enum class FormField {
-    VENUE,
-    VENUE_CITY,
-    CLIENT,
-    CLIENT_STREET,
-    CLIENT_POSTAL_CODE,
-    CLIENT_CITY,
-    EVENT_NAME,
-    GIG_DATE,
-    START,
-    END,
-    FEE,
-    INVOICE_DATE,
-    NUMBER,
+/**
+ * The fields of the invoice form that can be refused or have a note, in the order the performer fills them in, each on
+ * its [part] ([REQ-014](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-014)).
+ */
+internal enum class FormField(val part: FormPart) {
+    VENUE(FormPart.GIG),
+    VENUE_CITY(FormPart.NEW_VENUE),
+    CLIENT(FormPart.NEW_VENUE),
+    CLIENT_STREET(FormPart.NEW_VENUE),
+    CLIENT_POSTAL_CODE(FormPart.NEW_VENUE),
+    CLIENT_CITY(FormPart.NEW_VENUE),
+    EVENT_NAME(FormPart.GIG),
+    GIG_DATE(FormPart.GIG),
+    START(FormPart.GIG),
+    END(FormPart.GIG),
+    FEE(FormPart.INVOICE),
+    ITEM_LINE(FormPart.INVOICE),
+    INVOICE_DATE(FormPart.INVOICE),
+    NUMBER(FormPart.INVOICE),
 }
 
 /** Why a field of the invoice form is refused ([REQ-016](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-016)). */
@@ -53,28 +58,37 @@ internal enum class FormProblem {
     NUMBER_YEAR_DIFFERS,
 }
 
-/** A remark below a field that never blocks generating ([REQ-016](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-016)). */
-internal enum class FormNote {
+/**
+ * A remark below a field that never blocks generating. A note that [isAskedAbout] is part of the one question before
+ * generating ([REQ-016](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-016)).
+ */
+internal enum class FormNote(val isAskedAbout: Boolean) {
     /** A new client's street holds no digit, so it probably lacks the house number. */
-    NO_HOUSE_NUMBER,
+    NO_HOUSE_NUMBER(isAskedAbout = true),
 
     /** The gig lasts longer than [LONG_GIG], which is more often a slip in the time picker than a real gig. */
-    LONG_GIG,
+    LONG_GIG(isAskedAbout = true),
+
+    /** The venue's hourly rate has changed since the draft took it over ([REQ-053](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-053)). */
+    CHANGED_RATE(isAskedAbout = true),
+
+    /** The performer's own item line leaves out gig data ([REQ-006](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-006)). */
+    ITEM_LINE_OMITS_GIG_DATA(isAskedAbout = true),
 
     /**
      * The gig lies in the future: the invoice is being prepared and can be generated from the day of the gig on
      * ([REQ-050](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-050)). Generating before is refused with [FormProblem.IN_FUTURE].
      */
-    GIG_AHEAD,
+    GIG_AHEAD(isAskedAbout = false),
 
     /** The invoice date lies in the future, as [GIG_AHEAD]: the invoice can be generated from that day on. */
-    INVOICE_DATE_AHEAD,
+    INVOICE_DATE_AHEAD(isAskedAbout = false),
 
     /**
      * The gig lies in the future and the performer never picked an invoice date: it shows today, but moves to the day
      * the invoice is generated ([REQ-053](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-053)).
      */
-    INVOICE_DATE_FOLLOWS_TODAY,
+    INVOICE_DATE_FOLLOWS_TODAY(isAskedAbout = false),
 }
 
 /** Above this length a gig gets [FormNote.LONG_GIG] ([REQ-016](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-016)). */
@@ -87,7 +101,39 @@ internal fun InvoiceFormState.notes(today: LocalDate): Map<FormField, FormNote> 
     (FormField.INVOICE_DATE to FormNote.INVOICE_DATE_AHEAD).takeIf { invoiceDateProblem(today) == FormProblem.IN_FUTURE },
     (FormField.INVOICE_DATE to FormNote.INVOICE_DATE_FOLLOWS_TODAY).takeIf { !isInvoiceDatePicked && gigDate.isAfter(today) },
     (FormField.END to FormNote.LONG_GIG).takeIf { gigLength?.let { length -> length > LONG_GIG } == true },
+    (FormField.FEE to FormNote.CHANGED_RATE).takeIf { changedVenueRateCents != null },
+    (FormField.ITEM_LINE to FormNote.ITEM_LINE_OMITS_GIG_DATA).takeIf { gigDataMissingInItemLine.isNotEmpty() },
 ).toMap()
+
+/**
+ * The notes to ask about before generating, in the order of [FormField], each with what it says. Two notes that say the
+ * same are equal, so that a confirmed one is not asked about again
+ * ([REQ-016](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-016)).
+ */
+internal fun InvoiceFormState.askedNotes(today: LocalDate): Map<FormField, String> = notes(today)
+    .filterValues { note -> note.isAskedAbout }
+    .toSortedMap()
+    .mapValues { (_, note) -> "$note: ${subjectOf(note)}" }
+
+/** What the performer still has to confirm: the [askedNotes] that are new or say something else than before. */
+internal fun InvoiceFormState.unconfirmedNotes(today: LocalDate): Set<FormField> =
+    askedNotes(today).filterValues { said -> said !in confirmedNotes }.keys
+
+/**
+ * The performer confirmed every note the form has on [today]. A note confirmed earlier that is gone is forgotten: should
+ * it come back, it is a new one.
+ */
+internal fun InvoiceFormState.afterNotesConfirmed(today: LocalDate): InvoiceFormState =
+    copy(confirmedNotes = askedNotes(today).values.toSet())
+
+/** What [note] is about: the values it names. */
+private fun InvoiceFormState.subjectOf(note: FormNote): String = when (note) {
+    FormNote.NO_HOUSE_NUMBER -> streetOfNewClient
+    FormNote.LONG_GIG -> gigLength.toString()
+    FormNote.CHANGED_RATE -> "${venue.name}, $changedVenueRateCents, ${fee.cents}"
+    FormNote.ITEM_LINE_OMITS_GIG_DATA -> gigDataMissingInItemLine.joinToString()
+    FormNote.GIG_AHEAD, FormNote.INVOICE_DATE_AHEAD, FormNote.INVOICE_DATE_FOLLOWS_TODAY -> error("$note is not asked about.")
+}
 
 private fun lacksHouseNumber(street: String): Boolean = street.isNotBlank() && street.none(Char::isDigit)
 
@@ -104,17 +150,47 @@ internal fun InvoiceFormState.problems(issued: IssuedNumbers, today: LocalDate):
 
 /**
  * The problems the form shows below their fields. A field with the wrong content is named at once; an empty field
- * only after the first tap of the button that generates, so that a fresh form is not all red. So is a gig or
- * an invoice date in the future: until then its [FormNote] says from when on the invoice can be generated
+ * only after the first tap of the button of its part, so that a fresh form is not all red. A gig or an invoice
+ * date in the future is refused only after the first tap of the button that generates: until then its [FormNote] says from when on the invoice can be generated
  * ([REQ-050](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-050)).
  */
 internal fun InvoiceFormState.shownProblems(issued: IssuedNumbers, today: LocalDate): Map<FormField, FormProblem> {
-    val all = problems(issued, today)
-    return if (isShowingAllProblems) all else all.filterNot { (_, problem) -> problem in WAITING_FOR_GENERATE }
+    return problems(issued, today).filter { (field, problem) ->
+        when (problem) {
+            FormProblem.MISSING -> field.part in checkedParts
+            FormProblem.IN_FUTURE -> isGenerateTapped
+            else -> true
+        }
+    }
 }
 
-/** The problems of a form still being filled in, shown only once the performer taps the button that generates. */
-private val WAITING_FOR_GENERATE = setOf(FormProblem.MISSING, FormProblem.IN_FUTURE)
+/**
+ * The problems for which the button of the part shown refuses to lead on: those of its own fields. "Weiter" lets a gig
+ * date in the future pass, so that an invoice can be prepared
+ * ([REQ-016](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-016),
+ * [REQ-050](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-050)).
+ */
+internal fun InvoiceFormState.problemsBeforeNext(issued: IssuedNumbers, today: LocalDate): Map<FormField, FormProblem> =
+    problems(issued, today).filter { (field, problem) -> field.part == part && problem != FormProblem.IN_FUTURE }
+
+/**
+ * The performer tapped "Weiter" on part 1: the form at part 2 or, for a new venue with details missing, at the screen
+ * that asks for them. Stays on part 1 while [problemsBeforeNext] names one of its fields
+ * ([REQ-016](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-016)).
+ */
+internal fun InvoiceFormState.afterNextTapped(issued: IssuedNumbers, today: LocalDate): InvoiceFormState = when {
+    problemsBeforeNext(issued, today).isNotEmpty() -> afterPartChecked()
+    needsVenueDetails(issued, today) -> afterNewVenueOpened()
+    else -> at(FormPart.INVOICE)
+}
+
+/** Whether the city or the client of a new venue is still missing or refused. */
+internal fun InvoiceFormState.needsVenueDetails(issued: IssuedNumbers, today: LocalDate): Boolean =
+    problems(issued, today).keys.any { field -> field.part == FormPart.NEW_VENUE }
+
+/** The performer finished the screen for a new venue: the form at part 1, or still there while a field is refused. */
+internal fun InvoiceFormState.afterNewVenueDone(issued: IssuedNumbers, today: LocalDate): InvoiceFormState =
+    if (needsVenueDetails(issued, today)) afterPartChecked() else at(FormPart.GIG)
 
 private fun InvoiceFormState.problemWith(field: FormField, issued: IssuedNumbers, today: LocalDate): FormProblem? = when (field) {
     FormField.VENUE -> missingIf(venue.name.isBlank())
@@ -128,6 +204,7 @@ private fun InvoiceFormState.problemWith(field: FormField, issued: IssuedNumbers
     FormField.START -> missingIf(start == null)
     FormField.END -> missingIf(end == null)
     FormField.FEE -> feeProblem()
+    FormField.ITEM_LINE -> null
     FormField.INVOICE_DATE -> invoiceDateProblem(today)
     FormField.NUMBER -> numberProblem(issued)
 }
@@ -157,6 +234,10 @@ private fun InvoiceFormState.newVenue(): VenueChoice.New? = (venue as? VenueChoi
 /** The new client of a new venue, whose name is typed, so that its address fields show. */
 private fun InvoiceFormState.newClient(): ClientChoice.New? =
     (newVenue()?.client as? ClientChoice.New)?.takeIf { client -> client.name.isNotBlank() }
+
+/** The street of a new venue's new client, or nothing if there is none. */
+internal val InvoiceFormState.streetOfNewClient: String
+    get() = newClient()?.street.orEmpty().trim()
 
 /** A fee or rate of zero or less is refused. */
 private fun InvoiceFormState.feeProblem(): FormProblem? {

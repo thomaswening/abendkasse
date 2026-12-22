@@ -17,7 +17,10 @@ import io.github.thomaswening.abendkasse.database.Drafts
 import io.github.thomaswening.abendkasse.database.InvoiceArchive
 import io.github.thomaswening.abendkasse.database.KnownVenues
 import io.github.thomaswening.abendkasse.database.emptyDatabase
+import io.github.thomaswening.abendkasse.database.FormPart
 import io.github.thomaswening.abendkasse.form.COMPLETE_FORM_WITH_NEW_CLIENT
+import io.github.thomaswening.abendkasse.form.FORM_WITH_EVERY_NOTE
+import io.github.thomaswening.abendkasse.form.InvoiceFormState
 import io.github.thomaswening.abendkasse.form.TODAY
 import io.github.thomaswening.abendkasse.invoice.INVENTED_PROFILE
 import io.github.thomaswening.abendkasse.profile.Profile
@@ -27,12 +30,13 @@ import io.github.thomaswening.abendkasse.saving.OWN_COPIES_FOLDER
 import io.github.thomaswening.abendkasse.saving.OwnCopies
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
-import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.ExternalResource
 import org.junit.rules.TemporaryFolder
+import org.junit.rules.TestRule
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
@@ -65,19 +69,22 @@ private val PROFILE_WITHOUT_PREVIEW: Profile =
 @Config(qualifiers = RobolectricDeviceQualifiers.Pixel7)
 class SaveFlowTest {
 
-    @get:Rule
+    /** The outermost rule: the database closes once the app is off the screen and no longer reads it. */
+    @get:Rule(order = 0)
+    val closingDatabase: TestRule = object : ExternalResource() {
+        override fun after() = database.close()
+    }
+
+    @get:Rule(order = 1)
     val composeRule = createComposeRule()
 
-    @get:Rule
+    @get:Rule(order = 1)
     val folder = TemporaryFolder()
 
     private val database = emptyDatabase()
     private val archive = InvoiceArchive(database)
     private val documents = FakeDocuments()
     private val saveDialog = FakeSaveDialog(answer = CHOSEN_PLACE)
-
-    @After
-    fun closeDatabase() = database.close()
 
     /** [REQ-047](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-047) */
     @Test
@@ -105,7 +112,8 @@ class SaveFlowTest {
         composeRule.onNodeWithContentDescription("Zurück zum Formular").performClick()
 
         // Assert
-        waitForText("Keller Example")
+        waitForText("2 von 2: Rechnung")
+        waitForText("300")
     }
 
     /** [REQ-020](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-020) */
@@ -181,6 +189,23 @@ class SaveFlowTest {
         // Assert
         waitForSavedInvoice()
         assertTrue(CHOSEN_PLACE in documents.written)
+    }
+
+    /** [REQ-016](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-016) */
+    @Test
+    fun `after confirmed notes and a cancelled save the question does not come again`() {
+        // Arrange
+        saveDialog.answer = null
+        openForm(PROFILE_WITHOUT_PREVIEW, FORM_WITH_EVERY_NOTE)
+        tapGenerate()
+        composeRule.onNodeWithText("Trotzdem erstellen").performClick()
+        composeRule.waitUntil(TIMEOUT_MILLIS) { saveDialog.proposedNames.size == 1 }
+
+        // Act
+        tapGenerate()
+
+        // Assert
+        composeRule.waitUntil(TIMEOUT_MILLIS) { saveDialog.proposedNames.size == 2 }
     }
 
     /** [REQ-051](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-051) */
@@ -283,8 +308,8 @@ class SaveFlowTest {
         composeRule.onRoot().captureRoboImage("$SCREENSHOT_FOLDER/retention-notice-light.png")
     }
 
-    /** Shows the app with [profile] and opens the form, filled in for a new venue. */
-    private fun openForm(profile: Profile = INVENTED_PROFILE) {
+    /** Shows the app with [profile] and opens part 2 of [form], by default one filled in for a new venue. */
+    private fun openForm(profile: Profile = INVENTED_PROFILE, form: InvoiceFormState = COMPLETE_FORM_WITH_NEW_CLIENT) {
         val store = inMemoryProfileStore()
         runBlocking { store.save(profile) }
         val files = InvoiceFiles(archive, documents, OwnCopies(folder.root.resolve(OWN_COPIES_FOLDER)))
@@ -298,7 +323,7 @@ class SaveFlowTest {
                         drafts = Drafts(database),
                         files = files,
                         currentDay = { TODAY },
-                        newInvoiceForm = { COMPLETE_FORM_WITH_NEW_CLIENT },
+                        newInvoiceForm = { form.at(FormPart.INVOICE) },
                     )
                 }
             }

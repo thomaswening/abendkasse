@@ -3,6 +3,7 @@ package io.github.thomaswening.abendkasse.form
 import io.github.thomaswening.abendkasse.database.DraftContent
 import io.github.thomaswening.abendkasse.database.DraftRow
 import io.github.thomaswening.abendkasse.database.Drafts
+import io.github.thomaswening.abendkasse.database.FormPart
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
@@ -27,7 +28,7 @@ internal class OpenDraft(private val drafts: Drafts, id: Long? = null, opened: I
     suspend fun keep(form: InvoiceFormState) = writing.withLock {
         val content = form.takeIf { it.hasEntries }?.toDraftContent()
         if (content != kept) {
-            id = if (content == null) deleted() else drafts.keep(id, content)
+            id = if (content == null) deleted() else stored(content)
             kept = content
         }
     }
@@ -43,9 +44,20 @@ internal class OpenDraft(private val drafts: Drafts, id: Long? = null, opened: I
         row
     }
 
+    /** Stores [content] and returns the draft's id. Only a changed entry moves the draft to the top of the list. */
+    private suspend fun stored(content: DraftContent): Long {
+        val known = id
+        if (known == null || content.entries() != kept?.entries()) return drafts.keep(known, content)
+        drafts.keepUnedited(known, content)
+        return known
+    }
+
     /** Deletes the stored draft, if there is one, and returns the id that is left: none. */
     private suspend fun deleted(): Long? {
         id?.let { known -> drafts.delete(known) }
         return null
     }
 }
+
+/** What the performer entered, whichever part of the form is open and whichever notes are confirmed. */
+private fun DraftContent.entries(): DraftContent = copy(part = FormPart.GIG, confirmedNotes = emptyList())

@@ -64,3 +64,17 @@ internal val COMPLETE_FORM_WITH_NEW_CLIENT = COMPLETE_FORM
     .afterClientAddressTyped(ClientAddressField.STREET, "Kellerweg 1")
     .afterClientAddressTyped(ClientAddressField.POSTAL_CODE, "28195")
     .afterClientAddressTyped(ClientAddressField.CITY, "Bremen")
+
+/** A draft at 50,00 EUR an hour for a venue whose rate is 60,00 EUR by now. */
+internal val FORM_WITH_CHANGED_RATE =
+    COMPLETE_FORM.afterVenuePicked(HALLE_NORD).copy(venue = VenueChoice.Known(HALLE_NORD.copy(hourlyRateCents = 6_000)))
+
+/**
+ * A form with every note a new venue can have at once: a street without a number, a gig of 23 hours, and an item line
+ * that names neither the date nor the times. A changed rate needs a known venue, see [FORM_WITH_CHANGED_RATE].
+ */
+internal val FORM_WITH_EVERY_NOTE = COMPLETE_FORM_WITH_NEW_CLIENT
+    .afterClientAddressTyped(ClientAddressField.STREET, "Am Markt")
+    .afterStartPicked(LocalTime.of(22, 0))
+    .afterEndPicked(LocalTime.of(21, 0))
+    .afterItemLineEdited("DJ-Set in zwei Teilen")

@@ -1,5 +1,6 @@
 package io.github.thomaswening.abendkasse.form
 
+import io.github.thomaswening.abendkasse.database.FormPart
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import java.time.LocalTime
@@ -434,5 +435,198 @@ class FormChecksTest {
 
         // Assert
         assertEquals(mapOf(FormField.NUMBER to FormProblem.NUMBER_ISSUED), problems)
+    }
+
+    /** [REQ-016](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-016) */
+    @Test
+    fun `Weiter on an empty part 1 names its fields, not those of part 2`() {
+        // Act
+        val next = EMPTY_FORM.afterNextTapped(ISSUED_NUMBERS, TODAY)
+
+        // Assert
+        val expected = listOf(FormField.VENUE, FormField.EVENT_NAME, FormField.START, FormField.END)
+        assertEquals(expected.associateWith { FormProblem.MISSING }, next.shownProblems(ISSUED_NUMBERS, TODAY))
+        assertEquals(FormPart.GIG, next.part)
+    }
+
+    /** [REQ-014](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-014), [REQ-016](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-016) */
+    @Test
+    fun `Weiter on a complete part 1 leads to part 2`() {
+        // Act
+        val next = COMPLETE_FORM.afterFeeTyped("").afterNextTapped(ISSUED_NUMBERS, TODAY)
+
+        // Assert
+        assertEquals(FormPart.INVOICE, next.part)
+        assertEquals(emptyMap<FormField, FormProblem>(), next.shownProblems(ISSUED_NUMBERS, TODAY))
+    }
+
+    /** [REQ-016](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-016), [REQ-050](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-050) */
+    @Test
+    fun `Weiter lets a gig date in the future pass`() {
+        // Act
+        val next = COMPLETE_FORM.afterGigDatePicked(TODAY.plusDays(3)).afterNextTapped(ISSUED_NUMBERS, TODAY)
+
+        // Assert
+        assertEquals(FormPart.INVOICE, next.part)
+    }
+
+    /** [REQ-016](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-016), [REQ-050](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-050) */
+    @Test
+    fun `a gig date in the future stays a grey note when Weiter refuses another field`() {
+        // Arrange
+        val form = COMPLETE_FORM.afterGigDatePicked(TODAY.plusDays(3)).afterEventNameTyped("")
+
+        // Act
+        val next = form.afterNextTapped(ISSUED_NUMBERS, TODAY)
+
+        // Assert
+        assertEquals(mapOf(FormField.EVENT_NAME to FormProblem.MISSING), next.shownProblems(ISSUED_NUMBERS, TODAY))
+        assertEquals(mapOf(FormField.EVENT_NAME to FormProblem.MISSING), form.problemsBeforeNext(ISSUED_NUMBERS, TODAY))
+    }
+
+    /** [REQ-014](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-014), [REQ-011](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-011) */
+    @Test
+    fun `Weiter with a new venue without details leads to its screen, with nothing refused yet`() {
+        // Arrange
+        val form = COMPLETE_FORM.afterVenueTyped("Keller Example", KNOWN_VENUES)
+
+        // Act
+        val next = form.afterNextTapped(ISSUED_NUMBERS, TODAY)
+
+        // Assert
+        assertEquals(FormPart.NEW_VENUE, next.part)
+        assertEquals(emptyMap<FormField, FormProblem>(), next.shownProblems(ISSUED_NUMBERS, TODAY))
+    }
+
+    /** [REQ-016](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-016) */
+    @Test
+    fun `the screen for a new venue names its own empty fields and stays`() {
+        // Arrange
+        val form = EMPTY_FORM.afterVenueTyped("Keller Example", KNOWN_VENUES).afterNewVenueOpened()
+
+        // Act
+        val next = form.afterNewVenueDone(ISSUED_NUMBERS, TODAY)
+
+        // Assert
+        assertEquals(mapOf(FormField.VENUE_CITY to FormProblem.MISSING, FormField.CLIENT to FormProblem.MISSING), next.shownProblems(ISSUED_NUMBERS, TODAY))
+        assertEquals(FormPart.NEW_VENUE, next.part)
+    }
+
+    /** [REQ-016](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-016) */
+    @Test
+    fun `the screen for a new venue refuses a postal code of four digits`() {
+        // Arrange
+        val form = COMPLETE_FORM_WITH_NEW_CLIENT.afterClientAddressTyped(ClientAddressField.POSTAL_CODE, "2819").afterNewVenueOpened()
+
+        // Act
+        val next = form.afterNewVenueDone(ISSUED_NUMBERS, TODAY)
+
+        // Assert
+        assertEquals(FormPart.NEW_VENUE, next.part)
+    }
+
+    /** [REQ-014](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-014) */
+    @Test
+    fun `a complete new venue leads back to part 1`() {
+        // Act
+        val next = COMPLETE_FORM_WITH_NEW_CLIENT.afterNewVenueOpened().afterNewVenueDone(ISSUED_NUMBERS, TODAY)
+
+        // Assert
+        assertEquals(FormPart.GIG, next.part)
+    }
+
+    /** [REQ-016](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-016) */
+    @Test
+    fun `every note the question lists is asked about, in the order of the form`() {
+        // Act
+        val asked = FORM_WITH_EVERY_NOTE.unconfirmedNotes(TODAY)
+
+        // Assert
+        assertEquals(listOf(FormField.CLIENT_STREET, FormField.END, FormField.ITEM_LINE), asked.toList())
+    }
+
+    /** [REQ-016](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-016), [REQ-053](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-053) */
+    @Test
+    fun `a changed rate is asked about`() {
+        // Act
+        val asked = FORM_WITH_CHANGED_RATE.unconfirmedNotes(TODAY)
+
+        // Assert
+        assertEquals(setOf(FormField.FEE), asked)
+    }
+
+    /** [REQ-016](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-016), [REQ-050](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-050) */
+    @Test
+    fun `the notes on dates ahead are not asked about`() {
+        // Arrange
+        val form = COMPLETE_FORM.afterGigDatePicked(TODAY.plusDays(3))
+
+        // Act
+        val asked = form.unconfirmedNotes(TODAY)
+
+        // Assert
+        assertEquals(emptySet<FormField>(), asked)
+    }
+
+    /** [REQ-016](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-016) */
+    @Test
+    fun `confirmed notes are not asked about again`() {
+        // Act
+        val confirmed = FORM_WITH_EVERY_NOTE.afterNotesConfirmed(TODAY)
+
+        // Assert
+        assertEquals(emptySet<FormField>(), confirmed.unconfirmedNotes(TODAY))
+    }
+
+    /** [REQ-016](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-016) */
+    @Test
+    fun `a confirmed long gig is asked about again once it has another length`() {
+        // Arrange
+        val confirmed = COMPLETE_FORM.afterEndPicked(LocalTime.of(22, 0)).afterNotesConfirmed(TODAY)
+
+        // Act
+        val asked = confirmed.afterEndPicked(LocalTime.of(20, 0)).unconfirmedNotes(TODAY)
+
+        // Assert
+        assertEquals(setOf(FormField.END), asked)
+    }
+
+    /** [REQ-016](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-016) */
+    @Test
+    fun `a note that is new after confirming another is asked about alone`() {
+        // Arrange
+        val confirmed = COMPLETE_FORM.afterEndPicked(LocalTime.of(22, 0)).afterNotesConfirmed(TODAY)
+
+        // Act
+        val asked = confirmed.afterItemLineEdited("DJ-Set in zwei Teilen").unconfirmedNotes(TODAY)
+
+        // Assert
+        assertEquals(setOf(FormField.ITEM_LINE), asked)
+    }
+
+    /** [REQ-016](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-016), [REQ-006](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-006) */
+    @Test
+    fun `a confirmed item line is asked about again when it leaves out something else`() {
+        // Arrange
+        val confirmed = COMPLETE_FORM.afterItemLineEdited("DJ-Set am 19.09.2026").afterNotesConfirmed(TODAY)
+
+        // Act
+        val asked = confirmed.afterGigDatePicked(TODAY).unconfirmedNotes(TODAY)
+
+        // Assert
+        assertEquals(setOf(FormField.ITEM_LINE), asked)
+    }
+
+    /** [REQ-016](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-016), [REQ-053](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-053) */
+    @Test
+    fun `a confirmed rate is asked about again when the venue's rate changes once more`() {
+        // Arrange
+        val confirmed = FORM_WITH_CHANGED_RATE.afterNotesConfirmed(TODAY)
+
+        // Act
+        val asked = confirmed.copy(venue = VenueChoice.Known(HALLE_NORD.copy(hourlyRateCents = 7_000))).unconfirmedNotes(TODAY)
+
+        // Assert
+        assertEquals(setOf(FormField.FEE), asked)
     }
 }

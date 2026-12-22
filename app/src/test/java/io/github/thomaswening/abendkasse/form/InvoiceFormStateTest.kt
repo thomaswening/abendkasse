@@ -281,7 +281,7 @@ class InvoiceFormStateTest {
         val edited = form.afterItemLineEdited("DJ-Tätigkeit am 20.09.2026, von 23:07 Uhr bis 21.09.2026 um 01:00 Uhr")
 
         // Assert
-        assertTrue(edited.doesItemLineOmitGigData)
+        assertEquals(listOf("23:00"), edited.gigDataMissingInItemLine)
     }
 
     /** [REQ-006](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-006), decided by Thomas on 19 December 2026 */
@@ -294,7 +294,7 @@ class InvoiceFormStateTest {
         val edited = form.afterItemLineEdited("DJ-Set am 20.09.2026 von 23:00 Uhr bis 01:00 Uhr")
 
         // Assert
-        assertFalse(edited.doesItemLineOmitGigData)
+        assertEquals(emptyList<String>(), edited.gigDataMissingInItemLine)
     }
 
     /** [REQ-006](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-006) */
@@ -304,7 +304,7 @@ class InvoiceFormStateTest {
         val form = EMPTY_FORM.afterStartPicked(START)
 
         // Assert
-        assertFalse(form.doesItemLineOmitGigData)
+        assertEquals(emptyList<String>(), form.gigDataMissingInItemLine)
     }
 
     /** [REQ-006](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-006) */

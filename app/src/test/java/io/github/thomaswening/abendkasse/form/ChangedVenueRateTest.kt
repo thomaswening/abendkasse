@@ -6,10 +6,6 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** A form charged at the 50,00 EUR an hour of [HALLE_NORD], whose rate is 60,00 EUR by now. */
-private val FORM_WITH_CHANGED_RATE =
-    COMPLETE_FORM.afterVenuePicked(HALLE_NORD).copy(venue = VenueChoice.Known(HALLE_NORD.copy(hourlyRateCents = 6_000)))
-
 /** Tests of a venue's rate that changed while a draft waited ([REQ-053](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-053)). */
 class ChangedVenueRateTest {
 

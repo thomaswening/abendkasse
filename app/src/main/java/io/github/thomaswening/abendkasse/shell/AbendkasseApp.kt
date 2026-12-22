@@ -289,9 +289,9 @@ private fun ProfileScreens(
                     destination = shown.copy(form = changed)
                     transfer.scope.launch { shown.draft.keep(changed) }
                 },
-                onGenerate = {
+                onGenerate = { checked ->
                     transfer.scope.launch {
-                        val pending = pendingSaveOf(shown.copy(form = form), profile, data.issuedNumbers, files.documents)
+                        val pending = pendingSaveOf(shown.copy(form = checked), profile, data.issuedNumbers, files.documents)
                         // Without the preview, the save dialog follows the button at once ([REQ-047](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-047)).
                         if (profile.switches.isPreviewOn) {
                             destination = Destination.Preview(pending, files.documents.pageOf(pending.pdf))

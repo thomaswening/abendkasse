@@ -55,6 +55,14 @@ private val VERSION_1_ROWS = listOf(
          'SMALL_BUSINESS', 32500, 0, 0)""",
 )
 
+/** A draft as version 2 wrote it, whose form had one screen, added to [VERSION_1_ROWS]. It never changes either. */
+private val VERSION_2_ROWS = VERSION_1_ROWS +
+    """INSERT INTO drafts (id, editedAtMillis, venueId, venueName, venueCity, clientId, eventName, gigDate, isGigDatePicked,
+         start, `end`, editedItemLine, editedItemLineBasis, pickedInvoiceDate, typedNumber, client_name, client_street,
+         client_postalCode, client_city, fee_kind, fee_flatText, fee_rateText, fee_isKeepingRate, fee_prefilledRateCents)
+       VALUES (1, 1797638400000, NULL, '', '', NULL, 'Winter Night', '2026-12-19', 1,
+         '22:00', NULL, NULL, NULL, NULL, NULL, '', '', '', '', 'HOURLY', '', '50,00', 0, 5000)"""
+
 /** The invoice of [VERSION_1_ROWS], as the current version must read it. */
 private val VERSION_1_INVOICE = StoredInvoice(
     invoice = Invoice(
@@ -121,7 +129,7 @@ class AbendkasseDatabaseTest {
     @Test
     fun `a database of version 1 still opens with its invoice`() = runTest {
         // Arrange
-        writeVersion1Database()
+        writeDatabase(version = 1, VERSION_1_ROWS)
 
         // Act
         val stored = InvoiceArchive(openCurrentVersion()).invoice(InvoiceNumber(2026, 3))
@@ -134,7 +142,7 @@ class AbendkasseDatabaseTest {
     @Test
     fun `a database of version 1 still counts on from its highest number`() = runTest {
         // Arrange
-        writeVersion1Database()
+        writeDatabase(version = 1, VERSION_1_ROWS)
 
         // Act
         val next = InvoiceArchive(openCurrentVersion()).nextNumber(LocalDate.of(2026, 11, 2))
@@ -147,7 +155,7 @@ class AbendkasseDatabaseTest {
     @Test
     fun `a database of version 1 still opens with its venue and client`() = runTest {
         // Arrange
-        writeVersion1Database()
+        writeDatabase(version = 1, VERSION_1_ROWS)
         val database = openCurrentVersion()
 
         // Act
@@ -161,7 +169,7 @@ class AbendkasseDatabaseTest {
     @Test
     fun `a database of version 1 takes a draft for its venue`() = runTest {
         // Arrange
-        writeVersion1Database()
+        writeDatabase(version = 1, VERSION_1_ROWS)
         val drafts = Drafts(openCurrentVersion())
         val content = draftOf("Winter Night").copy(venueId = 1, clientId = 1)
 
@@ -172,13 +180,39 @@ class AbendkasseDatabaseTest {
         assertEquals(content, drafts.content(id))
     }
 
+    /** [REQ-051](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-051), [REQ-052](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-052), [REQ-041](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-041) */
+    @Test
+    fun `a draft of version 2 opens unchanged, at part 1 with no note confirmed`() = runTest {
+        // Arrange
+        writeDatabase(version = 2, VERSION_2_ROWS)
+
+        // Act
+        val draft = Drafts(openCurrentVersion()).content(1)
+
+        // Assert
+        assertEquals(draftOf("Winter Night"), draft)
+    }
+
+    /** [REQ-030](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-030), [REQ-041](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-041) */
+    @Test
+    fun `a database of version 2 still opens with its invoice`() = runTest {
+        // Arrange
+        writeDatabase(version = 2, VERSION_2_ROWS)
+
+        // Act
+        val stored = InvoiceArchive(openCurrentVersion()).invoice(InvoiceNumber(2026, 3))
+
+        // Assert
+        assertEquals(VERSION_1_INVOICE, stored)
+    }
+
     private val openDatabases = mutableListOf<AbendkasseDatabase>()
 
     @After
     fun closeDatabases() = openDatabases.forEach(AbendkasseDatabase::close)
 
-    private fun writeVersion1Database() {
-        helper.createDatabase(1).use { connection -> VERSION_1_ROWS.forEach(connection::execSQL) }
+    private fun writeDatabase(version: Int, rows: List<String>) {
+        helper.createDatabase(version).use { connection -> rows.forEach(connection::execSQL) }
     }
 
     /** The test database opened as the app opens its own: current version, every migration. */

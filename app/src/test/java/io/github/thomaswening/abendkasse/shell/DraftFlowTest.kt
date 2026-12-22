@@ -18,6 +18,7 @@ import com.github.takahirom.roborazzi.RobolectricDeviceQualifiers
 import com.github.takahirom.roborazzi.captureRoboImage
 import io.github.thomaswening.abendkasse.backup.StoredData
 import io.github.thomaswening.abendkasse.database.Drafts
+import io.github.thomaswening.abendkasse.database.FormPart
 import io.github.thomaswening.abendkasse.database.InvoiceArchive
 import io.github.thomaswening.abendkasse.database.KnownVenues
 import io.github.thomaswening.abendkasse.database.STORED_FLAT_INVOICE
@@ -32,11 +33,12 @@ import io.github.thomaswening.abendkasse.saving.OWN_COPIES_FOLDER
 import io.github.thomaswening.abendkasse.saving.OwnCopies
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
-import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.ExternalResource
 import org.junit.rules.TemporaryFolder
+import org.junit.rules.TestRule
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
@@ -68,10 +70,16 @@ private const val WINTER_NIGHT_ROW = "Winter Night · 20.09.2026"
 @Config(qualifiers = RobolectricDeviceQualifiers.Pixel7)
 class DraftFlowTest {
 
-    @get:Rule
+    /** The outermost rule: the database closes once the app is off the screen and no longer reads it. */
+    @get:Rule(order = 0)
+    val closingDatabase: TestRule = object : ExternalResource() {
+        override fun after() = database.close()
+    }
+
+    @get:Rule(order = 1)
     val composeRule = createComposeRule()
 
-    @get:Rule
+    @get:Rule(order = 1)
     val folder = TemporaryFolder()
 
     private val database = emptyDatabase()
@@ -80,9 +88,6 @@ class DraftFlowTest {
 
     /** Raised to show the app anew, with nothing but what the phone stored. */
     private var startCount by mutableStateOf(1)
-
-    @After
-    fun closeDatabase() = database.close()
 
     /** [REQ-051](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-051) */
     @Test
@@ -146,6 +151,20 @@ class DraftFlowTest {
         waitForText("Winter Night")
     }
 
+    /** [REQ-052](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-052), [REQ-051](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-051) */
+    @Test
+    fun `a draft left at part 2 opens at part 2`() {
+        // Arrange
+        storeDraft("Winter Night", FormPart.INVOICE)
+        showApp()
+
+        // Act
+        tapRow()
+
+        // Assert
+        waitForText("2 von 2: Rechnung")
+    }
+
     /** [REQ-052](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-052) */
     @Test
     fun `Neue Rechnung starts a new invoice next to a draft`() {
@@ -166,7 +185,7 @@ class DraftFlowTest {
     @Test
     fun `a draft opened on a later day is dated that day and proposes the next free number`() {
         // Arrange
-        storeDraft("Winter Night")
+        storeDraft("Winter Night", FormPart.INVOICE)
         showApp()
         issueInvoice()
         today = TODAY.plusDays(3)
@@ -288,9 +307,9 @@ class DraftFlowTest {
 
     private fun leaveForm() = composeRule.onNodeWithContentDescription("Zurück").performClick()
 
-    /** Stores a draft with only the event [name], as the form left it on the evening of [TODAY]. */
-    private fun storeDraft(name: String) = runBlocking {
-        drafts.keep(null, formOpenedAt(TODAY.atTime(21, 0)).afterEventNameTyped(name).toDraftContent())
+    /** Stores a draft with only the event [name], as the form left it at [part] on the evening of [TODAY]. */
+    private fun storeDraft(name: String, part: FormPart = FormPart.GIG) = runBlocking {
+        drafts.keep(null, formOpenedAt(TODAY.atTime(21, 0)).afterEventNameTyped(name).at(part).toDraftContent())
     }
 
     private fun deleteFromRow() {

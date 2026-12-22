@@ -1,5 +1,6 @@
 package io.github.thomaswening.abendkasse.form
 
+import io.github.thomaswening.abendkasse.database.FormPart
 import io.github.thomaswening.abendkasse.database.KnownClient
 import io.github.thomaswening.abendkasse.database.KnownVenue
 import io.github.thomaswening.abendkasse.invoice.Fee
@@ -31,19 +32,25 @@ internal const val MISSING_VALUE_MARK = "\u2026"
 internal sealed interface VenueChoice {
     val name: String
     val city: String
+    val clientName: String
 
     data class Known(val venue: KnownVenue) : VenueChoice {
         override val name: String
             get() = venue.name
         override val city: String
             get() = venue.city
+        override val clientName: String
+            get() = venue.client.client.name
     }
 
     data class New(
         override val name: String = "",
         override val city: String = "",
         val client: ClientChoice = ClientChoice.New(),
-    ) : VenueChoice
+    ) : VenueChoice {
+        override val clientName: String
+            get() = client.name
+    }
 }
 
 /** The client of a new venue: one abendkasse knows, or a new one with name and address. */
@@ -92,8 +99,10 @@ internal sealed interface ItemLineChoice {
  * Each change is a member that returns the next state. [template] is the profile's item line template.
  * [typedNumber] is null while the form proposes the number
  * ([REQ-038](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-038)).
- * [isShowingAllProblems] turns true on the first tap of the button that generates, so that empty fields are named
- * only from then on ([REQ-016](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-016)).
+ * [part] is the screen shown. Its button adds it to [checkedParts], so that empty fields are named only from then on;
+ * [isGenerateTapped] turns true on the first tap of "Rechnung erstellen", from which on a date in the future is refused
+ * ([REQ-016](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-016)).
+ * [confirmedNotes] are the notes the performer has confirmed, as [askedNotes] writes them.
  * [isGigDatePicked] and [isInvoiceDatePicked] tell a date the performer picked from a default
  * ([REQ-053](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-053)).
  */
@@ -108,16 +117,22 @@ internal data class InvoiceFormState(
     val itemLineChoice: ItemLineChoice = ItemLineChoice.FromTemplate,
     val fee: FeeInput = FeeInput(),
     val typedNumber: String? = null,
-    val isShowingAllProblems: Boolean = false,
     val isGigDatePicked: Boolean = false,
     val isInvoiceDatePicked: Boolean = false,
+    val part: FormPart = FormPart.GIG,
+    val checkedParts: Set<FormPart> = emptySet(),
+    val isGenerateTapped: Boolean = false,
+    val confirmedNotes: Set<String> = emptySet(),
 ) {
     /**
      * Whether the performer has entered anything, so that there is a draft to keep
      * ([REQ-051](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-051)).
      */
     val hasEntries: Boolean
-        get() = copy(isShowingAllProblems = false) != InvoiceFormState(template, gigDate, invoiceDate)
+        get() {
+            val entries = copy(part = FormPart.GIG, checkedParts = emptySet(), isGenerateTapped = false, confirmedNotes = emptySet())
+            return entries != InvoiceFormState(template, gigDate, invoiceDate)
+        }
 
     /** The item line as the template builds it from the gig data, with [MISSING_VALUE_MARK] for what is missing. */
     val templateLine: String
@@ -138,13 +153,14 @@ internal data class InvoiceFormState(
         }
 
     /**
-     * Whether the performer's own item line leaves out the gig date, or a start or end time that is set. A hint,
-     * not a refusal: a set split in two names other times on purpose. Decided by Thomas, 19 December 2026.
+     * The gig date and the set start or end times that the performer's own item line leaves out, as it would write
+     * them. A hint, not a refusal: a set split in two names other times on purpose. Decided by Thomas,
+     * 19 December 2026.
      */
-    val doesItemLineOmitGigData: Boolean
+    val gigDataMissingInItemLine: List<String>
         get() = when (val choice = itemLineChoice) {
-            ItemLineChoice.FromTemplate -> false
-            is ItemLineChoice.Edited -> gigDataTexts().any { text -> text !in choice.text }
+            ItemLineChoice.FromTemplate -> emptyList()
+            is ItemLineChoice.Edited -> gigDataTexts().filter { text -> text !in choice.text }
         }
 
     /**
@@ -250,8 +266,17 @@ internal data class InvoiceFormState(
     /** The performer overwrote the proposed number with [text]. */
     fun afterNumberTyped(text: String): InvoiceFormState = copy(typedNumber = text)
 
+    /** The form at [shown], the screen the performer goes to. */
+    fun at(shown: FormPart): InvoiceFormState = copy(part = shown)
+
+    /** The performer opened the screen for the new venue from part 1; its empty fields are not named before its button. */
+    fun afterNewVenueOpened(): InvoiceFormState = copy(part = FormPart.NEW_VENUE, checkedParts = checkedParts - FormPart.NEW_VENUE)
+
+    /** The button of the part shown was tapped: from now on its empty fields are named. */
+    fun afterPartChecked(): InvoiceFormState = copy(checkedParts = checkedParts + part)
+
     /** The performer tapped the button that generates: from now on every problem shows below its field. */
-    fun afterGenerateTapped(): InvoiceFormState = copy(isShowingAllProblems = true)
+    fun afterGenerateTapped(): InvoiceFormState = copy(checkedParts = FormPart.entries.toSet(), isGenerateTapped = true)
 
     /** The number the field shows: the one typed, or else the next one for the invoice date's year. */
     fun number(issued: IssuedNumbers): String = typedNumber ?: issued.next(invoiceDate).toString()
