@@ -138,7 +138,7 @@ WHEN the edited item line does not contain the gig date, or a start or end time 
 This note SHALL be part of the question before generating ([REQ-016](#req-016)).
 
 - **Example:** the default template produces "DJ-Tätigkeit am 19.09.2026, von 23:00 Uhr bis 20.09.2026 um 01:00 Uhr, „Example Night“, Club Example, Hamburg".
-  Edited to "DJ-Tätigkeit am 19.09.2026, von 23:07 Uhr …" while the start field holds 23:00, the line gets the note "Die Zeile nennt nicht das Datum oder die Zeiten aus den Feldern darüber."
+  Edited to "DJ-Tätigkeit am 19.09.2026, von 23:07 Uhr …" while the start field holds 23:00, the line gets the note "Die Zeile nennt nicht das Datum oder die Zeiten des Auftritts."
   Generating then first asks "Rechnung trotzdem erstellen?".
 - **Rationale:** this is the reference invoice's wording.
   It states the date of the service ([REQ-005](#req-005) (f)) without a separate field.
