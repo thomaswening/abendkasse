@@ -52,6 +52,12 @@ Example: a performer keeping a private client's address for an invoice may do so
 - See also: [profile](#profile)
 - Defined in: [requirements.md](requirements.md#gig-data)
 
+<a id="invoice-draft"></a>**invoice draft** (*Entwurf*) *(project)*: an invoice that is started and not yet saved as a PDF.
+It has no [invoice number](#invoice-number) of its own.
+Example: last night's gig with the fee still missing.
+
+- Defined in: [requirements.md](requirements.md#invoice-draft)
+
 <a id="invoice-number"></a>**invoice number** *(project)*: the number that identifies an invoice uniquely for the performer.
 The year of the invoice date and a counter that starts again each year.
 Example: `2026-003`.

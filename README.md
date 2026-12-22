@@ -17,15 +17,18 @@ No app store, no account, no server: abendkasse has no permission to use the int
 
 ## Status
 
-Being built, not usable yet.
-The app installs and shows its start screen; the invoice itself comes next ([roadmap](docs/roadmap.md)).
-The [first release](docs/glossary.md#first-release) serves one German [performer](docs/glossary.md#performer) under the [small-business rule](docs/glossary.md#small-business-rule) (§19 UStG): its author, a DJ.
+Being built, not released yet.
+A test build already takes the [performer](docs/glossary.md#performer)'s details once, turns a gig into an invoice PDF, saves it where you choose and lists it.
+The email step is still missing ([where the project stands](docs/roadmap.md#where-the-project-stands)).
+The [first release](docs/glossary.md#first-release) serves one German performer under the [small-business rule](docs/glossary.md#small-business-rule) (§19 UStG): its author, a DJ.
 It will be published as a signed [APK](docs/glossary.md#apk) on the GitHub releases page.
 
 - [Requirements](docs/requirements.md): what the first release must do, and the decisions still open.
 - [Roadmap](docs/roadmap.md): the order in which the first release is built, phase by phase.
 - [Glossary](docs/glossary.md): the terms these documents use.
 - [Development](docs/development.md): how to build and test the app, and what each CI check wants.
+
+This project is worked in client mode: its author decides the requirements and checks the behaviour, Claude writes the code. <!-- glossary-ignore: client -->
 
 abendkasse is not tax advice.
 You are responsible for the correctness of your invoices.

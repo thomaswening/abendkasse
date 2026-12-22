@@ -1,5 +1,5 @@
 # abendkasse: Implementation Roadmap
-Draft | 21 December 2026 | Based on [requirements](requirements.md) v0.29
+Draft | 22 December 2026 | Based on [requirements](requirements.md) v0.30
 
 This roadmap says in which order the [first release](glossary.md#first-release) is built.
 Each phase is split into slices.
@@ -19,18 +19,19 @@ How the app is built is decided in [ADR-0002](adr/0002-native-android-app-struct
 
 ## Where the project stands
 
-Updated after each completed slice. As of 21 December 2026:
+Updated after each completed slice, in that slice's own pull request.
+As of 22 December 2026:
 
 | Phase | State | Finished |
 |---|---|---|
 | [0: Foundations](#phase-0-foundations) | done | 17 December 2026 |
 | [1: Invoice PDF](#phase-1-invoice-pdf) | done | 17 December 2026 |
 | [2: Profile and stored data](#phase-2-profile-and-stored-data) | done | 19 December 2026 |
-| [3: Invoice flow](#phase-3-invoice-flow) | in progress: 3.1 the form, 3.2 number and fee, and 3.3 preview and save done; 3.4 email and shortcuts left | |
+| [3: Invoice flow](#phase-3-invoice-flow) | in progress: 3.1 the form, 3.2 number and fee, and 3.3 preview and save done; 3.4 drafts, 3.5 the form in two parts, and 3.6 email and shortcuts left | |
 | [4: List, correction and Word export](#phase-4-list-correction-and-word-export) | not started | |
 | [5: Signed release](#phase-5-signed-release) | not started | |
 
-Next: slice 3.4, email and shortcuts ([REQ-022](requirements.md#req-022), [REQ-023](requirements.md#req-023), [REQ-015](requirements.md#req-015), [REQ-046](requirements.md#req-046)).
+Next: slice 3.4, drafts ([REQ-050](requirements.md#req-050), [REQ-051](requirements.md#req-051), [REQ-052](requirements.md#req-052), [REQ-053](requirements.md#req-053)).
 
 ```mermaid
 flowchart LR
@@ -50,14 +51,19 @@ flowchart LR
 Thomas reviews the behaviour of each slice, not its code.
 Every slice's pull request opens with a demo report:
 
-1. **Requirements delivered**, each with the screenshots of the screens it changes and, where it touches the invoice, the generated PDF as a picture.
+1. **Test build:** the direct link to the [APK](glossary.md#apk) of the newest commit.
+   CI writes this section at the top of the description and keeps it current ([development notes](development.md#test-build-link)).
+2. **Smoke test:** which build to install, then five to ten numbered steps for the phone, each with the result Thomas should see.
+   The steps cover what the slice changed and the two or three edge cases a user is most likely to hit, with invented data.
+   This is Thomas's main check of the behaviour.
+   A step he finds wrong is fixed in the next review round.
+   A gap he finds gets a step of its own.
+3. **Requirements delivered**, each with the screenshots of the screens it changes and, where it touches the invoice, the generated PDF as a picture.
    CI renders both on the build machine: the screens with [Roborazzi](glossary.md#roborazzi), the PDF from invented data.
-2. **Try it:** where to download the [APK](glossary.md#apk) from the CI run and the few taps that show the slice on the phone.
-   Trying it is optional; the pictures are the demo.
-3. **What CI verified:** the checks and the tests that ran, named by requirement.
-4. **What was not verified:** what only a phone or a person can check, for example how Gmail shows the attachment.
-5. **What Claude decided alone:** details below the level of the requirements, such as a label or the order of fields.
-6. **What needs Thomas:** a question, a decision or an action, such as generating the signing key.
+4. **What CI verified:** the checks and the tests that ran, named by requirement.
+5. **What was not verified:** what only a phone or a person can check, for example how Gmail shows the attachment.
+6. **What Claude decided alone:** details below the level of the requirements, such as a label or the order of fields, as a list Thomas can veto.
+7. **What needs Thomas:** a question, a decision or an action, such as generating the signing key.
 
 Every code file of a slice is in the **skip** tier of the attention table: CI vouches for it.
 The demo report, and any change to a document under `docs/`, is what Thomas reads.
@@ -71,7 +77,7 @@ flowchart TD
   ci -- "no" --> fix["Claude fixes the build or the tests"]
   fix --> ci
   ci -- "yes" --> report["Pull request opens with the demo report"]
-  report --> demo["Thomas reads the demo:<br/>screenshots, PDF, optionally the APK"]
+  report --> demo["Thomas installs the test build,<br/>runs the smoke test and reads the demo"]
   demo --> ok{"Demo OK?"}
   ok -- "yes" --> merge["Thomas merges"]
   merge --> next
@@ -157,14 +163,20 @@ The list on the start screen shows the new invoice in this phase already, becaus
 Opening an entry comes in Phase 4.
 The button that generates comes with the input checks in slice 3.2, so that the checks have their trigger; slice 3.3 adds what follows it (decided by Thomas, 19 December 2026).
 
+After trying slice 3.3, Thomas added the drafts and the form in two parts, and put both before the email step (22 December 2026).
+Drafts come first because losing input is unacceptable to him.
+The form is split before the email step, so that the field for the client's email address is built once, in its final place.
+
 | Slice | Delivers | Requirements | What Thomas sees |
 |---|---|---|---|
 | 3.1 The form | Venue field with known venues, most recent first; city and client fields for a new venue; event name, date and times with their defaults; the item line, editable by tapping it; the invoice date. | [REQ-014](requirements.md#req-014), [REQ-011](requirements.md#req-011) (new venue), [REQ-013](requirements.md#req-013), [REQ-015](requirements.md#req-015) (date), [REQ-006](requirements.md#req-006) (editing) | Screenshots of the form empty, with a known venue and with a new venue |
 | 3.2 Number and fee | The number field, checked while typing; flat fee or hourly rate with the calculated fee and the "keep for this venue" box; the button "Rechnung erstellen" with the input checks and the question for an item line that leaves out the gig data. Until 3.3, a passed check ends with a note that the preview and saving come next. | [REQ-038](requirements.md#req-038), [REQ-048](requirements.md#req-048) (form), [REQ-016](requirements.md#req-016), [REQ-006](requirements.md#req-006) (question) | Screenshots of each error message under its field |
 | 3.3 Preview and save | The button of 3.2 leads on: the preview while its switch is on; Android's save dialog with the proposed file name; abendkasse's own copy; a cancelled save uses no number; the retention notice on the first save; the new invoice in the list. | [REQ-047](requirements.md#req-047), [REQ-019](requirements.md#req-019), [REQ-020](requirements.md#req-020), [REQ-021](requirements.md#req-021) (notice), [REQ-033](requirements.md#req-033) (rows), [REQ-027](requirements.md#req-027) | Screenshots of the preview and the list; the try-it path to save a test invoice into a Drive folder |
-| 3.4 Email and shortcuts | Android's email step with recipient, subject, body and the PDF attached; the client's email address; pre-filling from the last invoice per venue by switch; "Neue Rechnung" on a long press of the app icon. | [REQ-022](requirements.md#req-022), [REQ-023](requirements.md#req-023), [REQ-015](requirements.md#req-015) (pre-fill), [REQ-046](requirements.md#req-046) (shortcut), [REQ-001](requirements.md#req-001) | The try-it path from the gig data to an open Gmail draft, sent to Thomas himself |
+| 3.4 Drafts | Every entry kept at once; the section "Entwürfe" on the start screen; deleting with undo; leaving the form without a question; a gig in the future prepared as a draft; the number, date and rate of a draft finished later; drafts in the backup, the export and "Alle Daten löschen". | [REQ-051](requirements.md#req-051), [REQ-052](requirements.md#req-052), [REQ-053](requirements.md#req-053), [REQ-050](requirements.md#req-050), [REQ-025](requirements.md#req-025) (drafts), [REQ-041](requirements.md#req-041) (drafts), [REQ-042](requirements.md#req-042) (drafts) | Screenshots of the start screen with drafts and of a changed rate; the smoke test closes abendkasse in the middle of an invoice and finds everything again |
+| 3.5 Form in two parts | Part 1 for the gig, part 2 for the invoice, a screen of its own for a new venue; "Weiter" checks part 1; one question that lists all notes after "Rechnung erstellen". | [REQ-014](requirements.md#req-014) (two parts), [REQ-016](requirements.md#req-016) ("Weiter", question), [REQ-006](requirements.md#req-006) (question), [REQ-052](requirements.md#req-052) (a draft opens at the part where it was left), [REQ-053](requirements.md#req-053) (changed rate in the question) | Screenshots of both parts, of the screen for a new venue and of the question with several notes |
+| 3.6 Email and shortcuts | Android's email step with recipient, subject, body and the PDF attached; the client's email address, on the screen for a new venue; pre-filling from the last invoice per venue by switch; "Neue Rechnung" on a long press of the app icon. | [REQ-022](requirements.md#req-022), [REQ-023](requirements.md#req-023), [REQ-015](requirements.md#req-015) (pre-fill), [REQ-046](requirements.md#req-046) (shortcut), [REQ-001](requirements.md#req-001) | The try-it path from the gig data to an open Gmail draft, sent to Thomas himself |
 
-- Requirements: [REQ-001](requirements.md#req-001), [REQ-006](requirements.md#req-006), [REQ-011](requirements.md#req-011), [REQ-013](requirements.md#req-013) to [REQ-016](requirements.md#req-016), [REQ-019](requirements.md#req-019) to [REQ-023](requirements.md#req-023), [REQ-027](requirements.md#req-027), [REQ-033](requirements.md#req-033), [REQ-038](requirements.md#req-038), [REQ-046](requirements.md#req-046) to [REQ-048](requirements.md#req-048)
+- Requirements: [REQ-001](requirements.md#req-001), [REQ-006](requirements.md#req-006), [REQ-011](requirements.md#req-011), [REQ-013](requirements.md#req-013) to [REQ-016](requirements.md#req-016), [REQ-019](requirements.md#req-019) to [REQ-023](requirements.md#req-023), [REQ-027](requirements.md#req-027), [REQ-033](requirements.md#req-033), [REQ-038](requirements.md#req-038), [REQ-046](requirements.md#req-046) to [REQ-048](requirements.md#req-048), [REQ-050](requirements.md#req-050) to [REQ-053](requirements.md#req-053); for drafts also [REQ-025](requirements.md#req-025), [REQ-041](requirements.md#req-041), [REQ-042](requirements.md#req-042)
 - Resolves: nothing
 - Needs: nothing
 
@@ -178,7 +190,7 @@ Editing and deleting venues and clients sit here because they need the list and 
 | 4.1 Opening an invoice | Tapping an entry opens its PDF from abendkasse's own copy, with "send again" and "save again" below it. | [REQ-033](requirements.md#req-033) | Screenshots of an opened invoice and its actions |
 | 4.2 Correcting the latest invoice | Correct and regenerate the most recent invoice, under the same number by default or under the next one. | [REQ-039](requirements.md#req-039) | The PDF before and after a correction; the list in both cases |
 | 4.3 Word export | The `.docx` filled from the template, saved through the save dialog. | [REQ-043](requirements.md#req-043) | The Word file next to the PDF of the same invented invoice; the try-it path to open it in Word on the laptop |
-| 4.4 Venues and clients | Editing a venue (name, city, client, hourly rate) and a client (name, address, email); deleting either while their invoices stay in the list. | [REQ-011](requirements.md#req-011) (editing), [REQ-042](requirements.md#req-042) (deleting) | Screenshots of the edit screens; the list after deleting a venue |
+| 4.4 Venues and clients | Editing a venue (name, city, client, hourly rate) and a client (name, address, email); deleting either while their invoices stay in the list and open drafts keep their last details. | [REQ-011](requirements.md#req-011) (editing), [REQ-042](requirements.md#req-042) (deleting), [REQ-053](requirements.md#req-053) (edited or deleted venue) | Screenshots of the edit screens; the list after deleting a venue |
 
 - Requirements: [REQ-011](requirements.md#req-011), [REQ-033](requirements.md#req-033), [REQ-039](requirements.md#req-039), [REQ-042](requirements.md#req-042), [REQ-043](requirements.md#req-043)
 - Resolves: nothing
@@ -206,6 +218,7 @@ Before this phase, Thomas generates abendkasse's signing key and backs it up, as
 v0.1.0 is the first signed release, published on the GitHub releases page with Thomas's approval.
 It covers sections 1 to 9 of the requirements for Thomas's case: one DJ under the [small-business rule](glossary.md#small-business-rule) ([REQ-002](requirements.md#req-002)).
 Thomas installs it and makes his own invoices with it from then on, instead of his Word template.
+Its logo and app icon are done, made with the `logo-design` skill ([pull request #31](https://github.com/thomaswening/abendkasse/pull/31), 19 December 2026).
 
 Not in it: everything [REQ-004](requirements.md#req-004) leaves out and section 10 lists, such as search, VAT, a rounding rule for hourly fees or a fixed Drive folder.
 
