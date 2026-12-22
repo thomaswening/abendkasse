@@ -49,6 +49,8 @@ internal fun draftOf(eventName: String): DraftContent = DraftContent(
     editedItemLineBasis = null,
     pickedInvoiceDate = null,
     typedNumber = null,
+    part = FormPart.GIG,
+    confirmedNotes = emptyList(),
 )
 
 /** An empty database in memory, gone when the test ends. */

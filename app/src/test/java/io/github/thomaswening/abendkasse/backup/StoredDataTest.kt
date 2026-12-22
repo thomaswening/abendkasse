@@ -3,6 +3,7 @@ package io.github.thomaswening.abendkasse.backup
 import io.github.thomaswening.abendkasse.database.AbendkasseDatabase
 import io.github.thomaswening.abendkasse.database.Drafts
 import io.github.thomaswening.abendkasse.database.INVENTED_CLIENT_ROW
+import io.github.thomaswening.abendkasse.database.FormPart
 import io.github.thomaswening.abendkasse.database.InvoiceArchive
 import io.github.thomaswening.abendkasse.database.STORED_FLAT_INVOICE
 import io.github.thomaswening.abendkasse.database.STORED_HOURLY_INVOICE
@@ -18,8 +19,10 @@ import io.github.thomaswening.abendkasse.profile.ProfileStore
 import io.github.thomaswening.abendkasse.profile.inMemoryProfileStore
 import kotlinx.coroutines.flow.first
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.coroutines.test.runTest
 import org.junit.After
@@ -322,6 +325,36 @@ class StoredDataTest {
         assertEquals(ImportResult.Imported, result)
     }
 
+    /** [REQ-041](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-041), [REQ-052](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-052) */
+    @Test
+    fun `an export of version 2, whose drafts have no part, is taken over with its drafts at part 1`() = runTest {
+        // Arrange
+        oldPhone.fillWithInventedData()
+        val version2 = asVersion2(oldPhone.storedData.export(EXPORT_DAY))
+
+        // Act
+        val result = newPhone.storedData.import(version2, replacesProfile = false)
+
+        // Assert
+        assertEquals(ImportResult.Imported, result)
+        assertEquals(listOf(FormPart.GIG, FormPart.GIG), newPhone.database.drafts().all().map { draft -> draft.content.part })
+    }
+
+    /** [REQ-025](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-025), [REQ-052](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-052) */
+    @Test
+    fun `an export brings back the part a draft was left in and its confirmed notes`() = runTest {
+        // Arrange
+        val left = draftOf("Winter Night").copy(part = FormPart.INVOICE, confirmedNotes = listOf("LONG_GIG: PT23H"))
+        oldPhone.profileStore.save(INVENTED_PROFILE)
+        Drafts(oldPhone.database).keep(null, left)
+
+        // Act
+        newPhone.storedData.import(oldPhone.storedData.export(EXPORT_DAY), replacesProfile = false)
+
+        // Assert
+        assertEquals(listOf(left), newPhone.database.drafts().all().map { draft -> draft.content })
+    }
+
     /** [REQ-041](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-041) */
     @Test
     fun `an export of a later version that holds something new is refused as such`() = runTest {
@@ -404,6 +437,13 @@ private fun changed(text: String, change: (ExportFile) -> ExportFile): String =
 private fun asVersion1(text: String): String {
     val file = Json.parseToJsonElement(text).jsonObject
     return JsonObject(file - "drafts" + ("version" to JsonPrimitive(1))).toString()
+}
+
+/** The export file [text] as version 2 wrote it, when the form had one screen. */
+private fun asVersion2(text: String): String {
+    val file = Json.parseToJsonElement(text).jsonObject
+    val drafts = file.getValue("drafts").jsonArray.map { draft -> JsonObject(draft.jsonObject - "part" - "confirmedNotes") }
+    return JsonObject(file + ("drafts" to JsonArray(drafts)) + ("version" to JsonPrimitive(2))).toString()
 }
 
 /** [this] invoice under [number], keeping its own invoice date, which lies in 2026 like the number. */

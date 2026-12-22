@@ -130,9 +130,16 @@
     <string name="form_delete_draft">Entwurf löschen</string>
     <string name="form_back">Zurück</string>
     <string name="form_venue">Veranstaltungsort</string>
-    <string name="form_venue_known">%1$s · Rechnung an %2$s</string>
-    <string name="form_new_venue_heading">Neuer Veranstaltungsort</string>
-    <string name="form_new_venue_intro">abendkasse merkt sich den Ort und an wen die Rechnung geht.</string>
+    <string name="form_venue_details">%1$s · Rechnung an %2$s</string>
+    <string name="form_part_gig">1 von 2: Auftritt</string>
+    <string name="form_part_invoice">2 von 2: Rechnung</string>
+    <string name="form_next">Weiter</string>
+    <string name="form_new_venue_incomplete">Neuer Ort: Stadt und Rechnungsadresse fehlen noch.</string>
+    <string name="form_new_venue_enter">Stadt und Rechnungsadresse eingeben</string>
+    <string name="form_new_venue_change">Stadt und Rechnungsadresse ändern</string>
+    <string name="form_new_venue_title">Neuer Veranstaltungsort</string>
+    <string name="form_new_venue_intro">abendkasse merkt sich zu „%1$s“ die Stadt und an wen die Rechnung geht.</string>
+    <string name="form_new_venue_done">Übernehmen</string>
     <string name="form_venue_city">Stadt des Veranstaltungsorts</string>
     <string name="form_client">Rechnung an (Firma oder Name)</string>
     <string name="form_client_known">%1$s, %2$s %3$s</string>
@@ -147,7 +154,7 @@
     <string name="form_item_line">Positionszeile auf der Rechnung</string>
     <string name="form_item_line_hint">Tippe darauf, um sie nur für diese Rechnung zu ändern.</string>
     <string name="form_item_line_edited">Nur für diese Rechnung geändert.</string>
-    <string name="form_item_line_omits_gig_data">Die Zeile nennt nicht das Datum oder die Zeiten aus den Feldern darüber.</string>
+    <string name="form_item_line_omits_gig_data">Die Zeile nennt nicht das Datum oder die Zeiten des Auftritts.</string>
     <string name="form_item_line_outdated">Die Zeile passt nicht mehr zu Datum, Zeiten oder Ort.</string>
     <string name="form_item_line_rebuild">Neu aus den Angaben</string>
     <string name="form_invoice_date">Rechnungsdatum</string>
@@ -169,10 +176,13 @@
     <string name="form_number">Rechnungsnummer</string>
     <string name="form_number_proposed">Die nächste freie Nummer. Du kannst sie überschreiben.</string>
     <string name="form_generate">Rechnung erstellen</string>
-    <string name="form_omits_gig_data_title">Rechnung trotzdem erstellen?</string>
-    <string name="form_omits_gig_data_text">Die Positionszeile nennt nicht das Datum oder die Zeiten aus den Feldern darüber.</string>
-    <string name="form_omits_gig_data_confirm">Trotzdem erstellen</string>
-    <string name="form_omits_gig_data_cancel">Zeile prüfen</string>
+    <!-- The one question about all notes (REQ-016) -->
+    <string name="form_notes_title">Rechnung trotzdem erstellen?</string>
+    <string name="form_notes_item">• %1$s</string>
+    <string name="form_notes_confirm">Trotzdem erstellen</string>
+    <string name="form_notes_check">Prüfen</string>
+    <string name="form_question_no_house_number">Die Straße „%1$s“ hat keine Hausnummer.</string>
+    <string name="form_question_item_line">In der Positionszeile fehlt: %1$s.</string>
     <string name="form_missing_venue">Bitte gib den Veranstaltungsort ein.</string>
     <string name="form_missing_venue_city">Bitte gib die Stadt des Veranstaltungsorts ein.</string>
     <string name="form_missing_client">Bitte gib an, an wen die Rechnung geht.</string>

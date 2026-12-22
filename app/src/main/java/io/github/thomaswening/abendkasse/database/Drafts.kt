@@ -37,6 +37,15 @@ internal class Drafts(private val database: AbendkasseDatabase, private val now:
         return id
     }
 
+    /**
+     * Keeps [content] as the draft [id] at its place in the list: the performer moved between the parts of the form
+     * or confirmed a note, but edited nothing.
+     */
+    suspend fun keepUnedited(id: Long, content: DraftContent) {
+        val stored = database.drafts().draft(id) ?: return
+        database.drafts().update(stored.copy(content = content))
+    }
+
     /** What the draft [id] holds, or null if there is none. */
     suspend fun content(id: Long): DraftContent? = database.drafts().draft(id)?.content
 

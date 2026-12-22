@@ -1,0 +1,621 @@
+{
+  "formatVersion": 1,
+  "database": {
+    "version": 3,
+    "identityHash": "35e71db08ea757fba24b5fc2d3a0eefb",
+    "entities": [
+      {
+        "tableName": "clients",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `name` TEXT NOT NULL, `email` TEXT NOT NULL, `street` TEXT NOT NULL, `postalCode` TEXT NOT NULL, `city` TEXT NOT NULL)",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "name",
+            "columnName": "name",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "email",
+            "columnName": "email",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "address.street",
+            "columnName": "street",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "address.postalCode",
+            "columnName": "postalCode",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "address.city",
+            "columnName": "city",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "id"
+          ]
+        }
+      },
+      {
+        "tableName": "venues",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `name` TEXT NOT NULL, `city` TEXT NOT NULL, `clientId` INTEGER NOT NULL, `hourlyRateCents` INTEGER, FOREIGN KEY(`clientId`) REFERENCES `clients`(`id`) ON UPDATE NO ACTION ON DELETE NO ACTION )",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "name",
+            "columnName": "name",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "city",
+            "columnName": "city",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "clientId",
+            "columnName": "clientId",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "hourlyRateCents",
+            "columnName": "hourlyRateCents",
+            "affinity": "INTEGER"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_venues_clientId",
+            "unique": false,
+            "columnNames": [
+              "clientId"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_venues_clientId` ON `${TABLE_NAME}` (`clientId`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "clients",
+            "onDelete": "NO ACTION",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "clientId"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "issued_numbers",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`year` INTEGER NOT NULL, `sequence` INTEGER NOT NULL, PRIMARY KEY(`year`, `sequence`))",
+        "fields": [
+          {
+            "fieldPath": "year",
+            "columnName": "year",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "sequence",
+            "columnName": "sequence",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "year",
+            "sequence"
+          ]
+        }
+      },
+      {
+        "tableName": "invoices",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`numberYear` INTEGER NOT NULL, `numberSequence` INTEGER NOT NULL, `invoiceDate` TEXT NOT NULL, `serviceDate` TEXT NOT NULL, `venueId` INTEGER, `itemDescription` TEXT NOT NULL, `performer_name` TEXT NOT NULL, `performer_stageName` TEXT NOT NULL, `performer_email` TEXT NOT NULL, `performer_phone` TEXT NOT NULL, `performer_taxIdentifierKind` TEXT NOT NULL, `performer_taxIdentifier` TEXT NOT NULL, `performer_accountHolder` TEXT NOT NULL, `performer_iban` TEXT NOT NULL, `performer_bic` TEXT NOT NULL, `performer_bankName` TEXT NOT NULL, `performer_accountHolderLabel` TEXT NOT NULL, `performer_street` TEXT NOT NULL, `performer_postalCode` TEXT NOT NULL, `performer_city` TEXT NOT NULL, `client_name` TEXT NOT NULL, `client_street` TEXT NOT NULL, `client_postalCode` TEXT NOT NULL, `client_city` TEXT NOT NULL, `gig_eventName` TEXT NOT NULL, `gig_venueName` TEXT NOT NULL, `gig_city` TEXT NOT NULL, `gig_date` TEXT NOT NULL, `gig_start` TEXT NOT NULL, `gig_end` TEXT NOT NULL, `fee_kind` TEXT NOT NULL, `fee_cents` INTEGER NOT NULL, `taxCase` TEXT NOT NULL, `netCents` INTEGER NOT NULL, `vatRatePercent` INTEGER NOT NULL, `vatCents` INTEGER NOT NULL, PRIMARY KEY(`numberYear`, `numberSequence`), FOREIGN KEY(`numberYear`, `numberSequence`) REFERENCES `issued_numbers`(`year`, `sequence`) ON UPDATE NO ACTION ON DELETE NO ACTION , FOREIGN KEY(`venueId`) REFERENCES `venues`(`id`) ON UPDATE NO ACTION ON DELETE SET NULL )",
+        "fields": [
+          {
+            "fieldPath": "numberYear",
+            "columnName": "numberYear",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "numberSequence",
+            "columnName": "numberSequence",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "invoiceDate",
+            "columnName": "invoiceDate",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "serviceDate",
+            "columnName": "serviceDate",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "venueId",
+            "columnName": "venueId",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "itemDescription",
+            "columnName": "itemDescription",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "performer.name",
+            "columnName": "performer_name",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "performer.stageName",
+            "columnName": "performer_stageName",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "performer.email",
+            "columnName": "performer_email",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "performer.phone",
+            "columnName": "performer_phone",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "performer.taxIdentifierKind",
+            "columnName": "performer_taxIdentifierKind",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "performer.taxIdentifier",
+            "columnName": "performer_taxIdentifier",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "performer.accountHolder",
+            "columnName": "performer_accountHolder",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "performer.iban",
+            "columnName": "performer_iban",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "performer.bic",
+            "columnName": "performer_bic",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "performer.bankName",
+            "columnName": "performer_bankName",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "performer.accountHolderLabel",
+            "columnName": "performer_accountHolderLabel",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "performer.address.street",
+            "columnName": "performer_street",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "performer.address.postalCode",
+            "columnName": "performer_postalCode",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "performer.address.city",
+            "columnName": "performer_city",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "client.name",
+            "columnName": "client_name",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "client.address.street",
+            "columnName": "client_street",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "client.address.postalCode",
+            "columnName": "client_postalCode",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "client.address.city",
+            "columnName": "client_city",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "gig.eventName",
+            "columnName": "gig_eventName",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "gig.venueName",
+            "columnName": "gig_venueName",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "gig.city",
+            "columnName": "gig_city",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "gig.date",
+            "columnName": "gig_date",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "gig.start",
+            "columnName": "gig_start",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "gig.end",
+            "columnName": "gig_end",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "fee.kind",
+            "columnName": "fee_kind",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "fee.cents",
+            "columnName": "fee_cents",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "amounts.taxCase",
+            "columnName": "taxCase",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "amounts.netCents",
+            "columnName": "netCents",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "amounts.vatRatePercent",
+            "columnName": "vatRatePercent",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "amounts.vatCents",
+            "columnName": "vatCents",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "numberYear",
+            "numberSequence"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_invoices_venueId",
+            "unique": false,
+            "columnNames": [
+              "venueId"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_invoices_venueId` ON `${TABLE_NAME}` (`venueId`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "issued_numbers",
+            "onDelete": "NO ACTION",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "numberYear",
+              "numberSequence"
+            ],
+            "referencedColumns": [
+              "year",
+              "sequence"
+            ]
+          },
+          {
+            "table": "venues",
+            "onDelete": "SET NULL",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "venueId"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "drafts",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `editedAtMillis` INTEGER NOT NULL, `venueId` INTEGER, `venueName` TEXT NOT NULL, `venueCity` TEXT NOT NULL, `clientId` INTEGER, `eventName` TEXT NOT NULL, `gigDate` TEXT NOT NULL, `isGigDatePicked` INTEGER NOT NULL, `start` TEXT, `end` TEXT, `editedItemLine` TEXT, `editedItemLineBasis` TEXT, `pickedInvoiceDate` TEXT, `typedNumber` TEXT, `part` TEXT NOT NULL DEFAULT 'GIG', `confirmedNotes` TEXT NOT NULL DEFAULT '[]', `client_name` TEXT NOT NULL, `client_street` TEXT NOT NULL, `client_postalCode` TEXT NOT NULL, `client_city` TEXT NOT NULL, `fee_kind` TEXT NOT NULL, `fee_flatText` TEXT NOT NULL, `fee_rateText` TEXT NOT NULL, `fee_isKeepingRate` INTEGER NOT NULL, `fee_prefilledRateCents` INTEGER, FOREIGN KEY(`venueId`) REFERENCES `venues`(`id`) ON UPDATE NO ACTION ON DELETE SET NULL , FOREIGN KEY(`clientId`) REFERENCES `clients`(`id`) ON UPDATE NO ACTION ON DELETE SET NULL )",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "editedAtMillis",
+            "columnName": "editedAtMillis",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "content.venueId",
+            "columnName": "venueId",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "content.venueName",
+            "columnName": "venueName",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "content.venueCity",
+            "columnName": "venueCity",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "content.clientId",
+            "columnName": "clientId",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "content.eventName",
+            "columnName": "eventName",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "content.gigDate",
+            "columnName": "gigDate",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "content.isGigDatePicked",
+            "columnName": "isGigDatePicked",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "content.start",
+            "columnName": "start",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "content.end",
+            "columnName": "end",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "content.editedItemLine",
+            "columnName": "editedItemLine",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "content.editedItemLineBasis",
+            "columnName": "editedItemLineBasis",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "content.pickedInvoiceDate",
+            "columnName": "pickedInvoiceDate",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "content.typedNumber",
+            "columnName": "typedNumber",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "content.part",
+            "columnName": "part",
+            "affinity": "TEXT",
+            "notNull": true,
+            "defaultValue": "'GIG'"
+          },
+          {
+            "fieldPath": "content.confirmedNotes",
+            "columnName": "confirmedNotes",
+            "affinity": "TEXT",
+            "notNull": true,
+            "defaultValue": "'[]'"
+          },
+          {
+            "fieldPath": "content.client.name",
+            "columnName": "client_name",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "content.client.address.street",
+            "columnName": "client_street",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "content.client.address.postalCode",
+            "columnName": "client_postalCode",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "content.client.address.city",
+            "columnName": "client_city",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "content.fee.kind",
+            "columnName": "fee_kind",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "content.fee.flatText",
+            "columnName": "fee_flatText",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "content.fee.rateText",
+            "columnName": "fee_rateText",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "content.fee.isKeepingRate",
+            "columnName": "fee_isKeepingRate",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "content.fee.prefilledRateCents",
+            "columnName": "fee_prefilledRateCents",
+            "affinity": "INTEGER"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_drafts_venueId",
+            "unique": false,
+            "columnNames": [
+              "venueId"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_drafts_venueId` ON `${TABLE_NAME}` (`venueId`)"
+          },
+          {
+            "name": "index_drafts_clientId",
+            "unique": false,
+            "columnNames": [
+              "clientId"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_drafts_clientId` ON `${TABLE_NAME}` (`clientId`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "venues",
+            "onDelete": "SET NULL",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "venueId"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
+          },
+          {
+            "table": "clients",
+            "onDelete": "SET NULL",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "clientId"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
+          }
+        ]
+      }
+    ],
+    "setupQueries": [
+      "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '35e71db08ea757fba24b5fc2d3a0eefb')"
+    ]
+  }
+}

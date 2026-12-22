@@ -38,11 +38,23 @@ private val ADD_DRAFTS = object : Migration(1, 2) {
 }
 
 /**
+ * Version 3 adds the part of the form a draft was left in and the notes confirmed in it
+ * ([REQ-052](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-052), [REQ-016](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-016)).
+ * A draft of version 2, whose form had one screen, opens at part 1 with no note confirmed.
+ */
+private val ADD_FORM_PART = object : Migration(2, 3) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE `drafts` ADD COLUMN `part` TEXT NOT NULL DEFAULT 'GIG'")
+        db.execSQL("ALTER TABLE `drafts` ADD COLUMN `confirmedNotes` TEXT NOT NULL DEFAULT '[]'")
+    }
+}
+
+/**
  * The step from each older version of the database to the next. Every new version adds one, and
  * `AbendkasseDatabaseTest` opens a database of every older version through them
  * ([ADR-0002](https://github.com/thomaswening/abendkasse/blob/main/docs/adr/0002-native-android-app-structure-and-build.md), Consequences).
  */
-internal val MIGRATIONS: List<Migration> = listOf(ADD_DRAFTS)
+internal val MIGRATIONS: List<Migration> = listOf(ADD_DRAFTS, ADD_FORM_PART)
 
 /**
  * abendkasse's database: invoices, issued numbers, venues, clients and invoice drafts
@@ -51,7 +63,7 @@ internal val MIGRATIONS: List<Migration> = listOf(ADD_DRAFTS)
  */
 @Database(
     entities = [ClientRow::class, VenueRow::class, IssuedNumberRow::class, InvoiceRow::class, DraftRow::class],
-    version = 2,
+    version = 3,
     exportSchema = true,
 )
 @TypeConverters(Converters::class)

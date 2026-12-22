@@ -9,6 +9,7 @@ import io.github.thomaswening.abendkasse.database.DraftFeeColumns
 import io.github.thomaswening.abendkasse.database.DraftRow
 import io.github.thomaswening.abendkasse.database.FeeColumns
 import io.github.thomaswening.abendkasse.database.FeeKind
+import io.github.thomaswening.abendkasse.database.FormPart
 import io.github.thomaswening.abendkasse.database.GigColumns
 import io.github.thomaswening.abendkasse.database.InvoiceRow
 import io.github.thomaswening.abendkasse.database.IssuedNumberRow
@@ -31,9 +32,10 @@ internal const val EXPORT_FORMAT = "abendkasse-export"
 /**
  * The version of the export file's layout. A later layout raises it; the import then reads every older one and
  * refuses a newer one. Version 2 added the invoice drafts
- * ([REQ-025](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-025)).
+ * ([REQ-025](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-025)),
+ * version 3 the part of the form each draft was left in and its confirmed notes.
  */
-internal const val EXPORT_VERSION = 2
+internal const val EXPORT_VERSION = 3
 
 /*
  * The export file: one JSON file of everything Android's backup keeps
@@ -136,7 +138,8 @@ internal data class ExportedAmounts(val taxCase: TaxCase, val netCents: Long, va
 /**
  * An invoice draft, the one edited last at the end of the list
  * ([REQ-025](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-025)).
- * What the performer has not entered or not changed yet is empty or null, as in [DraftContent].
+ * What the performer has not entered or not changed yet is empty or null, as in [DraftContent]. A file of version 2
+ * has no [part] and no [confirmedNotes].
  */
 @Serializable
 internal data class ExportedDraft(
@@ -156,6 +159,8 @@ internal data class ExportedDraft(
     val editedItemLineBasis: String?,
     val pickedInvoiceDate: String?,
     val typedNumber: String?,
+    val part: FormPart = FormPart.GIG,
+    val confirmedNotes: List<String> = emptyList(),
 )
 
 /** The fee of a draft, its amounts as typed ([REQ-053](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-053)). */
@@ -257,6 +262,8 @@ internal fun DraftRow.exported() = with(content) {
         editedItemLineBasis = editedItemLineBasis,
         pickedInvoiceDate = pickedInvoiceDate?.toString(),
         typedNumber = typedNumber,
+        part = part,
+        confirmedNotes = confirmedNotes,
     )
 }
 
@@ -279,6 +286,8 @@ internal fun ExportedDraft.toRow() = DraftRow(
         editedItemLineBasis = editedItemLineBasis,
         pickedInvoiceDate = pickedInvoiceDate?.let(::dateOf),
         typedNumber = typedNumber,
+        part = part,
+        confirmedNotes = confirmedNotes,
     ),
 )
 

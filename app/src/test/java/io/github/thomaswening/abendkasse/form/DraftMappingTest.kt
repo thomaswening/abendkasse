@@ -1,6 +1,7 @@
 package io.github.thomaswening.abendkasse.form
 
 import io.github.thomaswening.abendkasse.database.DraftContent
+import io.github.thomaswening.abendkasse.database.FormPart
 import io.github.thomaswening.abendkasse.database.KnownVenue
 import io.github.thomaswening.abendkasse.invoice.Client
 import io.github.thomaswening.abendkasse.invoice.ItemLineTemplate
@@ -194,6 +195,45 @@ class DraftMappingTest {
 
         // Assert
         assertEquals(COMPLETE_FORM_WITH_NEW_CLIENT.venue, reopened.venue)
+    }
+
+    /** [REQ-052](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-052) */
+    @Test
+    fun `a draft opens at the part where it was left`() {
+        // Arrange
+        val draft = COMPLETE_FORM.at(FormPart.INVOICE).toDraftContent()
+
+        // Act
+        val reopened = draft.openedOn(TODAY)
+
+        // Assert
+        assertEquals(FormPart.INVOICE, reopened.part)
+    }
+
+    /** [REQ-052](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-052) */
+    @Test
+    fun `a draft left at a new venue stored meanwhile opens at part 1`() {
+        // Arrange
+        val draft = COMPLETE_FORM_WITH_NEW_CLIENT.afterNewVenueOpened().toDraftContent()
+
+        // Act
+        val reopened = draft.openedOn(TODAY, venues = listOf(KELLER_EXAMPLE))
+
+        // Assert
+        assertEquals(FormPart.GIG, reopened.part)
+    }
+
+    /** [REQ-016](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-016) */
+    @Test
+    fun `a draft keeps which notes were confirmed`() {
+        // Arrange
+        val draft = FORM_WITH_EVERY_NOTE.afterNotesConfirmed(TODAY).toDraftContent()
+
+        // Act
+        val reopened = draft.openedOn(LATER_DAY)
+
+        // Assert
+        assertEquals(emptySet<FormField>(), reopened.unconfirmedNotes(LATER_DAY))
     }
 
     private fun DraftContent.openedOn(day: LocalDate, venues: List<KnownVenue> = KNOWN_VENUES): InvoiceFormState =

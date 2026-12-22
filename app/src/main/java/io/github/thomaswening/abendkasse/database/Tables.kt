@@ -1,5 +1,6 @@
 package io.github.thomaswening.abendkasse.database
 
+import androidx.room.ColumnInfo
 import androidx.room.Embedded
 import androidx.room.Entity
 import androidx.room.ForeignKey
@@ -12,7 +13,7 @@ import java.time.LocalDate
 import java.time.LocalTime
 
 /*
- * The tables of abendkasse's database, version 2
+ * The tables of abendkasse's database, version 3
  * ([ADR-0002](https://github.com/thomaswening/abendkasse/blob/main/docs/adr/0002-native-android-app-structure-and-build.md), point 3).
  * A change to any of them needs a new database version and a migration in AbendkasseDatabase.
  */
@@ -141,6 +142,8 @@ internal data class DraftRow(
  * typed for new ones. [editedItemLine] is null while the item line follows the template, [pickedInvoiceDate] and
  * [typedNumber] while the performer has not changed them
  * ([REQ-053](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-053)).
+ * [part] is where the performer left the form ([REQ-052](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-052)), [confirmedNotes] the notes they confirmed before generating
+ * ([REQ-016](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-016)).
  */
 internal data class DraftContent(
     val venueId: Long?,
@@ -158,7 +161,20 @@ internal data class DraftContent(
     val editedItemLineBasis: String?,
     val pickedInvoiceDate: LocalDate?,
     val typedNumber: String?,
+    @ColumnInfo(defaultValue = "GIG") val part: FormPart,
+    @ColumnInfo(defaultValue = "[]") val confirmedNotes: List<String>,
 )
+
+/**
+ * The screens of the invoice form ([REQ-014](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-014)): part 1 with the gig,
+ * the screen for the city and client of a new venue, and part 2 with the invoice. The database and the export file
+ * hold these names.
+ */
+internal enum class FormPart {
+    GIG,
+    NEW_VENUE,
+    INVOICE,
+}
 
 /**
  * The fee of a draft: the flat fee and the hourly rate as typed, and the venue's rate that was pre-filled, or null

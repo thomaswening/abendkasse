@@ -98,7 +98,7 @@ class AbendkasseAppTest {
         composeRule.onNodeWithText("Neue Rechnung").performClick()
 
         // Assert
-        waitForText("Positionszeile auf der Rechnung")
+        waitForText("1 von 2: Auftritt")
     }
 
     /** [REQ-046](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-046), [REQ-010](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-010) */
