@@ -3,6 +3,7 @@ package io.github.thomaswening.abendkasse.form
 import io.github.thomaswening.abendkasse.database.FormPart
 import io.github.thomaswening.abendkasse.database.KnownClient
 import io.github.thomaswening.abendkasse.database.KnownVenue
+import io.github.thomaswening.abendkasse.database.LastInvoice
 import io.github.thomaswening.abendkasse.invoice.Fee
 import io.github.thomaswening.abendkasse.invoice.Gig
 import io.github.thomaswening.abendkasse.invoice.InvoiceTexts
@@ -53,13 +54,18 @@ internal sealed interface VenueChoice {
     }
 }
 
-/** The client of a new venue: one abendkasse knows, or a new one with name and address. */
+/** The client of a new venue: one abendkasse knows, or a new one with name, address and, if it has one, [email]. */
 internal sealed interface ClientChoice {
     val name: String
+
+    /** The address invoices go to, or empty ([REQ-023](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-023)). */
+    val email: String
 
     data class Known(val client: KnownClient) : ClientChoice {
         override val name: String
             get() = client.client.name
+        override val email: String
+            get() = client.email
     }
 
     data class New(
@@ -67,6 +73,7 @@ internal sealed interface ClientChoice {
         val street: String = "",
         val postalCode: String = "",
         val city: String = "",
+        override val email: String = "",
     ) : ClientChoice
 }
 
@@ -104,7 +111,8 @@ internal sealed interface ItemLineChoice {
  * ([REQ-016](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-016)).
  * [confirmedNotes] are the notes the performer has confirmed, as [askedNotes] writes them.
  * [isGigDatePicked] and [isInvoiceDatePicked] tell a date the performer picked from a default
- * ([REQ-053](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-053)).
+ * ([REQ-053](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-053)). [prefilledGig] is what the venue's last
+ * invoice filled in ([REQ-015](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-015)).
  */
 internal data class InvoiceFormState(
     val template: ItemLineTemplate,
@@ -123,6 +131,7 @@ internal data class InvoiceFormState(
     val checkedParts: Set<FormPart> = emptySet(),
     val isGenerateTapped: Boolean = false,
     val confirmedNotes: Set<String> = emptySet(),
+    val prefilledGig: PrefilledGig = PrefilledGig(),
 ) {
     /**
      * Whether the performer has entered anything, so that there is a draft to keep
@@ -184,18 +193,44 @@ internal data class InvoiceFormState(
 
     /**
      * The venue field holds [text]. If it is the name of exactly one of [known], that venue is chosen; otherwise
-     * the venue is a new one, which keeps the city and client typed for it so far.
+     * the venue is a new one, which keeps the city and client typed for it so far. What a known venue pre-filled goes
+     * with it.
      */
     fun afterVenueTyped(text: String, known: List<KnownVenue>): InvoiceFormState {
         val match = known.singleOrNull { candidate -> candidate.name.isSameNameAs(text) }
         if (match != null) return afterVenuePicked(match)
-        val newVenue = venue as? VenueChoice.New ?: VenueChoice.New()
-        return copy(venue = newVenue.copy(name = text))
+        return when (val chosen = venue) {
+            is VenueChoice.New -> copy(venue = chosen.copy(name = text))
+            is VenueChoice.Known -> prefilledFor(rateCents = null, last = null).copy(venue = VenueChoice.New(name = text))
+        }
     }
 
-    /** The performer picked [picked] from the list; its client and its hourly rate, if any, come with it. */
-    fun afterVenuePicked(picked: KnownVenue): InvoiceFormState =
-        copy(venue = VenueChoice.Known(picked), fee = fee.forVenueRate(picked.hourlyRateCents))
+    /**
+     * The performer picked [picked] from the list; its client comes with it, and so do its hourly rate and the values of
+     * its last invoice where the performer has entered nothing
+     * ([REQ-015](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-015)).
+     */
+    fun afterVenuePicked(picked: KnownVenue): InvoiceFormState {
+        val isSameVenue = (venue as? VenueChoice.Known)?.venue?.id == picked.id
+        val prefilled = prefilledFor(picked.hourlyRateCents, picked.lastInvoice).copy(venue = VenueChoice.Known(picked))
+        if (!isSameVenue) return prefilled
+        // Picked again, the venue is nothing new to the performer: what they typed for it needs no question.
+        return prefilled.copy(
+            fee = prefilled.fee.copy(isKeepingRate = fee.isKeepingRate, isTypedBeforeVenue = fee.isTypedBeforeVenue),
+        )
+    }
+
+    /**
+     * The form for another venue, which keeps [rateCents] and whose last invoice was [last]: each value the performer has
+     * not entered is the venue's, or empty. A rate ticked to be kept was meant for the venue before.
+     */
+    private fun prefilledFor(rateCents: Long?, last: LastInvoice?): InvoiceFormState = copy(
+        fee = fee.forVenue(rateCents, last?.flatFeeCents).copy(isKeepingRate = false),
+        eventName = if (eventName.isBlank() || eventName == prefilledGig.eventName) last?.eventName.orEmpty() else eventName,
+        start = if (start == null || start == prefilledGig.start) last?.start else start,
+        end = if (end == null || end == prefilledGig.end) last?.end else end,
+        prefilledGig = PrefilledGig(last?.eventName, last?.start, last?.end),
+    )
 
     /** The city of a new venue holds [text]. */
     fun afterVenueCityTyped(text: String): InvoiceFormState = withNewVenue { newVenue -> newVenue.copy(city = text) }
@@ -224,6 +259,19 @@ internal data class InvoiceFormState(
         }
         newVenue.copy(client = edited)
     }
+
+    /** The email address of a new client holds [text] ([REQ-023](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-023)). */
+    fun afterClientEmailTyped(text: String): InvoiceFormState = withNewVenue { newVenue ->
+        val newClient = newVenue.client as? ClientChoice.New ?: return@withNewVenue newVenue
+        newVenue.copy(client = newClient.copy(email = text))
+    }
+
+    /** Whom the email with the invoice goes to, or empty ([REQ-023](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-023)). */
+    val recipient: String
+        get() = when (val chosen = venue) {
+            is VenueChoice.Known -> chosen.venue.client.email
+            is VenueChoice.New -> chosen.client.email
+        }.trim()
 
     fun afterEventNameTyped(text: String): InvoiceFormState = copy(eventName = text)
 

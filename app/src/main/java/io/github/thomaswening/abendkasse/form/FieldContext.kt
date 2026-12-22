@@ -6,6 +6,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import io.github.thomaswening.abendkasse.R
+import io.github.thomaswening.abendkasse.invoice.Fee
 import io.github.thomaswening.abendkasse.invoice.IssuedNumbers
 import io.github.thomaswening.abendkasse.invoice.formatEuro
 import io.github.thomaswening.abendkasse.invoice.formatGermanDate
@@ -59,6 +60,7 @@ internal class FieldContext(
                 if (state.fee.kind == FeeKind.FLAT) R.string.form_flat_fee_not_above_zero else R.string.form_rate_not_above_zero,
             )
             FormProblem.NOT_FIVE_DIGITS -> stringResource(R.string.form_client_postal_code_not_five_digits)
+            FormProblem.NOT_AN_EMAIL_ADDRESS -> stringResource(R.string.form_client_email_not_an_address)
             FormProblem.BEFORE_GIG -> stringResource(R.string.form_invoice_date_before_gig)
             FormProblem.IN_FUTURE ->
                 if (field == FormField.INVOICE_DATE) stringResource(R.string.form_invoice_date_in_future) else gigAheadText()
@@ -73,6 +75,7 @@ internal class FieldContext(
     fun noteFor(field: FormField): String? = when (notes[field]) {
         FormNote.NO_HOUSE_NUMBER -> stringResource(R.string.form_note_no_house_number)
         FormNote.LONG_GIG -> state.gigLength?.let { length -> stringResource(R.string.form_note_long_gig, lengthText(length)) }
+        FormNote.FEE_DIFFERS_FROM_PROPOSAL -> differingProposalText()
         FormNote.CHANGED_RATE -> changedRateText()
         FormNote.ITEM_LINE_OMITS_GIG_DATA -> stringResource(R.string.form_item_line_omits_gig_data)
         FormNote.GIG_AHEAD -> gigAheadText()
@@ -91,6 +94,13 @@ internal class FieldContext(
         FormNote.ITEM_LINE_OMITS_GIG_DATA ->
             stringResource(R.string.form_question_item_line, state.gigDataMissingInItemLine.joinToString())
         else -> noteFor(field)
+    }
+
+    @Composable
+    private fun differingProposalText(): String? = when (val proposal = state.fee.differingProposal) {
+        is Fee.Flat -> stringResource(R.string.form_note_last_flat_fee, state.venue.name, formatEuro(proposal.cents))
+        is Fee.Hourly -> stringResource(R.string.form_note_venue_rate, state.venue.name, formatEuro(proposal.rateCents))
+        null -> null
     }
 
     @Composable
@@ -116,7 +126,7 @@ internal class FieldContext(
         FormField.END -> stringResource(R.string.form_missing_end)
         FormField.FEE -> stringResource(if (state.fee.kind == FeeKind.FLAT) R.string.form_missing_flat_fee else R.string.form_missing_rate)
         FormField.NUMBER -> stringResource(R.string.form_missing_number, proposal)
-        // A date always holds a value, and the item line may be left empty.
-        FormField.GIG_DATE, FormField.INVOICE_DATE, FormField.ITEM_LINE -> error("$field is never missing.")
+        // A date always holds a value, and the item line and the email address may be left empty.
+        FormField.GIG_DATE, FormField.INVOICE_DATE, FormField.ITEM_LINE, FormField.CLIENT_EMAIL -> error("$field is never missing.")
     }
 }

@@ -26,6 +26,8 @@ import io.github.thomaswening.abendkasse.invoice.INVENTED_PROFILE
 import io.github.thomaswening.abendkasse.profile.Profile
 import io.github.thomaswening.abendkasse.profile.inMemoryProfileStore
 import io.github.thomaswening.abendkasse.saving.FakeDocuments
+import io.github.thomaswening.abendkasse.saving.FakeEmailStep
+import io.github.thomaswening.abendkasse.saving.InvoiceEmail
 import io.github.thomaswening.abendkasse.saving.OWN_COPIES_FOLDER
 import io.github.thomaswening.abendkasse.saving.OwnCopies
 import kotlinx.coroutines.flow.first
@@ -53,6 +55,9 @@ private const val SCREENSHOT_FOLDER = "build/outputs/roborazzi"
 
 /** The place an invented performer chose in the save dialog. */
 private val CHOSEN_PLACE: Uri = Uri.parse("content://invented.documents/Rechnungen/Rechnung_2026-001_Keller-Example.pdf")
+
+/** A form for a new venue whose new client has an email address. */
+private val FORM_WITH_CLIENT_EMAIL = COMPLETE_FORM_WITH_NEW_CLIENT.afterClientEmailTyped("kasse@example.org")
 
 /** The invented profile with the preview switched off. */
 private val PROFILE_WITHOUT_PREVIEW: Profile =
@@ -84,6 +89,7 @@ class SaveFlowTest {
     private val database = emptyDatabase()
     private val archive = InvoiceArchive(database)
     private val documents = FakeDocuments()
+    private var emailStep = FakeEmailStep()
     private val saveDialog = FakeSaveDialog(answer = CHOSEN_PLACE)
 
     /** [REQ-047](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-047) */
@@ -173,7 +179,7 @@ class SaveFlowTest {
         tapGenerate()
 
         // Assert
-        waitForText("Rechnung erstellen")
+        waitForSaveDialog()
         assertTrue(runBlocking { archive.listed() }.isEmpty())
     }
 
@@ -219,7 +225,7 @@ class SaveFlowTest {
         tapGenerate()
 
         // Assert
-        waitForText("Rechnung erstellen")
+        waitForSaveDialog()
         assertEquals(listOf("Keller Example"), draftVenues())
     }
 
@@ -285,6 +291,52 @@ class SaveFlowTest {
         assertEquals(0, composeRule.onAllNodesWithText("Rechnungen aufbewahren").fetchSemanticsNodes().size)
     }
 
+    /** [REQ-022](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-022), [REQ-023](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-023), [REQ-001](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-001) */
+    @Test
+    fun `a saved invoice opens the email with the PDF, the recipient and the filled templates`() {
+        // Act
+        openForm(PROFILE_WITHOUT_PREVIEW, FORM_WITH_CLIENT_EMAIL)
+        tapGenerate()
+
+        // Assert
+        waitForSavedInvoice()
+        val email = emailStep.opened.single()
+        assertEquals("kasse@example.org", email.recipient)
+        assertEquals("Rechnung 2026-001 – Example Night, 19.09.2026", email.text.subject)
+        assertEquals("Rechnung_2026-001_Keller-Example.pdf", email.attachmentName)
+        assertTrue(email.pdf.exists())
+    }
+
+    /** [REQ-022](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-022), [REQ-019](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-019) */
+    @Test
+    fun `a cancelled save opens no email`() {
+        // Arrange
+        saveDialog.answer = null
+        openForm(PROFILE_WITHOUT_PREVIEW)
+
+        // Act
+        tapGenerate()
+
+        // Assert
+        waitForSaveDialog()
+        assertEquals(emptyList<InvoiceEmail>(), emailStep.opened)
+    }
+
+    /** [REQ-022](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-022) */
+    @Test
+    fun `on a phone without an email app the invoice is saved and the app says what is missing`() {
+        // Arrange
+        emailStep = FakeEmailStep(hasEmailApp = false)
+        openForm(PROFILE_WITHOUT_PREVIEW)
+
+        // Act
+        tapGenerate()
+
+        // Assert
+        waitForText("Rechnung 2026-001 gespeichert. Für den Versand fehlt eine E-Mail-App.")
+        waitForSavedInvoice()
+    }
+
     @Test
     fun `screenshot of the preview`() {
         // Arrange
@@ -312,7 +364,7 @@ class SaveFlowTest {
     private fun openForm(profile: Profile = INVENTED_PROFILE, form: InvoiceFormState = COMPLETE_FORM_WITH_NEW_CLIENT) {
         val store = inMemoryProfileStore()
         runBlocking { store.save(profile) }
-        val files = InvoiceFiles(archive, documents, OwnCopies(folder.root.resolve(OWN_COPIES_FOLDER)))
+        val files = InvoiceFiles(archive, documents, OwnCopies(folder.root.resolve(OWN_COPIES_FOLDER)), emailStep)
         composeRule.setContent {
             CompositionLocalProvider(LocalActivityResultRegistryOwner provides saveDialog) {
                 AbendkasseTheme {
@@ -338,6 +390,12 @@ class SaveFlowTest {
     private fun tapGenerate() {
         waitForText("Rechnung erstellen")
         composeRule.onNodeWithText("Rechnung erstellen").performScrollTo().performClick()
+    }
+
+    /** Waits until the save dialog was shown and answered. The form alone says nothing: it stays while the PDF is made. */
+    private fun waitForSaveDialog() = composeRule.waitUntil(TIMEOUT_MILLIS) {
+        composeRule.waitForIdle()
+        saveDialog.proposedNames.isNotEmpty()
     }
 
     /**

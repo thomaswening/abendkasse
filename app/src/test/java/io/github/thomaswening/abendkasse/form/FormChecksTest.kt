@@ -1,6 +1,7 @@
 package io.github.thomaswening.abendkasse.form
 
 import io.github.thomaswening.abendkasse.database.FormPart
+import io.github.thomaswening.abendkasse.database.LastInvoice
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import java.time.LocalTime
@@ -625,6 +626,97 @@ class FormChecksTest {
 
         // Act
         val asked = confirmed.copy(venue = VenueChoice.Known(HALLE_NORD.copy(hourlyRateCents = 7_000))).unconfirmedNotes(TODAY)
+
+        // Assert
+        assertEquals(setOf(FormField.FEE), asked)
+    }
+
+    /** [REQ-023](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-023) */
+    @Test
+    fun `a new client needs no email address`() {
+        // Act
+        val problems = COMPLETE_FORM_WITH_NEW_CLIENT.afterClientEmailTyped(" ").problems(ISSUED_NUMBERS, TODAY)
+
+        // Assert
+        assertEquals(emptyMap<FormField, FormProblem>(), problems)
+    }
+
+    /** [REQ-016](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-016), [REQ-023](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-023) */
+    @Test
+    fun `an email address with a full domain is accepted`() {
+        // Act
+        val problems = COMPLETE_FORM_WITH_NEW_CLIENT.afterClientEmailTyped("buch.haltung+dj@post.example.com").problems(ISSUED_NUMBERS, TODAY)
+
+        // Assert
+        assertEquals(emptyMap<FormField, FormProblem>(), problems)
+    }
+
+    /** [REQ-016](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-016), [REQ-023](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-023) */
+    @Test
+    fun `an email address whose domain has no dot is refused`() {
+        // Act
+        val problems = COMPLETE_FORM_WITH_NEW_CLIENT.afterClientEmailTyped("buchhaltung@club").problems(ISSUED_NUMBERS, TODAY)
+
+        // Assert
+        assertEquals(mapOf(FormField.CLIENT_EMAIL to FormProblem.NOT_AN_EMAIL_ADDRESS), problems)
+    }
+
+    /** [REQ-016](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-016), [REQ-023](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-023) */
+    @Test
+    fun `an email address without an at sign is refused`() {
+        // Act
+        val problems = COMPLETE_FORM_WITH_NEW_CLIENT.afterClientEmailTyped("club.example").problems(ISSUED_NUMBERS, TODAY)
+
+        // Assert
+        assertEquals(mapOf(FormField.CLIENT_EMAIL to FormProblem.NOT_AN_EMAIL_ADDRESS), problems)
+    }
+
+    /** [REQ-016](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-016), [REQ-023](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-023) */
+    @Test
+    fun `an email address half typed is not named before the button is tapped`() {
+        // Arrange
+        val form = COMPLETE_FORM_WITH_NEW_CLIENT.afterNewVenueOpened().afterClientEmailTyped("kasse@")
+
+        // Act
+        val shown = form.shownProblems(ISSUED_NUMBERS, TODAY)
+
+        // Assert
+        assertEquals(emptyMap<FormField, FormProblem>(), shown)
+    }
+
+    /** [REQ-016](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-016), [REQ-023](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-023) */
+    @Test
+    fun `the screen for a new venue refuses an email address that cannot be one`() {
+        // Arrange
+        val form = COMPLETE_FORM_WITH_NEW_CLIENT.afterNewVenueOpened().afterClientEmailTyped("kasse@")
+
+        // Act
+        val next = form.afterNewVenueDone(ISSUED_NUMBERS, TODAY)
+
+        // Assert
+        assertEquals(FormPart.NEW_VENUE, next.part)
+        assertEquals(setOf(FormField.CLIENT_EMAIL), next.shownProblems(ISSUED_NUMBERS, TODAY).keys)
+    }
+
+    /** [REQ-015](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-015), [REQ-016](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-016) */
+    @Test
+    fun `a fee typed before the venue that differs from the last one is asked about`() {
+        // Act
+        val asked = FORM_WITH_FEE_TYPED_BEFORE_VENUE.unconfirmedNotes(TODAY)
+
+        // Assert
+        assertEquals(setOf(FormField.FEE), asked)
+    }
+
+    /** [REQ-015](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-015), [REQ-016](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-016) */
+    @Test
+    fun `a differing fee confirmed is asked about again for a venue with another last fee`() {
+        // Arrange
+        val confirmed = FORM_WITH_FEE_TYPED_BEFORE_VENUE.afterNotesConfirmed(TODAY)
+        val otherVenue = BAR_EXAMPLE.copy(lastInvoice = LastInvoice(flatFeeCents = 40_000))
+
+        // Act
+        val asked = confirmed.afterVenuePicked(otherVenue).unconfirmedNotes(TODAY)
 
         // Assert
         assertEquals(setOf(FormField.FEE), asked)

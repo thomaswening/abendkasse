@@ -63,6 +63,16 @@ private val VERSION_2_ROWS = VERSION_1_ROWS +
        VALUES (1, 1797638400000, NULL, '', '', NULL, 'Winter Night', '2026-12-19', 1,
          '22:00', NULL, NULL, NULL, NULL, NULL, '', '', '', '', 'HOURLY', '', '50,00', 0, 5000)"""
 
+/** A draft as version 3 wrote it, without an email address or pre-filled values, added to [VERSION_1_ROWS]. It never changes either. */
+private val VERSION_3_ROWS = VERSION_1_ROWS +
+    """INSERT INTO drafts (id, editedAtMillis, venueId, venueName, venueCity, clientId, eventName, gigDate, isGigDatePicked,
+         start, `end`, editedItemLine, editedItemLineBasis, pickedInvoiceDate, typedNumber, client_name, client_street,
+         client_postalCode, client_city, fee_kind, fee_flatText, fee_rateText, fee_isKeepingRate, fee_prefilledRateCents,
+         part, confirmedNotes)
+       VALUES (1, 1797638400000, NULL, '', '', NULL, 'Winter Night', '2026-12-19', 1,
+         '22:00', NULL, NULL, NULL, NULL, NULL, '', '', '', '', 'HOURLY', '', '50,00', 0, 5000,
+         'INVOICE', '["LONG_GIG: PT23H"]')"""
+
 /** The invoice of [VERSION_1_ROWS], as the current version must read it. */
 private val VERSION_1_INVOICE = StoredInvoice(
     invoice = Invoice(
@@ -198,6 +208,32 @@ class AbendkasseDatabaseTest {
     fun `a database of version 2 still opens with its invoice`() = runTest {
         // Arrange
         writeDatabase(version = 2, VERSION_2_ROWS)
+
+        // Act
+        val stored = InvoiceArchive(openCurrentVersion()).invoice(InvoiceNumber(2026, 3))
+
+        // Assert
+        assertEquals(VERSION_1_INVOICE, stored)
+    }
+
+    /** [REQ-051](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-051), [REQ-023](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-023), [REQ-015](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-015), [REQ-041](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-041) */
+    @Test
+    fun `a draft of version 3 opens unchanged, without an email address and with nothing pre-filled`() = runTest {
+        // Arrange
+        writeDatabase(version = 3, VERSION_3_ROWS)
+
+        // Act
+        val draft = Drafts(openCurrentVersion()).content(1)
+
+        // Assert
+        assertEquals(draftOf("Winter Night").copy(part = FormPart.INVOICE, confirmedNotes = listOf("LONG_GIG: PT23H")), draft)
+    }
+
+    /** [REQ-030](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-030), [REQ-041](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-041) */
+    @Test
+    fun `a database of version 3 still opens with its invoice`() = runTest {
+        // Arrange
+        writeDatabase(version = 3, VERSION_3_ROWS)
 
         // Act
         val stored = InvoiceArchive(openCurrentVersion()).invoice(InvoiceNumber(2026, 3))

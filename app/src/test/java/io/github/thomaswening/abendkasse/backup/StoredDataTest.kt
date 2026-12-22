@@ -36,6 +36,7 @@ import org.robolectric.RobolectricTestRunner
 import java.io.File
 import java.time.Instant
 import java.time.LocalDate
+import java.time.LocalTime
 
 /** The day of every export in these tests. */
 private val EXPORT_DAY = LocalDate.of(2026, 12, 18)
@@ -357,6 +358,43 @@ class StoredDataTest {
 
     /** [REQ-041](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-041) */
     @Test
+    fun `an export of version 3, whose drafts have no email address, is taken over with its drafts`() = runTest {
+        // Arrange
+        oldPhone.fillWithInventedData()
+        val version3 = asVersion3(oldPhone.storedData.export(EXPORT_DAY))
+
+        // Act
+        val result = newPhone.storedData.import(version3, replacesProfile = false)
+
+        // Assert
+        assertEquals(ImportResult.Imported, result)
+        assertEquals(oldPhone.database.drafts().all(), newPhone.database.drafts().all())
+    }
+
+    /** [REQ-025](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-025), [REQ-023](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-023), [REQ-015](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-015) */
+    @Test
+    fun `an export brings back a draft's email address and pre-filled values`() = runTest {
+        // Arrange
+        val draft = draftOf("Winter Night")
+        val left = draft.copy(
+            clientEmail = "kasse@example.org",
+            prefilledEventName = "Winter Night",
+            prefilledStart = LocalTime.of(22, 0),
+            prefilledEnd = LocalTime.of(4, 0),
+            fee = draft.fee.copy(prefilledFlatCents = 25_000, isTypedBeforeVenue = true),
+        )
+        oldPhone.profileStore.save(INVENTED_PROFILE)
+        Drafts(oldPhone.database).keep(null, left)
+
+        // Act
+        newPhone.storedData.import(oldPhone.storedData.export(EXPORT_DAY), replacesProfile = false)
+
+        // Assert
+        assertEquals(listOf(left), newPhone.database.drafts().all().map { row -> row.content })
+    }
+
+    /** [REQ-041](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-041) */
+    @Test
     fun `an export of a later version that holds something new is refused as such`() = runTest {
         // Act
         val result = newPhone.storedData.import("""{"format": "$EXPORT_FORMAT", "version": 99, "receipts": []}""", replacesProfile = false)
@@ -442,8 +480,20 @@ private fun asVersion1(text: String): String {
 /** The export file [text] as version 2 wrote it, when the form had one screen. */
 private fun asVersion2(text: String): String {
     val file = Json.parseToJsonElement(text).jsonObject
-    val drafts = file.getValue("drafts").jsonArray.map { draft -> JsonObject(draft.jsonObject - "part" - "confirmedNotes") }
+    val drafts = file.getValue("drafts").jsonArray.map { draft -> JsonObject(asVersion3(draft.jsonObject) - "part" - "confirmedNotes") }
     return JsonObject(file + ("drafts" to JsonArray(drafts)) + ("version" to JsonPrimitive(2))).toString()
+}
+
+/** The export file [text] as version 3 wrote it, before a draft had an email address and pre-filled values. */
+private fun asVersion3(text: String): String {
+    val file = Json.parseToJsonElement(text).jsonObject
+    val drafts = file.getValue("drafts").jsonArray.map { draft -> asVersion3(draft.jsonObject) }
+    return JsonObject(file + ("drafts" to JsonArray(drafts)) + ("version" to JsonPrimitive(3))).toString()
+}
+
+private fun asVersion3(draft: JsonObject): JsonObject {
+    val fee = JsonObject(draft.getValue("fee").jsonObject - "prefilledFlatCents" - "isTypedBeforeVenue")
+    return JsonObject(draft - "clientEmail" - "prefilledEventName" - "prefilledStart" - "prefilledEnd" + ("fee" to fee))
 }
 
 /** [this] invoice under [number], keeping its own invoice date, which lies in 2026 like the number. */

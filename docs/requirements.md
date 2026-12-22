@@ -1,11 +1,12 @@
 # abendkasse: Verifiable Product Requirements
-Version: 0.31 draft | 22 December 2026
+Version: 0.32 draft | 22 December 2026
 
 **Status:**
 
 - The requirements of the [first release](glossary.md#first-release) are complete and it is being built: a native Android app for one [performer](glossary.md#performer), Thomas, under the [small-business rule](glossary.md#small-business-rule) of §19 [UStG](glossary.md#ustg).
   What is built so far is in the [roadmap](roadmap.md#where-the-project-stands).
 - The latest pass, of 22 December 2026, adds [invoice drafts](glossary.md#invoice-draft) ([REQ-051](#req-051) to [REQ-053](#req-053)), prepared invoices ([REQ-050](#req-050)), the form in two parts ([REQ-014](#req-014)) and one question about all notes ([REQ-016](#req-016)).
+  It also settles what is pre-filled for a known [venue](glossary.md#venue) and what happens to a fee typed before the venue ([REQ-015](#req-015)).
 - No open decision blocks the first release.
   Later capabilities are listed in [section 10](#10-later-releases) without detail.
 - Open decisions are collected in [section 11](#open-decisions); how the document got here is in the [revision history](#revision-history).
@@ -418,14 +419,25 @@ WHEN the performer picks a known venue, THEN abendkasse SHOULD pre-fill values f
 | Start and end time | off |
 | Event name | off |
 
+The last invoice for a venue is the one with the highest number; a draft never counts.
 WHEN the venue has an hourly rate, THEN abendkasse SHOULD pre-fill the rate instead of the last flat fee ([REQ-048](#req-048)).
+WHEN the last invoice was billed by the hour and the venue keeps no rate, THEN abendkasse SHALL leave the fee empty.
+WHEN the performer has typed a fee before picking or changing the venue, THEN abendkasse SHALL keep it.
+WHILE that fee differs from the one it would pre-fill, abendkasse SHALL show a note below it that names the venue's fee, until the performer types the fee again.
+
+- **Example:** the last invoice for Club Example was over 250,00 EUR.
+  The performer types 300 and then picks Club Example.
+  The fee stays 300, with the note "Zuletzt für Club Example: 250,00 EUR. Stimmt das Honorar?" below it.
 
 - **Rationale:** Thomas writes invoices (i) right after the gig, often after midnight, (ii) the next day, or (iii) on any later day.
   For a gig that starts in the evening, the default is right in cases (i) and (ii).
   Case (iii) takes one change of the date.
 - **Rationale:** the fee rarely changes at a venue.
   Times and event names change more often, so they are pre-filled only if the performer wants it.
-- **Decided:** Thomas, 11 November 2026 (the three cases); 17 December 2026 (the switches and their first values; [OPEN-I](#open-i)).
+- **Rationale:** a typed fee is a decision, so a proposal never replaces it unseen.
+  A rate that was not kept for the venue was meant for that one gig ([REQ-048](#req-048)).
+  Proposing it again would defy the box the performer left unticked.
+- **Decided:** Thomas, 11 November 2026 (the three cases); 17 December 2026 (the switches and their first values; [OPEN-I](#open-i)); 22 December 2026 (a typed fee stays, with a note; the highest number is the last invoice; no proposal from a rate that was not kept; before slice 3.6).
 
 <a id="req-047"></a>**REQ-047 — Preview before saving (SHALL).**
 WHILE the preview switch in the profile is on, abendkasse SHALL show the PDF after the button of [REQ-014](#req-014) and SHALL save and send only after the performer confirms.
@@ -461,7 +473,7 @@ The invoice SHALL show only the total, not the hours or the rate.
 - **Note:** a rounding rule in the app is a later COULD ([REQ-049](#req-049)).
 
 <a id="req-016"></a>**REQ-016 — Input checks (SHALL).**
-BEFORE generating, abendkasse SHALL refuse an empty required field, a fee or hourly rate of zero or less, a gig date in the future, an invoice date in the future or before the gig date, and a new client's postal code that is not five digits, each with a message that names the field.
+BEFORE generating, abendkasse SHALL refuse an empty required field, a fee or hourly rate of zero or less, a gig date in the future, an invoice date in the future or before the gig date, a new client's postal code that is not five digits, and a new client's email address that cannot be one ([REQ-023](#req-023)), each with a message that names the field.
 "Weiter" ([REQ-014](#req-014)) SHALL check the fields of part 1 in the same way, except that it SHALL let a gig date in the future pass ([REQ-050](#req-050)).
 The screen for a new venue SHALL check its own fields before it returns to part 1.
 The required fields SHALL be the venue, the event name, the start and end time, the fee or hourly rate, and the invoice number; for a new venue also its city and client, and for a new client also its street, postal code and city.
@@ -470,7 +482,7 @@ abendkasse SHALL show a note below a new client's street that holds no digit, an
 A note SHALL NOT block generating.
 
 WHEN the performer taps "Rechnung erstellen" while the invoice has a note, THEN abendkasse SHALL ask once "Rechnung trotzdem erstellen?" and SHALL list every such note in that one question.
-The notes are those on the street, on the long gig, on an item line that leaves out gig data ([REQ-006](#req-006)) and on a changed hourly rate ([REQ-053](#req-053)).
+The notes are those on the street, on the long gig, on an item line that leaves out gig data ([REQ-006](#req-006)), on a changed hourly rate ([REQ-053](#req-053)) and on a fee that differs from the one the venue proposes ([REQ-015](#req-015)).
 "Trotzdem erstellen" SHALL generate the invoice.
 "Prüfen" SHALL lead to the first field with a note.
 WHEN the performer has confirmed the notes of an invoice, THEN abendkasse SHALL ask again for that invoice only about a note that is new or says something else.
@@ -490,7 +502,7 @@ WHEN the performer has confirmed the notes of an invoice, THEN abendkasse SHALL 
   A setting to switch the question off was weighed and left out: it would also silence a slip that bills far too much.
   An invoice is written on the day it is dated, on the night of the gig at the earliest.
   A date in the future or before the gig is a slip of the date picker.
-- **Decided:** Thomas, 19 December 2026 (the event name is required, before slice 3.2; a future invoice date refused, after trying slice 3.2); 20 December 2026 (an invoice date before the gig date and a client's postal code not of five digits refused; notes for a street without a number and a gig over 12 hours; equal times no longer refused, see [REQ-007](#req-007)); 22 December 2026 ("Weiter" checks part 1; one question for all notes, without a setting to switch it off).
+- **Decided:** Thomas, 19 December 2026 (the event name is required, before slice 3.2; a future invoice date refused, after trying slice 3.2); 20 December 2026 (an invoice date before the gig date and a client's postal code not of five digits refused; notes for a street without a number and a gig over 12 hours; equal times no longer refused, see [REQ-007](#req-007)); 22 December 2026 ("Weiter" checks part 1; one question for all notes, without a setting to switch it off; the note on a typed fee and the check of an email address, before slice 3.6).
 - **Note:** a client abroad, whose postal code has another form, is not supported yet.
 
 ## 5. PDF and Word document
@@ -602,10 +614,13 @@ abendkasse SHALL NOT send anything itself.
 <a id="req-023"></a>**REQ-023 — Client email address (SHOULD).**
 abendkasse SHOULD store an optional email address per client.
 WHEN it is set, THEN abendkasse SHOULD pre-fill it as the recipient.
+abendkasse SHALL refuse an address that cannot be one: without an "@", or without a dot in the part after it.
 
+- **Example:** "buchhaltung@club" is refused with "Eine E-Mail-Adresse sieht so aus: name@beispiel.de."
 - **Rationale:** the recipient is then one tap less.
   Not every client gives an email address for invoices, so the field stays optional.
-- **Decided:** Thomas, 17 December 2026.
+  A mistyped address would send the invoice nowhere, or to nobody who notices.
+- **Decided:** Thomas, 17 December 2026; 22 December 2026 (an address that cannot be one is refused, before slice 3.6).
 
 ## 8. Data and privacy
 
@@ -881,3 +896,4 @@ Git has every earlier wording.
 | 0.29 | 20 Dec 2026 | New document rules | **IF** only for faults and errors; a normal choice or state is **WHEN** ([REQ-006](#req-006), [REQ-019](#req-019), [REQ-041](#req-041)). No **MAY** (none was used). |
 | 0.30 | 22 Dec 2026 | Drafts and form split, after trying slice 3.3 | Every entry is kept as an [invoice draft](#invoice-draft) ([REQ-051](#req-051), new), several are listed above the invoices ([REQ-052](#req-052), new), and a draft finished later has fixed rules for number, date and rate ([REQ-053](#req-053), new; [REQ-013](#req-013), [REQ-048](#req-048)). Invoices prepared before the gig move into the first release ([REQ-050](#req-050), from later releases). The form has two parts, a new venue its own screen ([REQ-014](#req-014), [OPEN-I](#open-i)); "Weiter" checks part 1 ([REQ-016](#req-016)). One question lists all notes ([REQ-016](#req-016), [REQ-006](#req-006)). Drafts are in the backup and the export, block an import and go with all data ([REQ-025](#req-025), [REQ-041](#req-041), [REQ-042](#req-042)). Editorial: Status cut to four bullets; **WHERE** replaced by **WHEN** ([REQ-015](#req-015), [REQ-023](#req-023), [REQ-048](#req-048)); [REQ-017](#req-017) no longer calls [OPEN-G](#open-g) open. |
 | 0.31 | 22 Dec 2026 | Building slice 3.5 | The example quotes the note below the item line in its new wording, since the date and the times are now on part 1 ([REQ-006](#req-006)). No requirement changed in substance. |
+| 0.32 | 22 Dec 2026 | Before slice 3.6 | The last invoice for a venue is the one with the highest number. A rate that was not kept for the venue is not proposed. A fee typed before the venue stays, with a note that names the venue's fee ([REQ-015](#req-015)); the question about the notes lists it ([REQ-016](#req-016)). A client's email address that cannot be one is refused ([REQ-023](#req-023), [REQ-016](#req-016)). |

@@ -49,10 +49,11 @@ internal sealed interface VenueOfInvoice {
 internal sealed interface ClientOfVenue {
     data class Known(val id: Long) : ClientOfVenue
 
-    data class New(val client: Client) : ClientOfVenue {
-        /** The client as a row of the clients table. Its email address comes with slice 3.6. */
+    /** [email] is the address invoices go to, or empty ([REQ-023](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-023)). */
+    data class New(val client: Client, val email: String = "") : ClientOfVenue {
+        /** The client as a row of the clients table. */
         val row: ClientRow
-            get() = ClientRow(name = client.name, address = client.address.toColumns(), email = "")
+            get() = ClientRow(name = client.name, address = client.address.toColumns(), email = email)
     }
 }
 

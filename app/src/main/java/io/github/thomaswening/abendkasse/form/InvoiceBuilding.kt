@@ -72,7 +72,7 @@ private fun InvoiceFormState.venueOfInvoice(keptRateCents: Long?): VenueOfInvoic
         city = chosen.city.trim(),
         client = when (val client = chosen.client) {
             is ClientChoice.Known -> ClientOfVenue.Known(client.client.id)
-            is ClientChoice.New -> ClientOfVenue.New(client.trimmed())
+            is ClientChoice.New -> ClientOfVenue.New(client.trimmed(), client.email.trim())
         },
         keptRateCents = keptRateCents,
     )

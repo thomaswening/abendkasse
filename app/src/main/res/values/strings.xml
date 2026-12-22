@@ -146,6 +146,9 @@
     <string name="form_client_street">Straße und Hausnummer</string>
     <string name="form_client_postal_code">PLZ</string>
     <string name="form_client_city">Ort</string>
+    <string name="form_client_email">E-Mail für Rechnungen (freiwillig)</string>
+    <string name="form_client_email_hint">Wird in der E-Mail mit der Rechnung schon eingetragen.</string>
+    <string name="form_client_email_not_an_address">Eine E-Mail-Adresse sieht so aus: name@beispiel.de.</string>
     <string name="form_event_name">Veranstaltung</string>
     <string name="form_gig_date">Datum des Auftritts</string>
     <string name="form_start">Beginn</string>
@@ -168,6 +171,9 @@
     <string name="form_fee_flat">Honorar in EUR</string>
     <string name="form_fee_rate">Stundensatz in EUR</string>
     <string name="form_fee_calculated">Honorar: %1$s für %2$s</string>
+    <string name="form_fee_from_last_invoice">Wie auf der letzten Rechnung für diesen Ort.</string>
+    <string name="form_note_last_flat_fee">Zuletzt für %1$s: %2$s. Stimmt das Honorar?</string>
+    <string name="form_note_venue_rate">Stundensatz für %1$s: %2$s. Stimmt das Honorar?</string>
     <string name="form_fee_needs_times">Das Honorar ergibt sich aus Beginn und Ende.</string>
     <string name="form_length_hours">%1$d Std.</string>
     <string name="form_length_hours_minutes">%1$d Std. %2$d Min.</string>
@@ -216,6 +222,7 @@
     <string name="preview_page">Rechnung %1$s als PDF</string>
     <string name="preview_save">Speichern</string>
     <string name="save_done">Rechnung %1$s gespeichert</string>
+    <string name="save_done_no_email_app">Rechnung %1$s gespeichert. Für den Versand fehlt eine E-Mail-App.</string>
     <string name="save_not_written">Die Datei konnte nicht gespeichert werden. Die Nummer %1$s ist noch frei.</string>
     <string name="save_number_issued">Die Nummer %1$s ist schon vergeben. Es wurde nichts gespeichert.</string>
     <!-- Worded by Thomas, 20 December 2026 (REQ-021). -->

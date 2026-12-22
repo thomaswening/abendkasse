@@ -2,6 +2,7 @@ package io.github.thomaswening.abendkasse.form
 
 import io.github.thomaswening.abendkasse.database.DraftContent
 import io.github.thomaswening.abendkasse.database.FormPart
+import io.github.thomaswening.abendkasse.database.KnownClient
 import io.github.thomaswening.abendkasse.database.KnownVenue
 import io.github.thomaswening.abendkasse.invoice.Client
 import io.github.thomaswening.abendkasse.invoice.ItemLineTemplate
@@ -75,8 +76,7 @@ class DraftMappingTest {
     @Test
     fun `a draft gives back the rate, the item line, the number and the dates the performer changed`(){
         // Arrange
-        val form = COMPLETE_FORM
-            .afterVenuePicked(HALLE_NORD)
+        val form = COMPLETE_HOURLY_FORM
             .afterFeeTyped("55,5")
             .afterKeepingRateChosen(true)
             .afterItemLineEdited("DJ-Set in zwei Teilen")
@@ -147,7 +147,7 @@ class DraftMappingTest {
     @Test
     fun `a changed rate of the venue leaves the rate of the draft`(){
         // Arrange
-        val draft = COMPLETE_FORM.afterVenuePicked(HALLE_NORD).toDraftContent()
+        val draft = COMPLETE_HOURLY_FORM.toDraftContent()
         val dearer = HALLE_NORD.copy(hourlyRateCents = 6_000)
 
         // Act
@@ -236,6 +236,49 @@ class DraftMappingTest {
         assertEquals(emptySet<FormField>(), reopened.unconfirmedNotes(LATER_DAY))
     }
 
-    private fun DraftContent.openedOn(day: LocalDate, venues: List<KnownVenue> = KNOWN_VENUES): InvoiceFormState =
-        toForm(ItemLineTemplate.DEFAULT, venues, KNOWN_CLIENTS, day)
+    /** [REQ-015](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-015), [REQ-051](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-051) */
+    @Test
+    fun `a draft gives back what was pre-filled and what was typed before the venue`() {
+        // Arrange
+        val form = FORM_WITH_FEE_TYPED_BEFORE_VENUE.afterEventNameTyped("Winter Night")
+
+        // Act
+        val reopened = form.toDraftContent().openedOn(TODAY, venues = listOf(CLUB_WITH_LAST_INVOICE))
+
+        // Assert
+        assertEquals(form, reopened)
+    }
+
+    /** [REQ-023](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-023), [REQ-051](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-051) */
+    @Test
+    fun `a draft gives back a new client's email address`() {
+        // Arrange
+        val form = COMPLETE_FORM_WITH_NEW_CLIENT.afterClientEmailTyped("kasse@example.org")
+
+        // Act
+        val reopened = form.toDraftContent().openedOn(TODAY)
+
+        // Assert
+        assertEquals(form, reopened)
+    }
+
+    /** [REQ-023](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-023), [REQ-053](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-053) */
+    @Test
+    fun `a draft whose client was deleted keeps its email address`() {
+        // Arrange
+        val client = EXAMPLE_EVENTS.copy(id = 99, email = "buchhaltung@example.com")
+        val draft = COMPLETE_FORM.afterVenuePicked(CLUB_EXAMPLE.copy(id = 98, client = client)).toDraftContent()
+
+        // Act
+        val reopened = draft.copy(venueId = null, clientId = null, venueName = "Club Gestern").openedOn(TODAY, clients = emptyList())
+
+        // Assert
+        assertEquals("buchhaltung@example.com", reopened.recipient)
+    }
+
+    private fun DraftContent.openedOn(
+        day: LocalDate,
+        venues: List<KnownVenue> = KNOWN_VENUES,
+        clients: List<KnownClient> = KNOWN_CLIENTS,
+    ): InvoiceFormState = toForm(ItemLineTemplate.DEFAULT, venues, clients, day)
 }

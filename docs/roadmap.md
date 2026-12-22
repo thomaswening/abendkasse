@@ -1,5 +1,5 @@
 # abendkasse: Implementation Roadmap
-Draft | 22 December 2026 | Based on [requirements](requirements.md) v0.31
+Draft | 22 December 2026 | Based on [requirements](requirements.md) v0.32
 
 This roadmap says in which order the [first release](glossary.md#first-release) is built.
 Each phase is split into slices.
@@ -27,23 +27,21 @@ As of 22 December 2026:
 | [0: Foundations](#phase-0-foundations) | done | 17 December 2026 |
 | [1: Invoice PDF](#phase-1-invoice-pdf) | done | 17 December 2026 |
 | [2: Profile and stored data](#phase-2-profile-and-stored-data) | done | 19 December 2026 |
-| [3: Invoice flow](#phase-3-invoice-flow) | in progress: 3.1 the form, 3.2 number and fee, 3.3 preview and save, 3.4 drafts, and 3.5 the form in two parts done; 3.6 email and shortcuts left | |
+| [3: Invoice flow](#phase-3-invoice-flow) | done | 22 December 2026 |
 | [4: List, correction and Word export](#phase-4-list-correction-and-word-export) | not started | |
 | [5: Signed release](#phase-5-signed-release) | not started | |
 
-Next: slice 3.6, email and shortcuts ([REQ-022](requirements.md#req-022), [REQ-023](requirements.md#req-023), [REQ-015](requirements.md#req-015), [REQ-046](requirements.md#req-046), [REQ-001](requirements.md#req-001)).
+Next: slice 4.1, opening an invoice ([REQ-033](requirements.md#req-033)).
 
 ```mermaid
 flowchart LR
   p0["Phase 0<br/>done"] --> p1["Phase 1<br/>done"]
   p1 --> p2["Phase 2<br/>done"]
-  p2 --> p3["Phase 3<br/>in progress"]
+  p2 --> p3["Phase 3<br/>done"]
   p3 --> p4["Phase 4<br/>not started"]
   p4 --> p5["Phase 5<br/>not started"]
   classDef done fill:#2e7d32,color:#fff
-  classDef doing fill:#f9a825,color:#000
-  class p0,p1,p2 done
-  class p3 doing
+  class p0,p1,p2,p3 done
 ```
 
 ## How each slice is reviewed (client mode)

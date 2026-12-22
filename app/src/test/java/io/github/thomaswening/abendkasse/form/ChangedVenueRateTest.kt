@@ -33,7 +33,7 @@ class ChangedVenueRateTest {
     @Test
     fun `an unchanged rate is not noticed`(){
         // Act
-        val changedRate = COMPLETE_FORM.afterVenuePicked(HALLE_NORD).changedVenueRateCents
+        val changedRate = COMPLETE_HOURLY_FORM.changedVenueRateCents
 
         // Assert
         assertNull(changedRate)
@@ -43,7 +43,7 @@ class ChangedVenueRateTest {
     @Test
     fun `a rate the performer changed for this gig is no change of the venue`(){
         // Act
-        val changedRate = COMPLETE_FORM.afterVenuePicked(HALLE_NORD).afterFeeTyped("55").changedVenueRateCents
+        val changedRate = COMPLETE_HOURLY_FORM.afterFeeTyped("55").changedVenueRateCents
 
         // Assert
         assertNull(changedRate)

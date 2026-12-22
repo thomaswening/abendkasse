@@ -2,6 +2,7 @@ package io.github.thomaswening.abendkasse.form
 
 import io.github.thomaswening.abendkasse.database.KnownClient
 import io.github.thomaswening.abendkasse.database.KnownVenue
+import io.github.thomaswening.abendkasse.database.LastInvoice
 import io.github.thomaswening.abendkasse.invoice.Client
 import io.github.thomaswening.abendkasse.invoice.INVENTED_CLIENT
 import io.github.thomaswening.abendkasse.invoice.InvoiceNumber
@@ -28,6 +29,11 @@ internal val CLUB_EXAMPLE = KnownVenue(id = 1, name = "Club Example", city = "Ha
 internal val BAR_EXAMPLE = KnownVenue(id = 2, name = "Bar Example", city = "Köln", client = EXAMPLE_EVENTS)
 /** A venue that pays by the hour, 50,00 EUR. */
 internal val HALLE_NORD = KnownVenue(id = 3, name = "Halle Nord", city = "Hamburg", client = NORD_BOOKING, hourlyRateCents = 5_000)
+
+/** [CLUB_EXAMPLE] after an invoice over a flat fee of 250,00 EUR, with every switch for pre-filling on. */
+internal val CLUB_WITH_LAST_INVOICE = CLUB_EXAMPLE.copy(
+    lastInvoice = LastInvoice("Example Night", start = LocalTime.of(23, 0), end = LocalTime.of(4, 0), flatFeeCents = 25_000),
+)
 
 /** The known venues, the most recently invoiced first, as the database gives them. */
 internal val KNOWN_VENUES = listOf(BAR_EXAMPLE, CLUB_EXAMPLE, HALLE_NORD)
@@ -56,6 +62,12 @@ internal val COMPLETE_FORM = EMPTY_FORM
     .afterEndPicked(LocalTime.of(1, 0))
     .afterFeeTyped("300")
 
+/** [COMPLETE_FORM] for a venue that pays by the hour, at its rate of 50,00 EUR. */
+internal val COMPLETE_HOURLY_FORM = COMPLETE_FORM.afterFeeTyped("").afterVenuePicked(HALLE_NORD)
+
+/** [COMPLETE_FORM] for a new event, with 300 EUR typed before the venue was picked, which got an invoice over 250,00 EUR last. */
+internal val FORM_WITH_FEE_TYPED_BEFORE_VENUE = COMPLETE_FORM.afterVenueTyped("", KNOWN_VENUES).afterVenuePicked(CLUB_WITH_LAST_INVOICE)
+
 /** [COMPLETE_FORM] with a new venue whose new client has a full address. */
 internal val COMPLETE_FORM_WITH_NEW_CLIENT = COMPLETE_FORM
     .afterVenueTyped("Keller Example", KNOWN_VENUES)
@@ -67,7 +79,7 @@ internal val COMPLETE_FORM_WITH_NEW_CLIENT = COMPLETE_FORM
 
 /** A draft at 50,00 EUR an hour for a venue whose rate is 60,00 EUR by now. */
 internal val FORM_WITH_CHANGED_RATE =
-    COMPLETE_FORM.afterVenuePicked(HALLE_NORD).copy(venue = VenueChoice.Known(HALLE_NORD.copy(hourlyRateCents = 6_000)))
+    COMPLETE_HOURLY_FORM.copy(venue = VenueChoice.Known(HALLE_NORD.copy(hourlyRateCents = 6_000)))
 
 /**
  * A form with every note a new venue can have at once: a street without a number, a gig of 23 hours, and an item line
