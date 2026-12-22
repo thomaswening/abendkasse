@@ -1,5 +1,5 @@
 # abendkasse: Verifiable Product Requirements
-Version: 0.30 draft | 22 December 2026
+Version: 0.31 draft | 22 December 2026
 
 **Status:**
 
@@ -880,3 +880,4 @@ Git has every earlier wording.
 | 0.28 | 20 Dec 2026 | Trying slice 3.2 | An end time equal to the start time means 24 hours, no longer refused ([REQ-007](#req-007)). A new client's postal code has five digits. Notes below a street without a number and below a gig over 12 hours ([REQ-016](#req-016)). |
 | 0.29 | 20 Dec 2026 | New document rules | **IF** only for faults and errors; a normal choice or state is **WHEN** ([REQ-006](#req-006), [REQ-019](#req-019), [REQ-041](#req-041)). No **MAY** (none was used). |
 | 0.30 | 22 Dec 2026 | Drafts and form split, after trying slice 3.3 | Every entry is kept as an [invoice draft](#invoice-draft) ([REQ-051](#req-051), new), several are listed above the invoices ([REQ-052](#req-052), new), and a draft finished later has fixed rules for number, date and rate ([REQ-053](#req-053), new; [REQ-013](#req-013), [REQ-048](#req-048)). Invoices prepared before the gig move into the first release ([REQ-050](#req-050), from later releases). The form has two parts, a new venue its own screen ([REQ-014](#req-014), [OPEN-I](#open-i)); "Weiter" checks part 1 ([REQ-016](#req-016)). One question lists all notes ([REQ-016](#req-016), [REQ-006](#req-006)). Drafts are in the backup and the export, block an import and go with all data ([REQ-025](#req-025), [REQ-041](#req-041), [REQ-042](#req-042)). Editorial: Status cut to four bullets; **WHERE** replaced by **WHEN** ([REQ-015](#req-015), [REQ-023](#req-023), [REQ-048](#req-048)); [REQ-017](#req-017) no longer calls [OPEN-G](#open-g) open. |
+| 0.31 | 22 Dec 2026 | Building slice 3.5 | The example quotes the note below the item line in its new wording, since the date and the times are now on part 1 ([REQ-006](#req-006)). No requirement changed in substance. |
