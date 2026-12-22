@@ -499,11 +499,8 @@ class InvoiceFormStateTest {
     /** [REQ-023](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-023) */
     @Test
     fun `the email goes to a known venue's client`() {
-        // Arrange
-        val client = EXAMPLE_EVENTS.copy(email = "buchhaltung@example.com")
-
         // Act
-        val form = EMPTY_FORM.afterVenuePicked(CLUB_EXAMPLE.copy(client = client))
+        val form = EMPTY_FORM.afterVenuePicked(CLUB_WITH_EMAIL)
 
         // Assert
         assertEquals("buchhaltung@example.com", form.recipient)
@@ -521,87 +518,11 @@ class InvoiceFormStateTest {
 
     /** [REQ-023](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-023) */
     @Test
-    fun `an address entered for the invoice replaces the client's`() {
+    fun `the email for a new venue goes to the known client picked for it`() {
         // Act
-        val form = COMPLETE_FORM.afterVenuePicked(CLUB_WITH_EMAIL).afterRecipientEntered(" kasse@example.org ")
+        val form = EMPTY_FORM.afterVenueTyped("Keller Example", KNOWN_VENUES).afterClientPicked(EXAMPLE_EVENTS_WITH_EMAIL)
 
         // Assert
-        assertEquals("kasse@example.org", form.recipient)
-    }
-
-    /** [REQ-023](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-023) */
-    @Test
-    fun `an address entered for the invoice is not kept for the client at first`() {
-        // Act
-        val form = COMPLETE_FORM.afterVenuePicked(CLUB_WITH_EMAIL).afterRecipientEntered("kasse@example.org")
-
-        // Assert
-        assertEquals(OwnRecipient("kasse@example.org", isKeptForClient = false), form.ownRecipient)
-    }
-
-    /** [REQ-023](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-023) */
-    @Test
-    fun `an emptied address leaves the email without a recipient`() {
-        // Act
-        val form = COMPLETE_FORM.afterVenuePicked(CLUB_WITH_EMAIL).afterRecipientEntered("")
-
-        // Assert
-        assertEquals("", form.recipient)
-    }
-
-    /** [REQ-023](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-023) */
-    @Test
-    fun `entering the client's own address again is no change`() {
-        // Act
-        val form = FORM_WITH_OWN_RECIPIENT.afterRecipientEntered("buchhaltung@example.com")
-
-        // Assert
-        assertNull(form.ownRecipient)
-    }
-
-    /** [REQ-023](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-023) */
-    @Test
-    fun `correcting the address leaves the tick as it is`() {
-        // Arrange
-        val ticked = FORM_WITH_OWN_RECIPIENT.afterKeepingRecipientChosen(true)
-
-        // Act
-        val form = ticked.afterRecipientEntered("buero@example.org")
-
-        // Assert
-        assertEquals(OwnRecipient("buero@example.org", isKeptForClient = true), form.ownRecipient)
-    }
-
-    /** [REQ-023](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-023) */
-    @Test
-    fun `the address entered for the invoice stays for another venue of the same client`() {
-        // Act
-        val form = FORM_WITH_OWN_RECIPIENT.afterVenuePicked(BAR_WITH_EMAIL)
-
-        // Assert
-        assertEquals("kasse@example.org", form.recipient)
-    }
-
-    /** [REQ-023](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-023) */
-    @Test
-    fun `the address entered for the invoice goes when a venue of another client is picked`() {
-        // Act
-        val form = FORM_WITH_OWN_RECIPIENT.afterVenuePicked(HALLE_NORD)
-
-        // Assert
-        assertNull(form.ownRecipient)
-    }
-
-    /** [REQ-023](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-023) */
-    @Test
-    fun `a new venue of a known client takes an address for the invoice`() {
-        // Arrange
-        val newVenue = EMPTY_FORM.afterVenueTyped("Keller Example", KNOWN_VENUES).afterClientPicked(EXAMPLE_EVENTS_WITH_EMAIL)
-
-        // Act
-        val form = newVenue.afterRecipientEntered("kasse@example.org")
-
-        // Assert
-        assertEquals("kasse@example.org", form.recipient)
+        assertEquals("buchhaltung@example.com", form.recipient)
     }
 }

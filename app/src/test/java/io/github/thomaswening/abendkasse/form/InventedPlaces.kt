@@ -38,9 +38,8 @@ internal val CLUB_WITH_LAST_INVOICE = CLUB_EXAMPLE.copy(
 /** The client [EXAMPLE_EVENTS] with an email address. */
 internal val EXAMPLE_EVENTS_WITH_EMAIL = EXAMPLE_EVENTS.copy(email = "buchhaltung@example.com")
 
-/** [CLUB_EXAMPLE] and [BAR_EXAMPLE], whose client has an email address. */
+/** [CLUB_EXAMPLE], whose client has an email address. */
 internal val CLUB_WITH_EMAIL = CLUB_EXAMPLE.copy(client = EXAMPLE_EVENTS_WITH_EMAIL)
-internal val BAR_WITH_EMAIL = BAR_EXAMPLE.copy(client = EXAMPLE_EVENTS_WITH_EMAIL)
 
 /** The known venues, the most recently invoiced first, as the database gives them. */
 internal val KNOWN_VENUES = listOf(BAR_EXAMPLE, CLUB_EXAMPLE, HALLE_NORD)
@@ -83,9 +82,6 @@ internal val COMPLETE_FORM_WITH_NEW_CLIENT = COMPLETE_FORM
     .afterClientAddressTyped(ClientAddressField.STREET, "Kellerweg 1")
     .afterClientAddressTyped(ClientAddressField.POSTAL_CODE, "28195")
     .afterClientAddressTyped(ClientAddressField.CITY, "Bremen")
-
-/** [COMPLETE_FORM] for [CLUB_WITH_EMAIL], whose invoice goes to an address of its own. */
-internal val FORM_WITH_OWN_RECIPIENT = COMPLETE_FORM.afterVenuePicked(CLUB_WITH_EMAIL).afterRecipientEntered("kasse@example.org")
 
 /** A draft at 50,00 EUR an hour for a venue whose rate is 60,00 EUR by now. */
 internal val FORM_WITH_CHANGED_RATE =

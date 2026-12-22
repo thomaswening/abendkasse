@@ -85,6 +85,29 @@ private val VERSION_4_ROWS = VERSION_1_ROWS +
          'HOURLY', '', '50,00', 0, 5000, NULL, 0, 'INVOICE', '[]', 'buchhaltung@example.com', 'Winter Night',
          '22:00', NULL)"""
 
+/**
+ * Two drafts as version 5 wrote them, added to [VERSION_1_ROWS]: one whose own recipient is ticked to be kept for the
+ * client, and one for a new venue with an address typed for its new client. They never change either.
+ */
+private val VERSION_5_ROWS = VERSION_1_ROWS +
+    """INSERT INTO drafts (id, editedAtMillis, venueId, venueName, venueCity, clientId, eventName, gigDate, isGigDatePicked,
+         start, `end`, editedItemLine, editedItemLineBasis, pickedInvoiceDate, typedNumber, client_name, client_street,
+         client_postalCode, client_city, fee_kind, fee_flatText, fee_rateText, fee_isKeepingRate, fee_prefilledRateCents,
+         fee_prefilledFlatCents, fee_isTypedBeforeVenue, part, confirmedNotes, clientEmail, prefilledEventName,
+         prefilledStart, prefilledEnd, isOwnRecipient, isKeepingRecipient)
+       VALUES (1, 1797638400000, 1, 'Halle Example', 'Berlin', 1, 'Winter Night', '2026-12-19', 1,
+         '22:00', NULL, NULL, NULL, NULL, NULL, 'Example Events GmbH', 'Beispielweg 5', '50667', 'Köln',
+         'HOURLY', '', '50,00', 0, 5000, NULL, 0, 'INVOICE', '[]', 'kasse@example.org', 'Winter Night',
+         '22:00', NULL, 1, 1)""" +
+    """INSERT INTO drafts (id, editedAtMillis, venueId, venueName, venueCity, clientId, eventName, gigDate, isGigDatePicked,
+         start, `end`, editedItemLine, editedItemLineBasis, pickedInvoiceDate, typedNumber, client_name, client_street,
+         client_postalCode, client_city, fee_kind, fee_flatText, fee_rateText, fee_isKeepingRate, fee_prefilledRateCents,
+         fee_prefilledFlatCents, fee_isTypedBeforeVenue, part, confirmedNotes, clientEmail, prefilledEventName,
+         prefilledStart, prefilledEnd, isOwnRecipient, isKeepingRecipient)
+       VALUES (2, 1797638400000, NULL, 'Keller Example', 'Bremen', NULL, 'Winter Night', '2026-12-19', 1,
+         '22:00', NULL, NULL, NULL, NULL, NULL, 'Keller Kultur e. V.', 'Musterweg 1', '28195', 'Bremen',
+         'HOURLY', '', '50,00', 0, 5000, NULL, 0, 'GIG', '[]', 'keller@example.org', NULL, NULL, NULL, 0, 0)"""
+
 /** The invoice of [VERSION_1_ROWS], as the current version must read it. */
 private val VERSION_1_INVOICE = StoredInvoice(
     invoice = Invoice(
@@ -274,8 +297,6 @@ class AbendkasseDatabaseTest {
             clientEmail = "buchhaltung@example.com",
             prefilledEventName = "Winter Night",
             prefilledStart = LocalTime.of(22, 0),
-            isOwnRecipient = false,
-            isKeepingRecipient = false,
         )
         assertEquals(expected, draft)
     }
@@ -285,6 +306,75 @@ class AbendkasseDatabaseTest {
     fun `a database of version 4 still opens with its invoice`() = runTest {
         // Arrange
         writeDatabase(version = 4, VERSION_4_ROWS)
+
+        // Act
+        val stored = InvoiceArchive(openCurrentVersion()).invoice(InvoiceNumber(2026, 3))
+
+        // Assert
+        assertEquals(VERSION_1_INVOICE, stored)
+    }
+
+    /** [REQ-051](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-051), [REQ-023](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-023), [REQ-041](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-041) */
+    @Test
+    fun `a draft of version 5 with a recipient of its own opens with the client's stored address`() = runTest {
+        // Arrange
+        writeDatabase(version = 5, VERSION_5_ROWS)
+
+        // Act
+        val draft = Drafts(openCurrentVersion()).content(1)
+
+        // Assert
+        val expected = draftOf("Winter Night").copy(
+            venueId = 1,
+            venueName = "Halle Example",
+            venueCity = "Berlin",
+            clientId = 1,
+            client = ClientColumns("Example Events GmbH", AddressColumns("Beispielweg 5", "50667", "Köln")),
+            part = FormPart.INVOICE,
+            clientEmail = "buchhaltung@example.com",
+            prefilledEventName = "Winter Night",
+            prefilledStart = LocalTime.of(22, 0),
+        )
+        assertEquals(expected, draft)
+    }
+
+    /** [REQ-051](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-051), [REQ-023](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-023), [REQ-041](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-041) */
+    @Test
+    fun `a draft of version 5 for a new client opens unchanged`() = runTest {
+        // Arrange
+        writeDatabase(version = 5, VERSION_5_ROWS)
+
+        // Act
+        val draft = Drafts(openCurrentVersion()).content(2)
+
+        // Assert
+        val expected = draftOf("Winter Night").copy(
+            venueName = "Keller Example",
+            venueCity = "Bremen",
+            client = ClientColumns("Keller Kultur e. V.", AddressColumns("Musterweg 1", "28195", "Bremen")),
+            clientEmail = "keller@example.org",
+        )
+        assertEquals(expected, draft)
+    }
+
+    /** [REQ-011](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-011), [REQ-023](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-023) */
+    @Test
+    fun `an address ticked in a draft of version 5 is not stored for the client`() = runTest {
+        // Arrange
+        writeDatabase(version = 5, VERSION_5_ROWS)
+
+        // Act
+        val client = openCurrentVersion().clients().client(1)
+
+        // Assert
+        assertEquals("buchhaltung@example.com", client?.email)
+    }
+
+    /** [REQ-030](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-030), [REQ-041](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-041) */
+    @Test
+    fun `a database of version 5 still opens with its invoice`() = runTest {
+        // Arrange
+        writeDatabase(version = 5, VERSION_5_ROWS)
 
         // Act
         val stored = InvoiceArchive(openCurrentVersion()).invoice(InvoiceNumber(2026, 3))

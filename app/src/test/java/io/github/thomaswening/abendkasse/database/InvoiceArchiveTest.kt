@@ -403,39 +403,9 @@ class InvoiceArchiveTest {
         assertEquals(expected, listed)
     }
 
-    /** [REQ-023](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-023) */
+    /** [REQ-011](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-011), [REQ-023](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-023) */
     @Test
-    fun `an address kept for a known client is stored with the invoice`() = runTest {
-        // Arrange
-        val venueId = storedVenue()
-        val clientId = database.clients().all().single().id
-        val toIssue = TO_ISSUE.copy(venue = VenueOfInvoice.Known(venueId), keptClientEmail = KeptClientEmail(clientId, "kasse@example.org"))
-
-        // Act
-        archive.issue(toIssue)
-
-        // Assert
-        assertEquals("kasse@example.org", database.clients().client(clientId)?.email)
-    }
-
-    /** [REQ-023](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-023) */
-    @Test
-    fun `an emptied address kept for a known client removes the client's`() = runTest {
-        // Arrange
-        val venueId = storedVenue()
-        val clientId = database.clients().all().single().id
-        val toIssue = TO_ISSUE.copy(venue = VenueOfInvoice.Known(venueId), keptClientEmail = KeptClientEmail(clientId, ""))
-
-        // Act
-        archive.issue(toIssue)
-
-        // Assert
-        assertEquals("", database.clients().client(clientId)?.email)
-    }
-
-    /** [REQ-023](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-023) */
-    @Test
-    fun `a known client keeps its address when none is kept with the invoice`() = runTest {
+    fun `an invoice leaves a known client as it was`() = runTest {
         // Arrange
         val venueId = storedVenue()
 
@@ -443,23 +413,7 @@ class InvoiceArchiveTest {
         archive.issue(TO_ISSUE.copy(venue = VenueOfInvoice.Known(venueId)))
 
         // Assert
-        assertEquals(INVENTED_CLIENT_ROW.email, database.clients().all().single().email)
-    }
-
-    /** [REQ-023](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-023), [REQ-012](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-012) */
-    @Test
-    fun `an invoice refused for its number leaves the client's address`() = runTest {
-        // Arrange
-        val venueId = storedVenue()
-        val clientId = database.clients().all().single().id
-        archive.issue(STORED_FLAT_INVOICE)
-        val toIssue = TO_ISSUE.copy(venue = VenueOfInvoice.Known(venueId), keptClientEmail = KeptClientEmail(clientId, "kasse@example.org"))
-
-        // Act
-        archive.issue(toIssue)
-
-        // Assert
-        assertEquals(INVENTED_CLIENT_ROW.email, database.clients().client(clientId)?.email)
+        assertEquals(INVENTED_CLIENT_ROW, database.clients().all().single().copy(id = 0))
     }
 
     private suspend fun storedVenue(hourlyRateCents: Long? = null): Long {

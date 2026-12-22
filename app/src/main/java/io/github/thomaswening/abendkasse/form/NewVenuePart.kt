@@ -17,7 +17,7 @@ import io.github.thomaswening.abendkasse.database.KnownClient
  * The screen that asks for the city of a new [venue] and its client, known or new with name and address
  * ([REQ-011](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-011),
  * [REQ-014](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-014)), for a new client also its email address
- * ([REQ-023](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-023)); for a known one, that address can be changed. [onDone] is its button.
+ * ([REQ-023](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-023)); for a known one, that address is only shown. [onDone] is its button.
  */
 @Composable
 internal fun NewVenuePart(fields: FieldContext, venue: VenueChoice.New, knownClients: List<KnownClient>, onDone: () -> Unit) {
@@ -50,7 +50,7 @@ internal fun NewVenuePart(fields: FieldContext, venue: VenueChoice.New, knownCli
         NewClientAddressFields(fields, client)
     }
     if (client is ClientChoice.Known) {
-        RecipientField(state, client.client, onChange)
+        RecipientLine(state.recipient)
     }
     Button(onClick = onDone, modifier = Modifier.fillMaxWidth()) {
         Text(stringResource(R.string.form_new_venue_done))

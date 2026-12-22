@@ -408,19 +408,32 @@ class StoredDataTest {
         assertEquals(oldPhone.database.drafts().all(), newPhone.database.drafts().all())
     }
 
-    /** [REQ-025](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-025), [REQ-023](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-023) */
+    /** [REQ-041](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-041), [REQ-023](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-023) */
     @Test
-    fun `an export brings back the recipient entered for a draft and its tick`() = runTest {
+    fun `a draft with a recipient of its own in an export of version 5 takes the client's stored address`() = runTest {
         // Arrange
-        val left = draftOf("Winter Night").copy(clientEmail = "kasse@example.org", isOwnRecipient = true, isKeepingRecipient = true)
-        oldPhone.profileStore.save(INVENTED_PROFILE)
-        Drafts(oldPhone.database).keep(null, left)
+        oldPhone.fillWithInventedData()
+        val version5 = asVersion5WithOwnRecipients(oldPhone.storedData.export(EXPORT_DAY))
 
         // Act
-        newPhone.storedData.import(oldPhone.storedData.export(EXPORT_DAY), replacesProfile = false)
+        val result = newPhone.storedData.import(version5, replacesProfile = false)
 
         // Assert
-        assertEquals(listOf(left), newPhone.database.drafts().all().map { row -> row.content })
+        assertEquals(ImportResult.Imported, result)
+        assertEquals(INVENTED_CLIENT_ROW.email, newPhone.database.drafts().all().first().content.clientEmail)
+    }
+
+    /** [REQ-025](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-025) */
+    @Test
+    fun `an export names no recipient of a draft's own any more`() = runTest {
+        // Arrange
+        oldPhone.fillWithInventedData()
+
+        // Act
+        val exported = oldPhone.storedData.export(EXPORT_DAY)
+
+        // Assert
+        assertFalse("isOwnRecipient" in exported)
     }
 
     /** [REQ-041](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-041) */
@@ -523,17 +536,24 @@ private fun asVersion3(text: String): String {
 
 private fun asVersion3(draft: JsonObject): JsonObject {
     val fee = JsonObject(draft.getValue("fee").jsonObject - "prefilledFlatCents" - "isTypedBeforeVenue")
-    return JsonObject(asVersion4(draft) - "clientEmail" - "prefilledEventName" - "prefilledStart" - "prefilledEnd" + ("fee" to fee))
+    return JsonObject(draft - "clientEmail" - "prefilledEventName" - "prefilledStart" - "prefilledEnd" + ("fee" to fee))
 }
 
-/** The export file [text] as version 4 wrote it, when an invoice had no recipient of its own. */
-private fun asVersion4(text: String): String {
+/** The export file [text] as version 4 wrote it, whose drafts are laid out as today's. */
+private fun asVersion4(text: String): String =
+    JsonObject(Json.parseToJsonElement(text).jsonObject + ("version" to JsonPrimitive(4))).toString()
+
+/** The export file [text] as version 5 wrote it, with an address of its own, ticked to be kept, in every draft. */
+private fun asVersion5WithOwnRecipients(text: String): String {
     val file = Json.parseToJsonElement(text).jsonObject
-    val drafts = file.getValue("drafts").jsonArray.map { draft -> asVersion4(draft.jsonObject) }
-    return JsonObject(file + ("drafts" to JsonArray(drafts)) + ("version" to JsonPrimitive(4))).toString()
+    val ownRecipient = mapOf(
+        "clientEmail" to JsonPrimitive("kasse@example.org"),
+        "isOwnRecipient" to JsonPrimitive(true),
+        "isKeepingRecipient" to JsonPrimitive(true),
+    )
+    val drafts = file.getValue("drafts").jsonArray.map { draft -> JsonObject(draft.jsonObject + ownRecipient) }
+    return JsonObject(file + ("drafts" to JsonArray(drafts)) + ("version" to JsonPrimitive(5))).toString()
 }
-
-private fun asVersion4(draft: JsonObject): JsonObject = JsonObject(draft - "isOwnRecipient" - "isKeepingRecipient")
 
 /** [this] invoice under [number], keeping its own invoice date, which lies in 2026 like the number. */
 private fun StoredInvoice.withNumber(number: String): StoredInvoice = copy(invoice = invoice.copy(number = number))

@@ -57,12 +57,8 @@ internal sealed interface ClientOfVenue {
     }
 }
 
-/** The [email] a known client keeps from now on, or empty for none ([REQ-023](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-023)). */
-internal data class KeptClientEmail(val clientId: Long, val email: String)
-
 /**
- * A new invoice, ready to be issued: what it shows, the [gig] and [fee] it came from, its [venue], the address its
- * client keeps, [keptClientEmail], or null if the client's stays as it is, and the draft it
+ * A new invoice, ready to be issued: what it shows, the [gig] and [fee] it came from, its [venue] and the draft it
  * was written in, [draftId], which goes when the invoice is issued
  * ([REQ-051](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-051)).
  */
@@ -71,7 +67,6 @@ internal data class InvoiceToIssue(
     val gig: Gig,
     val fee: Fee,
     val venue: VenueOfInvoice,
-    val keptClientEmail: KeptClientEmail? = null,
     val draftId: Long? = null,
 )
 
@@ -131,8 +126,7 @@ internal class InvoiceArchive(private val database: AbendkasseDatabase) {
     }
 
     /**
-     * Stores [toIssue] with its venue, its venue's client, the rate kept for the venue and the address kept for the
-     * client, uses up its number and deletes its draft: all or nothing. Refuses the same numbers as the [issue] of a [StoredInvoice].
+     * Stores [toIssue] with its venue, its venue's client and the rate kept for the venue, uses up its number and deletes its draft: all or nothing. Refuses the same numbers as the [issue] of a [StoredInvoice].
      */
     suspend fun issue(toIssue: InvoiceToIssue): IssueResult {
         val invoice = toIssue.invoice
@@ -143,7 +137,6 @@ internal class InvoiceArchive(private val database: AbendkasseDatabase) {
             number = IssuedNumberRow(number.year, number.sequence),
             invoice = row,
             venue = toIssue.venue,
-            keptClientEmail = toIssue.keptClientEmail,
             draftId = toIssue.draftId,
         )
         return if (isIssued) IssueResult.Issued else IssueResult.NumberAlreadyIssued
