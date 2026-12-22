@@ -7,6 +7,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.res.stringResource
 import io.github.thomaswening.abendkasse.R
+import io.github.thomaswening.abendkasse.database.DraftContent
 import io.github.thomaswening.abendkasse.database.DraftRow
 import io.github.thomaswening.abendkasse.database.Drafts
 import io.github.thomaswening.abendkasse.form.OpenDraft
@@ -14,8 +15,17 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
-/** The texts that follow leaving or deleting a draft. [deleted] takes the name of the deleted one. */
-internal data class DraftTexts(val kept: String, val deleted: String, val undo: String, val unnamed: String)
+/**
+ * The texts that follow leaving or deleting a draft. [deletedNamed] takes the venue or the event of the deleted one,
+ * [deleted] is for a draft with neither.
+ */
+internal data class DraftTexts(val kept: String, val deleted: String, val deletedNamed: String, val undo: String) {
+    /** The message after deleting [draft], so that two deleted one after the other can be told apart. */
+    fun deletedMessage(draft: DraftContent): String {
+        val name = draft.venueName.ifBlank { draft.eventName }
+        return if (name.isBlank()) deleted else deletedNamed.format(name)
+    }
+}
 
 /** The [DraftActions] on [drafts], with their messages in [snackbarHostState]. [scope] must outlive the screens. */
 @Composable
@@ -23,8 +33,8 @@ internal fun rememberDraftActions(drafts: Drafts, snackbarHostState: SnackbarHos
     val texts = DraftTexts(
         kept = stringResource(R.string.draft_kept),
         deleted = stringResource(R.string.draft_deleted),
+        deletedNamed = stringResource(R.string.draft_deleted_named),
         undo = stringResource(R.string.draft_undo),
-        unnamed = stringResource(R.string.start_draft_without_venue),
     )
     return remember(drafts, snackbarHostState, scope, texts) { DraftActions(drafts, snackbarHostState, scope, texts) }
 }
@@ -66,7 +76,7 @@ internal class DraftActions(
         undoOffers += scope.launch {
             val deleted = delete() ?: return@launch
             val result = snackbarHostState.showSnackbar(
-                message = texts.deleted.format(deleted.content.venueName.ifBlank { texts.unnamed }),
+                message = texts.deletedMessage(deleted.content),
                 actionLabel = texts.undo,
                 duration = SnackbarDuration.Long,
             )

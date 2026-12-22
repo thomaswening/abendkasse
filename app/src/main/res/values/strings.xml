@@ -19,7 +19,8 @@
     <string name="start_draft_without_event">noch ohne Veranstaltung</string>
     <string name="start_delete_draft">Entwurf löschen: %1$s</string>
     <string name="draft_kept">Als Entwurf gespeichert</string>
-    <string name="draft_deleted">Entwurf gelöscht: %1$s</string>
+    <string name="draft_deleted">Entwurf gelöscht</string>
+    <string name="draft_deleted_named">Entwurf gelöscht: %1$s</string>
     <string name="draft_undo">Rückgängig</string>
 
     <!-- Setup of the profile on first start (REQ-046), also used to edit the profile -->

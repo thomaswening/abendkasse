@@ -53,7 +53,7 @@ private const val SCREENSHOT_FOLDER = "build/outputs/roborazzi"
 
 private const val EVENT_LABEL = "Veranstaltung"
 private const val KEPT_MESSAGE = "Als Entwurf gespeichert"
-private const val DELETED_MESSAGE = "Entwurf gelöscht: Noch ohne Veranstaltungsort"
+private const val DELETED_MESSAGE = "Entwurf gelöscht: Winter Night"
 
 /** The row of the draft for "Winter Night" on the start screen. */
 private const val WINTER_NIGHT_ROW = "Winter Night · 20.09.2026"
@@ -139,7 +139,7 @@ class DraftFlowTest {
         showApp()
 
         // Act
-        composeRule.onNodeWithText(WINTER_NIGHT_ROW).performClick()
+        tapRow()
 
         // Assert
         waitForText("Entwurf")
@@ -171,10 +171,9 @@ class DraftFlowTest {
         issueInvoice()
         today = TODAY.plusDays(3)
         startCount += 1
-        waitForText(WINTER_NIGHT_ROW)
 
         // Act
-        composeRule.onNodeWithText(WINTER_NIGHT_ROW).performClick()
+        tapRow()
 
         // Assert
         waitForText("23.09.2026")
@@ -294,8 +293,15 @@ class DraftFlowTest {
         drafts.keep(null, formOpenedAt(TODAY.atTime(21, 0)).afterEventNameTyped(name).toDraftContent())
     }
 
-    private fun deleteFromRow() =
+    private fun deleteFromRow() {
+        waitForText(WINTER_NIGHT_ROW)
         composeRule.onNodeWithContentDescription("Entwurf löschen: Noch ohne Veranstaltungsort").performClick()
+    }
+
+    private fun tapRow() {
+        waitForText(WINTER_NIGHT_ROW)
+        composeRule.onNodeWithText(WINTER_NIGHT_ROW).performClick()
+    }
 
     private fun deleteAllData() {
         composeRule.onNodeWithText("Einstellungen").performClick()
