@@ -42,6 +42,7 @@ flowchart LR
   trigger --> pdf["invoice-pdf<br/>emulator"]
   apk --> a1(["abendkasse-debug.apk"])
   apk -->|"pull requests"| link["Test build section<br/>in the description"]
+  apk --> release["test-build-release<br/>APK for Obtainium"]
   unit --> a2(["screenshots,<br/>export-sample"])
   pdf --> a3(["invoice-pdf:<br/>PDFs, pictures, font lists"])
 ```
@@ -49,6 +50,7 @@ flowchart LR
 The rounded boxes are the files each job attaches to the run, under "Artifacts" on the run's summary page.
 The APK is attached as the file itself, not a zip, and kept for 90 days.
 On a pull request, job `apk` also writes the [test-build link](#test-build-link) into the description.
+After job `apk`, job `test-build-release` publishes the APK as the [test-build release](#test-build-release).
 
 ### Manifest check
 
@@ -349,6 +351,60 @@ A failure of the step "Test the test-build status script" names the broken test.
 **Running it locally:** the tests run with `python -m unittest discover -s tools -p "test_*.py"`.
 The script itself needs a pull request and a `gh` login.
 Run it only against a test pull request, for example `GITHUB_REPOSITORY=thomaswening/abendkasse python tools/pr_build_status.py building --pr 99 --commit abc1234 --run-url https://example.com`.
+
+### Test-build release
+
+**The [pre-release](glossary.md#pre-release) `test-build` holds the APK of the newest build, and only that one** (job `test-build-release`).
+
+Thomas's phone finds new builds by itself this way: [Obtainium](glossary.md#obtainium) watches GitHub releases, but cannot see the files attached to a workflow run.
+Decided by Thomas, 22 December 2026.
+
+The job runs after job `apk` succeeds, on every pull request from this repository and on every push to `main`.
+It creates the pre-release if it does not exist, deletes the old APK, uploads the new one and rewrites the notes.
+The notes name the pull request and the commit.
+It has a separate job because it may write to the repository, which the job that runs Gradle and its plugins may not.
+
+```mermaid
+flowchart LR
+  build["job apk<br/>pull request or main"] --> ok{"APK built?"}
+  ok -- "no" --> keep["pre-release unchanged"]
+  ok -- "yes" --> replace["APK in pre-release<br/>test-build replaced"]
+  replace --> check["Obtainium sees the<br/>newer upload date"]
+  check --> tap["Thomas taps Update"]
+```
+
+| Build | Pre-release |
+|---|---|
+| a push to a pull request | its APK replaces the one before, whichever pull request that came from |
+| a merge to `main` | the APK of `main` replaces the one before |
+| the manifest check fails | unchanged |
+| a unit test fails, the APK is built | replaced: like the [test-build link](#test-build-link), it follows job `apk` only |
+| a pull request from a fork | unchanged |
+
+**The newest build wins.**
+Read the notes in Obtainium before an update when several pull requests are open.
+A build with an older version of the [database](#database) than the one on the phone cannot open it: Room has no way back.
+Then install a newer build, or uninstall the test build, which deletes its data.
+
+**Setting up the phone, once:**
+
+1. Install [Obtainium](https://github.com/ImranR98/Obtainium/releases).
+2. Add the app with the address `https://github.com/thomaswening/abendkasse`. Before adding it, turn on:
+   - "Include prereleases";
+   - "Use latest asset upload as release date";
+   - "Use release date as version". The test build's own version stays `0.1.0-debug`, so only the date tells a new build from an old one.
+3. In Obtainium's settings, set the background checking interval to 15 minutes, the shortest it offers. Leave silent background installs off, so that no build is installed without a tap.
+
+**When it fails:** the pull request's own "Test build" link still works.
+
+- `HTTP 403`: the job lacks `contents: write`.
+- `Artifact not found`: the APK's name in job `apk` and `APK_NAME` in this job differ.
+- The job shows as "Cancelled": a newer build was waiting for the pre-release too and took its place. Nothing to do.
+- The pre-release has no APK: a run was cancelled between deleting the old APK and uploading the new one. The next build fills it, or rerun the job.
+- If the pre-release itself looks wrong, delete it and its tag `test-build` on GitHub. The next build creates both again.
+
+The tag stays on the commit it was created from.
+Only the notes say which commit the APK was built from.
 
 ## Logo export
 
