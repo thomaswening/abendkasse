@@ -18,8 +18,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.res.stringResource
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import io.github.thomaswening.abendkasse.R
 import io.github.thomaswening.abendkasse.backup.StoredData
+import io.github.thomaswening.abendkasse.database.Drafts
 import io.github.thomaswening.abendkasse.database.InvoiceArchive
 import io.github.thomaswening.abendkasse.database.InvoiceToIssue
 import io.github.thomaswening.abendkasse.database.KnownClient
@@ -28,6 +30,8 @@ import io.github.thomaswening.abendkasse.database.KnownVenues
 import io.github.thomaswening.abendkasse.database.ListedInvoice
 import io.github.thomaswening.abendkasse.form.InvoiceFormScreen
 import io.github.thomaswening.abendkasse.form.InvoiceFormState
+import io.github.thomaswening.abendkasse.form.OpenDraft
+import io.github.thomaswening.abendkasse.form.toForm
 import io.github.thomaswening.abendkasse.form.toInvoiceToIssue
 import io.github.thomaswening.abendkasse.invoice.IssuedNumbers
 import io.github.thomaswening.abendkasse.invoice.ItemLineTemplate
@@ -67,8 +71,11 @@ private sealed interface Destination {
     /** The profile's details, opened from the settings, which keep their unsaved [settings]. */
     data class EditProfile(val settings: Settings) : Destination
 
-    /** The invoice form, as the performer filled it in so far, and as it was when it opened. */
-    data class NewInvoice(val form: InvoiceFormState, val initial: InvoiceFormState) : Destination
+    /**
+     * The invoice form, as the performer filled it in so far, and the [draft] that keeps it. [isReopened] tells a
+     * draft from the start screen from a new invoice.
+     */
+    data class NewInvoice(val form: InvoiceFormState, val draft: OpenDraft, val isReopened: Boolean) : Destination
 
     /** The preview of the invoice [save] is about to save, with its first [page] as a picture. */
     class Preview(val save: PendingSave, val page: ImageBitmap) : Destination
@@ -96,15 +103,19 @@ private data class FormData(val venues: List<KnownVenue>, val clients: List<Know
  * the start screen ([REQ-046](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-046)).
  * The setup and the settings export, import and delete [storedData]. The invoice form offers [knownVenues] and
  * proposes the next number of the archive in [files], which also save the invoice. "Neue Rechnung" opens the form
- * [newInvoiceForm] gives for the profile's item line template.
+ * [newInvoiceForm] gives for the profile's item line template. Every entry goes into [drafts], which the start screen
+ * lists ([REQ-051](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-051)).
+ * [currentDay] says which day it is, read again when the performer returns to the app.
  */
 @Composable
 internal fun AbendkasseApp(
     store: ProfileStore,
     storedData: StoredData,
     knownVenues: KnownVenues,
+    drafts: Drafts,
     files: InvoiceFiles,
     modifier: Modifier = Modifier,
+    currentDay: () -> LocalDate = LocalDate::now,
     newInvoiceForm: (ItemLineTemplate) -> InvoiceFormState = { template -> InvoiceFormState.startingAt(LocalDateTime.now(), template) },
 ) {
     val storedProfiles = remember(store) {
@@ -130,7 +141,9 @@ internal fun AbendkasseApp(
             onSave = { profile -> scope.launch { store.save(profile) } },
             transfer = Transfer(storedData, snackbarHostState, scope),
             knownVenues = knownVenues,
+            drafts = drafts,
             files = files,
+            currentDay = currentDay,
             newInvoiceForm = newInvoiceForm,
             modifier = modifier,
         )
@@ -147,7 +160,9 @@ private fun ProfileScreens(
     onSave: (Profile) -> Unit,
     transfer: Transfer,
     knownVenues: KnownVenues,
+    drafts: Drafts,
     files: InvoiceFiles,
+    currentDay: () -> LocalDate,
     newInvoiceForm: (ItemLineTemplate) -> InvoiceFormState,
     modifier: Modifier = Modifier,
 ) {
@@ -161,6 +176,14 @@ private fun ProfileScreens(
         numberIssued = stringResource(R.string.save_number_issued),
     )
     val show = { message: String -> transfer.scope.launch { transfer.snackbarHostState.showSnackbar(message) } }
+    val listedDrafts by remember(drafts) { drafts.listed }.collectAsState(initial = null)
+    val draftActions = rememberDraftActions(drafts, transfer.snackbarHostState, transfer.scope)
+    var today by remember { mutableStateOf(currentDay()) }
+    // The app may have waited in the background for days: a draft's invoice date is the day the performer returns.
+    LifecycleResumeEffect(currentDay) {
+        today = currentDay()
+        onPauseOrDispose {}
+    }
     // Remembered outside the save dialog, which runs in another app while this one may be paused.
     var waitingForDialog by remember { mutableStateOf<PendingSave?>(null) }
     val saveDialog = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(PDF_MIME_TYPE)) { uri ->
@@ -198,8 +221,17 @@ private fun ProfileScreens(
             invoices = produceState<List<ListedInvoice>?>(null, archive) { value = archive.listed() }.value,
             onNewInvoice = {
                 val form = newInvoiceForm(profile.itemLineTemplate)
-                destination = Destination.NewInvoice(form, initial = form)
+                destination = Destination.NewInvoice(form, OpenDraft(drafts), isReopened = false)
             },
+            drafts = listedDrafts,
+            onOpenDraft = { listed ->
+                transfer.scope.launch {
+                    val content = drafts.content(listed.id) ?: return@launch
+                    val form = content.toForm(profile.itemLineTemplate, knownVenues.mostRecentFirst(), knownVenues.clients(), currentDay())
+                    destination = Destination.NewInvoice(form, OpenDraft(drafts, listed.id, opened = form), isReopened = true)
+                }
+            },
+            onDeleteDraft = { listed -> draftActions.delete(listed.id) },
             onOpenSettings = { destination = Destination.Settings(SettingsDraft.of(profile)) },
             modifier = modifier,
             snackbarHostState = transfer.snackbarHostState,
@@ -209,6 +241,7 @@ private fun ProfileScreens(
             snackbarHostState = transfer.snackbarHostState,
             scope = transfer.scope,
             onImported = { destination = Destination.Start },
+            onReplacingData = draftActions::withdrawUndo,
         ) { dataActions ->
             SettingsScreen(
                 draft = shown.draft,
@@ -244,16 +277,21 @@ private fun ProfileScreens(
             }
             // Shown once the numbers are read, so that the proposed number is never one already issued.
             val data = formData ?: return
+            val form = shown.form.datedOn(today)
             InvoiceFormScreen(
-                state = shown.form,
+                state = form,
                 knownVenues = data.venues,
                 knownClients = data.clients,
                 issuedNumbers = data.issuedNumbers,
-                today = LocalDate.now(),
-                onChange = { form -> destination = shown.copy(form = form) },
+                today = today,
+                onChange = { changed ->
+                    today = currentDay()
+                    destination = shown.copy(form = changed)
+                    transfer.scope.launch { shown.draft.keep(changed) }
+                },
                 onGenerate = {
                     transfer.scope.launch {
-                        val pending = pendingSaveOf(shown, profile, data.issuedNumbers, files.documents)
+                        val pending = pendingSaveOf(shown.copy(form = form), profile, data.issuedNumbers, files.documents)
                         // Without the preview, the save dialog follows the button at once ([REQ-047](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-047)).
                         if (profile.switches.isPreviewOn) {
                             destination = Destination.Preview(pending, files.documents.pageOf(pending.pdf))
@@ -262,9 +300,16 @@ private fun ProfileScreens(
                         }
                     }
                 },
-                onBack = { destination = Destination.Start },
+                onBack = {
+                    destination = Destination.Start
+                    draftActions.leave(shown.draft)
+                },
                 modifier = modifier,
-                hasUnsavedChanges = shown.form != shown.initial,
+                title = if (shown.isReopened) R.string.form_title_draft else R.string.form_title,
+                onDelete = {
+                    destination = Destination.Start
+                    draftActions.delete(shown.draft)
+                }.takeIf { form.hasEntries },
                 snackbarHostState = transfer.snackbarHostState,
             )
         }
@@ -286,7 +331,7 @@ private suspend fun pendingSaveOf(
     issuedNumbers: IssuedNumbers,
     documents: InvoiceDocuments,
 ): PendingSave {
-    val toIssue = form.form.toInvoiceToIssue(profile.performer, issuedNumbers)
+    val toIssue = form.form.toInvoiceToIssue(profile.performer, issuedNumbers).copy(draftId = form.draft.storedId())
     val fileName = profile.fileNameScheme.fileName(toIssue.invoice.number, toIssue.gig, profile.performer)
     return PendingSave(form, toIssue, documents.pdfOf(toIssue.invoice), fileName)
 }

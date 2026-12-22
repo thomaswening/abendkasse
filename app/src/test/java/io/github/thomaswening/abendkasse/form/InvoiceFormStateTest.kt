@@ -327,7 +327,7 @@ class InvoiceFormStateTest {
         val form = EMPTY_FORM.afterVenuePicked(HALLE_NORD)
 
         // Assert
-        assertEquals(FeeInput(kind = FeeKind.HOURLY, rateText = "50,00"), form.fee)
+        assertEquals(FeeInput(kind = FeeKind.HOURLY, rateText = "50,00", prefilledRateCents = 5_000), form.fee)
     }
 
     /** [REQ-048](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-048) */

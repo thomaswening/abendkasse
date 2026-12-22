@@ -4,6 +4,9 @@ import io.github.thomaswening.abendkasse.database.AddressColumns
 import io.github.thomaswening.abendkasse.database.AmountColumns
 import io.github.thomaswening.abendkasse.database.ClientColumns
 import io.github.thomaswening.abendkasse.database.ClientRow
+import io.github.thomaswening.abendkasse.database.DraftContent
+import io.github.thomaswening.abendkasse.database.DraftFeeColumns
+import io.github.thomaswening.abendkasse.database.DraftRow
 import io.github.thomaswening.abendkasse.database.FeeColumns
 import io.github.thomaswening.abendkasse.database.FeeKind
 import io.github.thomaswening.abendkasse.database.GigColumns
@@ -18,6 +21,7 @@ import io.github.thomaswening.abendkasse.invoice.TaxIdentifierKind
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
+import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
 
@@ -26,9 +30,10 @@ internal const val EXPORT_FORMAT = "abendkasse-export"
 
 /**
  * The version of the export file's layout. A later layout raises it; the import then reads every older one and
- * refuses a newer one.
+ * refuses a newer one. Version 2 added the invoice drafts
+ * ([REQ-025](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-025)).
  */
-internal const val EXPORT_VERSION = 1
+internal const val EXPORT_VERSION = 2
 
 /*
  * The export file: one JSON file of everything Android's backup keeps
@@ -38,7 +43,17 @@ internal const val EXPORT_VERSION = 1
  * the tables does not change the file. Dates and times are ISO text, amounts whole cents.
  */
 
-/** The whole export file. [profile] holds the profile store's entries by their key names. */
+/**
+ * What every version of the export file begins with. Read first, so that a file of a later version is recognised
+ * whatever else it holds.
+ */
+@Serializable
+internal data class ExportHeader(val format: String, val version: Int)
+
+/**
+ * The whole export file. [profile] holds the profile store's entries by their key names. A file of version 1 has no
+ * [drafts].
+ */
 @Serializable
 internal data class ExportFile(
     val format: String,
@@ -49,6 +64,7 @@ internal data class ExportFile(
     val venues: List<ExportedVenue>,
     val issuedNumbers: List<String>,
     val invoices: List<ExportedInvoice>,
+    val drafts: List<ExportedDraft> = emptyList(),
 )
 
 @Serializable
@@ -116,6 +132,41 @@ internal data class ExportedFee(val kind: FeeKind, val cents: Long)
 
 @Serializable
 internal data class ExportedAmounts(val taxCase: TaxCase, val netCents: Long, val vatRatePercent: Int, val vatCents: Long)
+
+/**
+ * An invoice draft, the one edited last at the end of the list
+ * ([REQ-025](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-025)).
+ * What the performer has not entered or not changed yet is empty or null, as in [DraftContent].
+ */
+@Serializable
+internal data class ExportedDraft(
+    val editedAt: String,
+    val venueId: Long?,
+    val venueName: String,
+    val venueCity: String,
+    val clientId: Long?,
+    val client: ExportedInvoiceClient,
+    val eventName: String,
+    val gigDate: String,
+    val isGigDatePicked: Boolean,
+    val start: String?,
+    val end: String?,
+    val fee: ExportedDraftFee,
+    val editedItemLine: String?,
+    val editedItemLineBasis: String?,
+    val pickedInvoiceDate: String?,
+    val typedNumber: String?,
+)
+
+/** The fee of a draft, its amounts as typed ([REQ-053](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-053)). */
+@Serializable
+internal data class ExportedDraftFee(
+    val kind: FeeKind,
+    val flatText: String,
+    val rateText: String,
+    val isKeepingRate: Boolean,
+    val prefilledRateCents: Long?,
+)
 
 /** The profile entries as JSON values: texts as strings, switches as true or false. */
 internal fun exportedProfile(entries: Map<String, Any>): Map<String, JsonPrimitive> = entries.mapValues { (name, value) ->
@@ -186,6 +237,55 @@ internal fun ExportedInvoice.toRow(): InvoiceRow {
         itemDescription = itemDescription,
         amounts = with(amounts) { AmountColumns(taxCase, netCents, vatRatePercent, vatCents) },
     )
+}
+
+internal fun DraftRow.exported() = with(content) {
+    ExportedDraft(
+        editedAt = Instant.ofEpochMilli(editedAtMillis).toString(),
+        venueId = venueId,
+        venueName = venueName,
+        venueCity = venueCity,
+        clientId = clientId,
+        client = ExportedInvoiceClient(client.name, client.address.exported()),
+        eventName = eventName,
+        gigDate = gigDate.toString(),
+        isGigDatePicked = isGigDatePicked,
+        start = start?.toString(),
+        end = end?.toString(),
+        fee = with(fee) { ExportedDraftFee(kind, flatText, rateText, isKeepingRate, prefilledRateCents) },
+        editedItemLine = editedItemLine,
+        editedItemLineBasis = editedItemLineBasis,
+        pickedInvoiceDate = pickedInvoiceDate?.toString(),
+        typedNumber = typedNumber,
+    )
+}
+
+/** Throws [IllegalArgumentException] if a date, a time or the moment of the last edit is not ISO text. */
+internal fun ExportedDraft.toRow() = DraftRow(
+    editedAtMillis = momentOf(editedAt).toEpochMilli(),
+    content = DraftContent(
+        venueId = venueId,
+        venueName = venueName,
+        venueCity = venueCity,
+        clientId = clientId,
+        client = ClientColumns(client.name, client.address.toColumns()),
+        eventName = eventName,
+        gigDate = dateOf(gigDate),
+        isGigDatePicked = isGigDatePicked,
+        start = start?.let(::timeOf),
+        end = end?.let(::timeOf),
+        fee = with(fee) { DraftFeeColumns(kind, flatText, rateText, isKeepingRate, prefilledRateCents) },
+        editedItemLine = editedItemLine,
+        editedItemLineBasis = editedItemLineBasis,
+        pickedInvoiceDate = pickedInvoiceDate?.let(::dateOf),
+        typedNumber = typedNumber,
+    ),
+)
+
+private fun momentOf(text: String): Instant = try {
+    Instant.parse(text)
+} catch (problem: java.time.format.DateTimeParseException) {
+    throw IllegalArgumentException("$text is not a moment in time.", problem)
 }
 
 private fun AddressColumns.exported() = ExportedAddress(street, postalCode, city)

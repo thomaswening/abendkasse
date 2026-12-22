@@ -157,6 +157,21 @@ class AbendkasseDatabaseTest {
         assertEquals(VenueRow(id = 1, name = "Halle Example", city = "Berlin", clientId = 1, hourlyRateCents = 5_000), venue)
     }
 
+    /** [REQ-051](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-051), [REQ-041](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-041) */
+    @Test
+    fun `a database of version 1 takes a draft for its venue`() = runTest {
+        // Arrange
+        writeVersion1Database()
+        val drafts = Drafts(openCurrentVersion())
+        val content = draftOf("Winter Night").copy(venueId = 1, clientId = 1)
+
+        // Act
+        val id = drafts.keep(null, content)
+
+        // Assert
+        assertEquals(content, drafts.content(id))
+    }
+
     private val openDatabases = mutableListOf<AbendkasseDatabase>()
 
     @After

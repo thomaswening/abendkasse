@@ -24,7 +24,7 @@ class FeeInputTest {
         val fee = FeeInput().forVenueRate(5_000)
 
         // Assert
-        assertEquals(FeeInput(kind = FeeKind.HOURLY, rateText = "50,00"), fee)
+        assertEquals(FeeInput(kind = FeeKind.HOURLY, rateText = "50,00", prefilledRateCents = 5_000), fee)
     }
 
     @Test

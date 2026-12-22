@@ -50,18 +50,23 @@ internal sealed interface ClientOfVenue {
     data class Known(val id: Long) : ClientOfVenue
 
     data class New(val client: Client) : ClientOfVenue {
-        /** The client as a row of the clients table. Its email address comes with slice 3.4. */
+        /** The client as a row of the clients table. Its email address comes with slice 3.6. */
         val row: ClientRow
             get() = ClientRow(name = client.name, address = client.address.toColumns(), email = "")
     }
 }
 
-/** A new invoice, ready to be issued: what it shows, the [gig] and [fee] it came from, and its [venue]. */
+/**
+ * A new invoice, ready to be issued: what it shows, the [gig] and [fee] it came from, its [venue], and the draft it
+ * was written in, [draftId], which goes when the invoice is issued
+ * ([REQ-051](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-051)).
+ */
 internal data class InvoiceToIssue(
     val invoice: Invoice,
     val gig: Gig,
     val fee: Fee,
     val venue: VenueOfInvoice,
+    val draftId: Long? = null,
 )
 
 /** What the invoice list shows of one invoice ([REQ-033](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-033)). */
@@ -120,15 +125,15 @@ internal class InvoiceArchive(private val database: AbendkasseDatabase) {
     }
 
     /**
-     * Stores [toIssue] with its venue, its venue's client and the rate kept for the venue, and uses up its number:
-     * all or nothing. Refuses the same numbers as the [issue] of a [StoredInvoice].
+     * Stores [toIssue] with its venue, its venue's client and the rate kept for the venue, uses up its number and
+     * deletes its draft: all or nothing. Refuses the same numbers as the [issue] of a [StoredInvoice].
      */
     suspend fun issue(toIssue: InvoiceToIssue): IssueResult {
         val invoice = toIssue.invoice
         val number = InvoiceNumber.parse(invoice.number) ?: return IssueResult.NotANumber
         if (number.year != invoice.invoiceDate.year) return IssueResult.YearDiffersFromInvoiceDate
         val row = StoredInvoice(invoice, toIssue.gig, toIssue.fee, venueId = null).toRow(number)
-        val isIssued = database.invoices().issueForVenue(IssuedNumberRow(number.year, number.sequence), row, toIssue.venue)
+        val isIssued = database.invoices().issueForVenue(IssuedNumberRow(number.year, number.sequence), row, toIssue.venue, toIssue.draftId)
         return if (isIssued) IssueResult.Issued else IssueResult.NumberAlreadyIssued
     }
 

@@ -11,6 +11,7 @@ import io.github.thomaswening.abendkasse.invoice.PAST_MIDNIGHT_GIG_INVOICE
 import io.github.thomaswening.abendkasse.invoice.InvoiceNumber
 import org.robolectric.RuntimeEnvironment
 import java.time.LocalDate
+import java.time.LocalTime
 
 /*
  * Invented invoices, venues and clients as abendkasse stores them, for the database tests
@@ -29,6 +30,25 @@ internal val INVENTED_CLIENT_ROW = ClientRow(
     name = INVENTED_CLIENT.name,
     address = AddressColumns(INVENTED_CLIENT.address.street, INVENTED_CLIENT.address.postalCode, INVENTED_CLIENT.address.city),
     email = "buchhaltung@example.com",
+)
+
+/** An invented draft for the gig [eventName] on 19 December 2026 from 22:00, with everything else still missing. */
+internal fun draftOf(eventName: String): DraftContent = DraftContent(
+    venueId = null,
+    venueName = "",
+    venueCity = "",
+    clientId = null,
+    client = ClientColumns("", AddressColumns("", "", "")),
+    eventName = eventName,
+    gigDate = LocalDate.of(2026, 12, 19),
+    isGigDatePicked = true,
+    start = LocalTime.of(22, 0),
+    end = null,
+    fee = DraftFeeColumns(FeeKind.HOURLY, flatText = "", rateText = "50,00", isKeepingRate = false, prefilledRateCents = 5_000),
+    editedItemLine = null,
+    editedItemLineBasis = null,
+    pickedInvoiceDate = null,
+    typedNumber = null,
 )
 
 /** An empty database in memory, gone when the test ends. */

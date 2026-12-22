@@ -60,14 +60,21 @@ internal enum class FormNote {
 
     /** The gig lasts longer than [LONG_GIG], which is more often a slip in the time picker than a real gig. */
     LONG_GIG,
+
+    /**
+     * The gig lies in the future: the invoice is being prepared and can be generated from the day of the gig on
+     * ([REQ-050](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-050)). Generating before is refused with [FormProblem.IN_FUTURE].
+     */
+    GIG_AHEAD,
 }
 
 /** Above this length a gig gets [FormNote.LONG_GIG] ([REQ-016](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-016)). */
 internal val LONG_GIG: Duration = Duration.ofHours(12)
 
-/** The notes of the form as it is, at most one per field. */
-internal fun InvoiceFormState.notes(): Map<FormField, FormNote> = listOfNotNull(
+/** The notes of the form as it is on [today], at most one per field. */
+internal fun InvoiceFormState.notes(today: LocalDate): Map<FormField, FormNote> = listOfNotNull(
     (FormField.CLIENT_STREET to FormNote.NO_HOUSE_NUMBER).takeIf { newClient()?.street?.let(::lacksHouseNumber) == true },
+    (FormField.GIG_DATE to FormNote.GIG_AHEAD).takeIf { gigDate.isAfter(today) },
     (FormField.END to FormNote.LONG_GIG).takeIf { gigLength?.let { length -> length > LONG_GIG } == true },
 ).toMap()
 
@@ -86,12 +93,17 @@ internal fun InvoiceFormState.problems(issued: IssuedNumbers, today: LocalDate):
 
 /**
  * The problems the form shows below their fields. A field with the wrong content is named at once; an empty field
- * only after the first tap of the button that generates, so that a fresh form is not all red.
+ * only after the first tap of the button that generates, so that a fresh form is not all red. So is a gig in the
+ * future: until then [FormNote.GIG_AHEAD] says from when on the invoice can be generated
+ * ([REQ-050](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-050)).
  */
 internal fun InvoiceFormState.shownProblems(issued: IssuedNumbers, today: LocalDate): Map<FormField, FormProblem> {
     val all = problems(issued, today)
-    return if (isShowingAllProblems) all else all.filterValues { problem -> problem != FormProblem.MISSING }
+    return if (isShowingAllProblems) all else all.filterNot { (field, problem) -> problem.waitsForGenerate(field) }
 }
+
+private fun FormProblem.waitsForGenerate(field: FormField): Boolean =
+    this == FormProblem.MISSING || (this == FormProblem.IN_FUTURE && field == FormField.GIG_DATE)
 
 private fun InvoiceFormState.problemWith(field: FormField, issued: IssuedNumbers, today: LocalDate): FormProblem? = when (field) {
     FormField.VENUE -> missingIf(venue.name.isBlank())

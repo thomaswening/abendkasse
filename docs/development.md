@@ -90,7 +90,7 @@ CI runs on Linux, where the test runs; on the phone, Android does the same.
 
 ### Database
 
-The invoices, the issued numbers, the [venues](glossary.md#venue) and the [clients](glossary.md#client) live in a [Room](glossary.md#room) database ([ADR-0002](adr/0002-native-android-app-structure-and-build.md), point 3).
+The invoices, the issued numbers, the [invoice drafts](glossary.md#invoice-draft), the [venues](glossary.md#venue) and the [clients](glossary.md#client) live in a [Room](glossary.md#room) database ([ADR-0002](adr/0002-native-android-app-structure-and-build.md), point 3).
 Its tests run in job `unit-tests`, on a database in memory or in Robolectric's own folder, never on a phone.
 Each invoice keeps its own copy of the [performer](glossary.md#performer) and the client, so a later change to the [profile](glossary.md#profile) or a client leaves it as it was ([REQ-010](requirements.md#req-010), [REQ-011](requirements.md#req-011)).
 
@@ -98,6 +98,8 @@ Each invoice keeps its own copy of the [performer](glossary.md#performer) and th
 erDiagram
   clients ||--o{ venues : "has"
   venues |o--o{ invoices : "written for (cleared when the venue is deleted)"
+  venues |o--o{ drafts : "picked in (cleared when the venue is deleted)"
+  clients |o--o{ drafts : "picked in (cleared when the client is deleted)"
   issued_numbers ||--o| invoices : "numbers"
   issued_numbers {
     int year PK
@@ -113,9 +115,21 @@ erDiagram
     text fee "flat or hourly, cents"
     int amounts "tax case, net, VAT rate, VAT"
   }
+  drafts {
+    int id PK
+    int editedAtMillis "orders the list"
+    text venue_and_client "last details, or as typed"
+    text gig "event, date, times"
+    text fee "as typed, with the rate pre-filled"
+    text changed_by_hand "item line, invoice date, number, else null"
+  }
 ```
 
 The pair of year and counter is the key of `issued_numbers`, so the database itself refuses a number issued twice ([REQ-012](requirements.md#req-012)).
+
+A draft stores what the performer entered, as typed, after every entry ([REQ-051](requirements.md#req-051)).
+It has no number: the number, the invoice date and the item line stay empty in the table until the performer changes them ([REQ-053](requirements.md#req-053)).
+Issuing the invoice deletes its draft in the same transaction, so neither can be left without the other.
 
 | Rule | Test | Reported | Accepted |
 |---|---|---|---|
@@ -123,6 +137,8 @@ The pair of year and counter is the key of `issued_numbers`, so the database its
 | A number is issued once, with its invoice, or not at all | `InvoiceArchiveTest` | a second invoice under `2026-002` stored | `NumberAlreadyIssued`, and the first invoice unchanged |
 | An invoice is read back as it was issued ([REQ-030](requirements.md#req-030)) | `InvoiceArchiveTest` | any field changed | the same tax case, amounts, gig and fee |
 | The invoice form lists the venue of the most recently numbered invoice first, venues without an invoice last ([REQ-014](requirements.md#req-014)) | `KnownVenuesTest` | `Bar Example` (`2025-090`) before `Club Example` (`2026-001`) | `Club Example`, then `Bar Example` |
+| A draft goes with its invoice, and only then ([REQ-051](requirements.md#req-051)) | `DraftsTest` | the draft still listed after its invoice is issued, or gone after a refused number | the draft gone with the issued invoice |
+| A form comes back from its draft as it was left ([REQ-051](requirements.md#req-051), [REQ-053](requirements.md#req-053)) | `DraftMappingTest` | any field changed | the same form; the invoice date is today if it was never changed |
 | A database of every older version still opens with its data | `AbendkasseDatabaseTest` | `Migration didn't properly handle`, `A migration from 1 to 2 was required but not found` | the invoice of the older version read back unchanged |
 
 **When a change to the tables is needed:**
@@ -136,6 +152,7 @@ The pair of year and counter is the key of `issued_numbers`, so the database its
 - `AbendkasseDatabaseTest`: the tables changed without a new version, or the migration loses or changes data. Follow the steps above.
 - `Cannot find the schema file in the assets folder`: the version's `.json` file is missing from `app/schemas/`. Build once and commit it.
   The test build (not the release) carries these files as assets, because Robolectric reads only the app's assets.
+- `DraftMappingTest`: a new field of the form is not stored in the draft. Add its column to `DraftContent`, with a migration, and map it in `form/DraftMapping.kt` and `backup/ExportFile.kt`.
 - `InvoiceArchiveTest`: the counter or the copy of an invoice broke. The test's name says which rule.
 
 On Windows, `AbendkasseDatabaseTest` opens the older database by its full path with a driver.
@@ -147,7 +164,7 @@ Android's automatic backup keeps two files of abendkasse, and nothing else ([REQ
 
 | File | What it holds |
 |---|---|
-| `databases/abendkasse.db` | the [Room](glossary.md#room) database: clients, venues, issued numbers, invoice data |
+| `databases/abendkasse.db` | the [Room](glossary.md#room) database: clients, venues, issued numbers, invoice data, invoice drafts |
 | `files/datastore/profile.preferences_pb` | the [profile](glossary.md#profile) in [DataStore](glossary.md#datastore) |
 
 Two rules files in `app/src/main/res/xml/` name them, because Android reads a different file before and after Android 12:
@@ -157,11 +174,11 @@ Two rules files in `app/src/main/res/xml/` name them, because Android reads a di
 | 10 and 11 | `backup_rules.xml` | one, for the backup to the Google account and a transfer to a new phone |
 | 12 and later | `data_extraction_rules.xml` | `cloud-backup` for the Google account, `device-transfer` for a new phone |
 
-Because the rules name files instead of leaving some out, abendkasse's own PDF copies, which come in slice 3.3, are never part of the backup.
+Because the rules name files instead of leaving some out, abendkasse's own PDF copies are never part of the backup.
 The database writes every change into its one file (journal mode `TRUNCATE`), so the backup never misses changes that sit in a second file.
 
 The export file is one JSON file of the same data, saved through Android's save dialog ([REQ-025](requirements.md#req-025)).
-Its import refuses to mix data: it works only while no client, venue, invoice or issued number is stored, and asks before it replaces a profile ([REQ-041](requirements.md#req-041)).
+Its import refuses to mix data: it works only while no client, venue, invoice, draft or issued number is stored, and asks before it replaces a profile ([REQ-041](requirements.md#req-041)).
 
 ```mermaid
 flowchart LR
@@ -177,8 +194,9 @@ flowchart LR
 | The two files are where the code writes them | `BackupRulesTest` | the profile or the database written under another name | the file exists after a write |
 | The database has no write-ahead log next to it | `BackupRulesTest` | `abendkasse.db-wal` after a write | no such file |
 | An export imported into an empty app gives back the same data, and the counter continues | `StoredDataTest` | a field lost on the way, `2026-001` proposed after `2026-014` | the same export file again, `2026-015` |
-| An import is refused while data is stored, and changes nothing then | `StoredDataTest` | `Imported` with an issued number or a client stored | `DataExists`, the data as before |
+| An import is refused while data is stored, and changes nothing then | `StoredDataTest` | `Imported` with an issued number, a client or a draft stored | `DataExists`, the data as before |
 | A file that is not abendkasse's export, of a later version or damaged changes nothing | `StoredDataTest` | data stored from such a file | `NotAnExport` or `NewerVersion`, nothing stored |
+| An export of an older version is still taken over ([REQ-041](requirements.md#req-041)) | `StoredDataTest` | `NotAnExport` for a file of version 1, which has no drafts | `Imported` |
 | Deleting all data deletes everything, the issued numbers included, and an import works afterwards ([REQ-042](requirements.md#req-042)) | `StoredDataTest` | a row or the profile left behind, the import refused | nothing stored, `2026-001` proposed, `Imported` |
 
 **When the database's tables change**, the export file does not change by itself: its fields have their own names, mapped in `backup/ExportFile.kt`.

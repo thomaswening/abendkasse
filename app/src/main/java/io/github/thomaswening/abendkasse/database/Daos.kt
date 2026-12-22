@@ -6,6 +6,7 @@ import androidx.room.Insert
 import androidx.room.Query
 import androidx.room.Transaction
 import androidx.room.Update
+import kotlinx.coroutines.flow.Flow
 import java.time.LocalDate
 
 /** Reads and writes the clients ([REQ-011](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-011)). */
@@ -118,17 +119,21 @@ internal interface InvoiceDao {
     @Insert
     suspend fun insertVenue(venue: VenueRow): Long
 
+    @Query("DELETE FROM drafts WHERE id = :id")
+    suspend fun deleteDraft(id: Long)
+
     /** Keeps [rateCents] as the hourly rate of the venue with [venueId] ([REQ-048](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-048)). */
     @Query("UPDATE venues SET hourlyRateCents = :rateCents WHERE id = :venueId")
     suspend fun keepRate(venueId: Long, rateCents: Long)
 
     /**
      * Stores the new venue and client of [venue], or keeps the rate of a known one, then uses up [number] and stores
-     * [invoice] for that venue: all or nothing. Returns false, and stores nothing, if the number was issued before
+     * [invoice] for that venue and deletes the draft [draftId] it was written in, if any
+     * ([REQ-051](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-051)): all or nothing. Returns false, and stores nothing, if the number was issued before
      * ([REQ-012](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-012)).
      */
     @Transaction
-    suspend fun issueForVenue(number: IssuedNumberRow, invoice: InvoiceRow, venue: VenueOfInvoice): Boolean {
+    suspend fun issueForVenue(number: IssuedNumberRow, invoice: InvoiceRow, venue: VenueOfInvoice, draftId: Long?): Boolean {
         if (isIssued(number.year, number.sequence)) return false
         val venueId = when (venue) {
             is VenueOfInvoice.Known -> venue.id
@@ -143,6 +148,7 @@ internal interface InvoiceDao {
         if (venue is VenueOfInvoice.Known && venue.keptRateCents != null) keepRate(venueId, venue.keptRateCents)
         insertNumber(number)
         insertInvoice(invoice.copy(venueId = venueId))
+        if (draftId != null) deleteDraft(draftId)
         return true
     }
 
@@ -175,13 +181,59 @@ internal interface InvoiceDao {
     suspend fun deleteNumbers()
 }
 
+/**
+ * Reads and writes the invoice drafts
+ * ([REQ-051](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-051),
+ * [REQ-052](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-052)).
+ */
+@Dao
+internal interface DraftDao {
+    /** Stores a new draft, or one brought back under its former id, and returns its id. */
+    @Insert
+    suspend fun insert(draft: DraftRow): Long
+
+    @Update
+    suspend fun update(draft: DraftRow)
+
+    @Query("SELECT * FROM drafts WHERE id = :id")
+    suspend fun draft(id: Long): DraftRow?
+
+    @Query("DELETE FROM drafts WHERE id = :id")
+    suspend fun delete(id: Long)
+
+    /** Deletes the draft [id] and returns it as it was, or null if there is none. */
+    @Transaction
+    suspend fun take(id: Long): DraftRow? {
+        val draft = draft(id)
+        delete(id)
+        return draft
+    }
+
+    /** What the start screen shows of each draft, the one edited last first, with a known venue's present name. */
+    @Query(
+        "SELECT drafts.id AS id, COALESCE(venues.name, drafts.venueName) AS venueName, eventName, gigDate FROM drafts " +
+            "LEFT JOIN venues ON venues.id = drafts.venueId ORDER BY editedAtMillis DESC, drafts.id DESC",
+    )
+    fun listed(): Flow<List<ListedDraft>>
+
+    /** Every draft, the one edited last at the end, so that an import in this order keeps the order of the list. */
+    @Query("SELECT * FROM drafts ORDER BY editedAtMillis, id")
+    suspend fun all(): List<DraftRow>
+
+    @Insert
+    suspend fun insertAll(drafts: List<DraftRow>)
+
+    @Query("DELETE FROM drafts")
+    suspend fun deleteAll()
+}
+
 /** Whether anything at all is stored ([REQ-041](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-041)). */
 @Dao
 internal interface StoredDataDao {
-    /** True if any client, venue, invoice or issued number is stored. */
+    /** True if any client, venue, invoice, draft or issued number is stored. */
     @Query(
         "SELECT EXISTS(SELECT 1 FROM clients) OR EXISTS(SELECT 1 FROM venues) " +
-            "OR EXISTS(SELECT 1 FROM issued_numbers) OR EXISTS(SELECT 1 FROM invoices)",
+            "OR EXISTS(SELECT 1 FROM issued_numbers) OR EXISTS(SELECT 1 FROM invoices) OR EXISTS(SELECT 1 FROM drafts)",
     )
     suspend fun holdsAny(): Boolean
 }

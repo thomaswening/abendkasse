@@ -78,5 +78,6 @@ private fun InvoiceFormState.venueOfInvoice(keptRateCents: Long?): VenueOfInvoic
     )
 }
 
-private fun ClientChoice.New.trimmed(): Client =
+/** The new client as it is stored: every text without its leading and trailing spaces. */
+internal fun ClientChoice.New.trimmed(): Client =
     Client(name.trim(), PostalAddress(street.trim(), postalCode.trim(), city.trim()))

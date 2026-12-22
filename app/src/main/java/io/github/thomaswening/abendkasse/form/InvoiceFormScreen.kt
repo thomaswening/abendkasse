@@ -18,6 +18,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
@@ -94,7 +95,10 @@ private val END_ON_EMPTY_CLOCK: LocalTime = LocalTime.of(3, 0)
  * the item line and the invoice date
  * ([REQ-014](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-014)).
  * [knownVenues] and [knownClients] are offered to pick from; [issuedNumbers] propose and check the number. Every
- * change goes to [onChange]. Back calls [onBack], after asking first when [hasUnsavedChanges]. The button calls
+ * change goes to [onChange]. Back calls [onBack] without a question, because every entry is kept as a draft
+ * ([REQ-051](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-051)).
+ * [title] names the screen; [onDelete] deletes the draft, or is null while there is none
+ * ([REQ-052](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-052)). The button calls
  * [onGenerate] once the form passes its checks
  * ([REQ-016](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-016)) and, for an item
  * line that leaves out the gig data, the performer has confirmed
@@ -112,18 +116,14 @@ internal fun InvoiceFormScreen(
     onGenerate: () -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
-    hasUnsavedChanges: Boolean = false,
+    @StringRes title: Int = R.string.form_title,
+    onDelete: (() -> Unit)? = null,
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
 ) {
-    var isAskingToDiscard by remember { mutableStateOf(false) }
     var isAskingAboutItemLine by remember { mutableStateOf(false) }
     val requesters = remember { FieldRequesters() }
     val scope = rememberCoroutineScope()
-    val leave = { if (hasUnsavedChanges) isAskingToDiscard = true else onBack() }
-    BackHandler(onBack = leave)
-    if (isAskingToDiscard) {
-        DiscardDialog(onDiscard = onBack, onKeep = { isAskingToDiscard = false })
-    }
+    BackHandler(onBack = onBack)
     if (isAskingAboutItemLine) {
         ItemLineQuestion(
             onGenerate = {
@@ -148,10 +148,10 @@ internal fun InvoiceFormScreen(
             else -> onGenerate()
         }
     }
-    val fields = FieldContext(state, state.shownProblems(issuedNumbers, today), state.notes(), issuedNumbers, requesters, onChange)
+    val fields = FieldContext(state, state.shownProblems(issuedNumbers, today), state.notes(today), issuedNumbers, requesters, onChange)
     Scaffold(
         modifier = modifier.imePadding(),
-        topBar = { FormBar(onBack = leave) },
+        topBar = { FormBar(title, onBack, onDelete) },
         snackbarHost = { SnackbarHost(snackbarHostState) },
     ) { contentPadding ->
         Column(
@@ -178,6 +178,7 @@ internal fun InvoiceFormScreen(
                 date = state.gigDate,
                 onPick = { date -> onChange(state.afterGigDatePicked(date)) },
                 error = fields.messageFor(FormField.GIG_DATE),
+                note = fields.noteFor(FormField.GIG_DATE),
                 modifier = fields.placeOf(FormField.GIG_DATE),
             )
             TimeFields(fields)
@@ -198,18 +199,25 @@ internal fun InvoiceFormScreen(
     }
 }
 
-/** Android's usual top bar: the back arrow and the title. */
+/** Android's usual top bar: the back arrow, the [title] and, while there is a draft, the bin that deletes it. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun FormBar(onBack: () -> Unit) {
+private fun FormBar(@StringRes title: Int, onBack: () -> Unit, onDelete: (() -> Unit)?) {
     TopAppBar(
-        title = { Text(stringResource(R.string.form_title)) },
+        title = { Text(stringResource(title)) },
         navigationIcon = {
             IconButton(onClick = onBack) {
                 Icon(
                     imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                     contentDescription = stringResource(R.string.form_back),
                 )
+            }
+        },
+        actions = {
+            if (onDelete != null) {
+                IconButton(onClick = onDelete) {
+                    Icon(imageVector = Icons.Filled.Delete, contentDescription = stringResource(R.string.form_delete_draft))
+                }
             }
         },
     )
@@ -463,9 +471,10 @@ private fun DateField(
     onPick: (LocalDate) -> Unit,
     error: String? = null,
     modifier: Modifier = Modifier,
+    note: String? = null,
 ) {
     var isPicking by remember { mutableStateOf(false) }
-    TappableField(label, formatGermanDate(date), onTap = { isPicking = true }, error = error, modifier = modifier)
+    TappableField(label, formatGermanDate(date), onTap = { isPicking = true }, error = error, note = note, modifier = modifier)
     if (isPicking) {
         DatePickerFor(date, onPick = { picked -> onPick(picked).also { isPicking = false } }, onCancel = { isPicking = false })
     }
@@ -572,18 +581,6 @@ private fun TimePickerFor(time: LocalTime, onPick: (LocalTime) -> Unit, onCancel
     )
 }
 
-/** Asks before leaving the form with data that would be lost. */
-@Composable
-private fun DiscardDialog(onDiscard: () -> Unit, onKeep: () -> Unit) {
-    AlertDialog(
-        onDismissRequest = onKeep,
-        title = { Text(stringResource(R.string.form_discard_title)) },
-        text = { Text(stringResource(R.string.form_discard_text)) },
-        confirmButton = { TextButton(onClick = onDiscard) { Text(stringResource(R.string.form_discard_confirm)) } },
-        dismissButton = { TextButton(onClick = onKeep) { Text(stringResource(R.string.form_discard_cancel)) } },
-    )
-}
-
 /**
  * The fee: a flat fee or an hourly rate, the fee calculated from the rate, and the box that keeps a changed rate for
  * the venue ([REQ-048](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-048)).
@@ -613,6 +610,9 @@ private fun FeeFields(fields: FieldContext) {
         hint = if (isHourly) calculatedFeeText(state) else null,
         modifier = fields.placeOf(FormField.FEE),
     )
+    state.changedVenueRateCents?.let { rateCents ->
+        ChangedRateNote(state, rateCents, onTakeOver = { onChange(state.afterVenueRateTakenOver()) })
+    }
     if (state.offersKeepingRate) {
         KeepRateBox(state, onChange)
     }
@@ -636,6 +636,21 @@ internal fun lengthText(length: Duration): String {
     } else {
         stringResource(R.string.form_length_hours_minutes, hours, minutes)
     }
+}
+
+/**
+ * Says that the venue's rate is now [venueRateCents] while the draft is still charged at its own rate, and offers to
+ * take over the new one ([REQ-053](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-053)).
+ */
+@Composable
+private fun ChangedRateNote(state: InvoiceFormState, venueRateCents: Long, onTakeOver: () -> Unit) {
+    val venueRate = formatEuro(venueRateCents)
+    val draftRate = formatEuro(state.fee.cents ?: return)
+    TextBelow(
+        stringResource(R.string.form_rate_changed, state.venue.name, venueRate, draftRate),
+        MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+    TextButton(onClick = onTakeOver) { Text(stringResource(R.string.form_rate_take_over, venueRate)) }
 }
 
 /** The box that keeps the typed rate for the venue, unticked at first. */

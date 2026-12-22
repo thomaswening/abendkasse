@@ -1,12 +1,14 @@
 package io.github.thomaswening.abendkasse.backup
 
 import io.github.thomaswening.abendkasse.database.AbendkasseDatabase
+import io.github.thomaswening.abendkasse.database.Drafts
 import io.github.thomaswening.abendkasse.database.INVENTED_CLIENT_ROW
 import io.github.thomaswening.abendkasse.database.InvoiceArchive
 import io.github.thomaswening.abendkasse.database.STORED_FLAT_INVOICE
 import io.github.thomaswening.abendkasse.database.STORED_HOURLY_INVOICE
 import io.github.thomaswening.abendkasse.database.StoredInvoice
 import io.github.thomaswening.abendkasse.database.VenueRow
+import io.github.thomaswening.abendkasse.database.draftOf
 import io.github.thomaswening.abendkasse.database.emptyDatabase
 import io.github.thomaswening.abendkasse.database.forVenue
 import io.github.thomaswening.abendkasse.database.numbered
@@ -16,6 +18,9 @@ import io.github.thomaswening.abendkasse.profile.ProfileStore
 import io.github.thomaswening.abendkasse.profile.inMemoryProfileStore
 import kotlinx.coroutines.flow.first
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.jsonObject
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -26,6 +31,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import java.io.File
+import java.time.Instant
 import java.time.LocalDate
 
 /** The day of every export in these tests. */
@@ -40,13 +46,16 @@ private val PROFILE_TYPED_ON_NEW_PHONE = INVENTED_PROFILE.copy(performer = INVEN
 /** The hourly rate the performer keeps for the invented venue (REQ-048). */
 private const val VENUE_HOURLY_RATE_CENTS = 6_000L
 
+/** When the invented drafts were edited last. */
+private val DRAFTS_EDITED_AT: Instant = Instant.parse("2026-12-18T21:30:00Z")
+
 /** A date in 2026, for which the counter proposes the next number. */
 private val DAY_IN_2026 = LocalDate.of(2026, 12, 20)
 
 /**
  * Tests of [StoredData]: the export file, its import and deleting all data, on databases and profile stores in
- * memory. The phone with the invented data has the profile, one client, one venue and the invoices `2026-001` and
- * `2026-014`, as in [REQ-042](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-042)'s example.
+ * memory. The phone with the invented data has the profile, one client, one venue, two drafts and the invoices
+ * `2026-001` and `2026-014`, as in [REQ-042](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-042)'s example.
  */
 @RunWith(RobolectricTestRunner::class)
 class StoredDataTest {
@@ -272,6 +281,57 @@ class StoredDataTest {
         assertFalse(newPhone.storedData.holdsData())
     }
 
+    /** [REQ-025](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-025) */
+    @Test
+    fun `an export holds the drafts`() = runTest {
+        // Arrange
+        oldPhone.fillWithInventedData()
+
+        // Act
+        val exported = oldPhone.storedData.export(EXPORT_DAY)
+
+        // Assert
+        assertEquals(listOf("Club Example", "Bar Muster"), parsedExport(exported).drafts.map { draft -> draft.venueName })
+    }
+
+    /** [REQ-041](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-041) */
+    @Test
+    fun `an import is refused while a draft is stored`() = runTest {
+        // Arrange
+        oldPhone.fillWithInventedData()
+        Drafts(newPhone.database).keep(null, draftOf("Winter Night"))
+
+        // Act
+        val result = newPhone.storedData.import(oldPhone.storedData.export(EXPORT_DAY), replacesProfile = true)
+
+        // Assert
+        assertEquals(ImportResult.DataExists, result)
+    }
+
+    /** [REQ-041](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-041) */
+    @Test
+    fun `an export of version 1, without drafts, is taken over`() = runTest {
+        // Arrange
+        oldPhone.fillWithInventedData()
+        val version1 = asVersion1(oldPhone.storedData.export(EXPORT_DAY))
+
+        // Act
+        val result = newPhone.storedData.import(version1, replacesProfile = false)
+
+        // Assert
+        assertEquals(ImportResult.Imported, result)
+    }
+
+    /** [REQ-041](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-041) */
+    @Test
+    fun `an export of a later version that holds something new is refused as such`() = runTest {
+        // Act
+        val result = newPhone.storedData.import("""{"format": "$EXPORT_FORMAT", "version": 99, "receipts": []}""", replacesProfile = false)
+
+        // Assert
+        assertEquals(ImportResult.NewerVersion, result)
+    }
+
     /** [REQ-042](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-042) */
     @Test
     fun `deleting all data starts the counter at 001 again`() = runTest {
@@ -340,6 +400,12 @@ private fun parsedExport(text: String): ExportFile = Json.decodeFromString(Expor
 private fun changed(text: String, change: (ExportFile) -> ExportFile): String =
     Json.encodeToString(ExportFile.serializer(), change(parsedExport(text)))
 
+/** The export file [text] as version 1 wrote it, before there were drafts. */
+private fun asVersion1(text: String): String {
+    val file = Json.parseToJsonElement(text).jsonObject
+    return JsonObject(file - "drafts" + ("version" to JsonPrimitive(1))).toString()
+}
+
 /** [this] invoice under [number], keeping its own invoice date, which lies in 2026 like the number. */
 private fun StoredInvoice.withNumber(number: String): StoredInvoice = copy(invoice = invoice.copy(number = number))
 
@@ -349,7 +415,7 @@ private class Phone {
     val profileStore: ProfileStore = inMemoryProfileStore()
     val storedData = StoredData(database, profileStore)
 
-    /** The invented profile, client and venue with its hourly rate, and the invoices `2026-001` and `2026-014` written for the venue. */
+    /** The invented profile, client and venue with its hourly rate, and the invoices `2026-001` and `2026-014` and two drafts written for the venue. */
     suspend fun fillWithInventedData() {
         profileStore.save(INVENTED_PROFILE)
         val clientId = database.clients().insert(INVENTED_CLIENT_ROW)
@@ -359,5 +425,8 @@ private class Phone {
         val archive = InvoiceArchive(database)
         archive.issue(STORED_FLAT_INVOICE.withNumber("2026-001").forVenue(venueId))
         archive.issue(STORED_HOURLY_INVOICE.withNumber("2026-014").forVenue(venueId))
+        val drafts = Drafts(database, now = { DRAFTS_EDITED_AT })
+        drafts.keep(null, draftOf("Winter Night").copy(venueId = venueId, venueName = "Club Example", clientId = clientId))
+        drafts.keep(null, draftOf("").copy(venueName = "Bar Muster", start = null, typedNumber = "2026-020"))
     }
 }

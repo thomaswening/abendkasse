@@ -7,6 +7,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import io.github.thomaswening.abendkasse.backup.StoredData
 import io.github.thomaswening.abendkasse.database.AbendkasseDatabase
+import io.github.thomaswening.abendkasse.database.Drafts
 import io.github.thomaswening.abendkasse.database.InvoiceArchive
 import io.github.thomaswening.abendkasse.database.KnownVenues
 import io.github.thomaswening.abendkasse.invoice.InvoiceFonts
@@ -28,6 +29,7 @@ class MainActivity : ComponentActivity() {
         val database = AbendkasseDatabase.open(applicationContext)
         val storedData = StoredData(database, store)
         val knownVenues = KnownVenues(database)
+        val drafts = Drafts(database)
         val files = InvoiceFiles(
             archive = InvoiceArchive(database),
             documents = PhoneDocuments(applicationContext, InvoicePdfWriter(InvoiceFonts.fromAssets(assets))),
@@ -35,7 +37,7 @@ class MainActivity : ComponentActivity() {
         )
         setContent {
             AbendkasseTheme {
-                AbendkasseApp(store, storedData, knownVenues, files)
+                AbendkasseApp(store, storedData, knownVenues, drafts, files)
             }
         }
     }

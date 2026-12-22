@@ -52,6 +52,16 @@ private const val OMITS_GIG_DATA_HINT = "Die Zeile nennt nicht das Datum oder di
 private const val OTHER_TIMES_LINE =
     "DJ-Tätigkeit am 19.09.2026, von 23:07 Uhr bis 20.09.2026 um 01:05 Uhr, „Example Night“, Club Example, Hamburg"
 
+/** A draft at 50,00 EUR an hour for a venue whose rate is 60,00 EUR by now. */
+private val FORM_WITH_CHANGED_RATE =
+    COMPLETE_FORM.afterVenuePicked(HALLE_NORD).copy(venue = VenueChoice.Known(HALLE_NORD.copy(hourlyRateCents = 6_000)))
+
+private const val CHANGED_RATE_MESSAGE =
+    "Halle Nord hat jetzt den Stundensatz 60,00 EUR. Dieser Entwurf rechnet weiter mit 50,00 EUR."
+
+private const val GIG_AHEAD_MESSAGE =
+    "Der Auftritt liegt in der Zukunft. Du kannst die Rechnung ab dem 23.09.2026 erstellen."
+
 private val FORM_WITH_KNOWN_VENUE = EMPTY_FORM
     .afterVenuePicked(CLUB_EXAMPLE)
     .afterEventNameTyped("Example Night")
@@ -158,17 +168,18 @@ class InvoiceFormScreenTest {
         composeRule.onNodeWithText(OMITS_GIG_DATA_HINT).assertExists()
     }
 
+    /** [REQ-051](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-051) */
     @Test
-    fun `back from a changed form asks before discarding it`() {
+    fun `back from a changed form leaves without a question`() {
         // Arrange
-        showForm(EMPTY_FORM)
+        val shown = showForm(EMPTY_FORM)
         composeRule.onNodeWithText(VENUE_LABEL).performTextInput("Keller Example")
 
         // Act
         composeRule.onNodeWithContentDescription("Zurück").performClick()
 
         // Assert
-        composeRule.onNodeWithText("Rechnung verwerfen?").assertExists()
+        assertEquals(1, shown.backCount)
     }
 
     @Test
@@ -181,6 +192,96 @@ class InvoiceFormScreenTest {
 
         // Assert
         assertEquals(1, shown.backCount)
+    }
+
+    /** [REQ-052](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-052) */
+    @Test
+    fun `an empty form offers nothing to delete`() {
+        // Act
+        showForm(EMPTY_FORM)
+
+        // Assert
+        composeRule.onNodeWithContentDescription("Entwurf löschen").assertDoesNotExist()
+    }
+
+    /** [REQ-052](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-052) */
+    @Test
+    fun `the bin of a form with an entry deletes the draft`() {
+        // Arrange
+        val shown = showForm(FORM_WITH_KNOWN_VENUE)
+
+        // Act
+        composeRule.onNodeWithContentDescription("Entwurf löschen").performClick()
+
+        // Assert
+        assertEquals(1, shown.deleteCount)
+    }
+
+    /** [REQ-050](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-050) */
+    @Test
+    fun `a gig in the future says from which day on the invoice can be generated`() {
+        // Act
+        showForm(COMPLETE_FORM.afterGigDatePicked(TODAY.plusDays(3)))
+
+        // Assert
+        composeRule.onNodeWithText(GIG_AHEAD_MESSAGE).assertExists()
+    }
+
+    /** [REQ-050](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-050), [REQ-016](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-016) */
+    @Test
+    fun `a gig in the future is not generated`() {
+        // Arrange
+        val shown = showForm(COMPLETE_FORM.afterGigDatePicked(TODAY.plusDays(3)))
+
+        // Act
+        tapGenerate()
+
+        // Assert
+        assertEquals(0, shown.generateCount)
+    }
+
+    /** [REQ-053](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-053) */
+    @Test
+    fun `a changed rate names the new rate and the one of the draft`() {
+        // Act
+        showForm(FORM_WITH_CHANGED_RATE)
+
+        // Assert
+        composeRule.onNodeWithText(CHANGED_RATE_MESSAGE).assertExists()
+    }
+
+    /** [REQ-053](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-053) */
+    @Test
+    fun `the new rate is taken over with one tap`() {
+        // Arrange
+        showForm(FORM_WITH_CHANGED_RATE)
+
+        // Act
+        composeRule.onNodeWithText("60,00 EUR übernehmen").performScrollTo().performClick()
+
+        // Assert
+        composeRule.onNodeWithText("60,00").assertExists()
+        composeRule.onNodeWithText(CHANGED_RATE_MESSAGE).assertDoesNotExist()
+    }
+
+    @Test
+    @Config(qualifiers = TALL_SCREEN)
+    fun `screenshot of a gig in the future, prepared as a draft`() {
+        // Arrange
+        showForm(COMPLETE_FORM.afterGigDatePicked(TODAY.plusDays(3)))
+
+        // Act and assert
+        composeRule.onRoot().captureRoboImage("$SCREENSHOT_FOLDER/form-15-gig-ahead.png")
+    }
+
+    @Test
+    @Config(qualifiers = TALLER_SCREEN)
+    fun `screenshot of a venue's rate that changed since the draft began`() {
+        // Arrange
+        showForm(FORM_WITH_CHANGED_RATE)
+
+        // Act and assert
+        composeRule.onRoot().captureRoboImage("$SCREENSHOT_FOLDER/form-16-changed-rate.png")
     }
 
     @Test
@@ -426,7 +527,11 @@ class InvoiceFormScreenTest {
     @Config(qualifiers = TALLER_SCREEN)
     fun `screenshot of a gig in the future, a fee of zero and a number issued before`() {
         // Arrange
-        val form = COMPLETE_FORM.afterGigDatePicked(TODAY.plusDays(1)).afterFeeTyped("0").afterNumberTyped("2026-003")
+        val form = COMPLETE_FORM
+            .afterGigDatePicked(TODAY.plusDays(1))
+            .afterFeeTyped("0")
+            .afterNumberTyped("2026-003")
+            .afterGenerateTapped()
         showForm(form)
 
         // Act and assert
@@ -535,16 +640,17 @@ class InvoiceFormScreenTest {
                     onChange = { changed -> state = changed },
                     onGenerate = { shown.generateCount += 1 },
                     onBack = { shown.backCount += 1 },
-                    hasUnsavedChanges = state != initial,
+                    onDelete = { shown.deleteCount += 1 }.takeIf { state.hasEntries },
                 )
             }
         }
         return shown
     }
 
-    /** How often the shown form was left, and how often it passed its checks and asked to generate. */
+    /** How often the shown form was left, how often its draft was deleted, and how often it passed its checks and asked to generate. */
     private class ShownForm {
         var backCount = 0
+        var deleteCount = 0
         var generateCount = 0
     }
 }

@@ -12,6 +12,16 @@
     <string name="start_settings">Einstellungen</string>
     <string name="start_invoice_number_and_date">%1$s · %2$s</string>
 
+    <string name="start_invoices">Rechnungen</string>
+    <string name="start_drafts">Entwürfe</string>
+    <string name="start_draft_event_and_date">%1$s · %2$s</string>
+    <string name="start_draft_without_venue">Noch ohne Veranstaltungsort</string>
+    <string name="start_draft_without_event">noch ohne Veranstaltung</string>
+    <string name="start_delete_draft">Entwurf löschen: %1$s</string>
+    <string name="draft_kept">Als Entwurf gespeichert</string>
+    <string name="draft_deleted">Entwurf gelöscht: %1$s</string>
+    <string name="draft_undo">Rückgängig</string>
+
     <!-- Setup of the profile on first start (REQ-046), also used to edit the profile -->
     <string name="setup_title">Dein Profil</string>
     <string name="setup_step_counter">Schritt %1$d von %2$d</string>
@@ -80,7 +90,7 @@
     <string name="settings_item_line_template">Vorlage für den Rechnungsposten</string>
     <string name="settings_email_heading">E-Mail</string>
     <string name="settings_data_heading">Daten</string>
-    <string name="settings_data_intro">Die Exportdatei enthält dein Profil mit Bankverbindung, deine Kundschaft, die Veranstaltungsorte und die Daten deiner Rechnungen, aber keine PDFs. Bewahre sie sicher auf.</string>
+    <string name="settings_data_intro">Die Exportdatei enthält dein Profil mit Bankverbindung, deine Kundschaft, die Veranstaltungsorte, die Daten deiner Rechnungen und deine Entwürfe, aber keine PDFs. Bewahre sie sicher auf.</string>
     <string name="settings_export">Daten exportieren</string>
     <string name="settings_delete_all">Alle Daten löschen</string>
     <string name="settings_email_subject">Betreff</string>
@@ -109,12 +119,14 @@
     <string name="data_replace_profile_confirm">Ersetzen</string>
     <string name="data_replace_profile_cancel">Abbrechen</string>
     <string name="data_delete_title">Alle Daten löschen?</string>
-    <string name="data_delete_text">Dein Profil, deine Kundschaft, die Veranstaltungsorte, die gespeicherten Rechnungen und die vergebenen Rechnungsnummern werden gelöscht. Die PDFs, die du gespeichert hast, bleiben, wo sie sind.\n\nDanach beginnt der Zähler wieder bei 001 und kann eine Nummer vorschlagen, die eine Rechnung schon hat. Du kannst den Zähler aber selbst setzen: Trag auf der nächsten Rechnung die richtige Nummer ein, dann zählt abendkasse von dort weiter.</string>
+    <string name="data_delete_text">Dein Profil, deine Kundschaft, die Veranstaltungsorte, die gespeicherten Rechnungen, die Entwürfe und die vergebenen Rechnungsnummern werden gelöscht. Die PDFs, die du gespeichert hast, bleiben, wo sie sind.\n\nDanach beginnt der Zähler wieder bei 001 und kann eine Nummer vorschlagen, die eine Rechnung schon hat. Du kannst den Zähler aber selbst setzen: Trag auf der nächsten Rechnung die richtige Nummer ein, dann zählt abendkasse von dort weiter.</string>
     <string name="data_delete_confirm">Löschen</string>
     <string name="data_delete_cancel">Abbrechen</string>
     <string name="data_deleted">Alle Daten gelöscht</string>
 
     <string name="form_title">Neue Rechnung</string>
+    <string name="form_title_draft">Entwurf</string>
+    <string name="form_delete_draft">Entwurf löschen</string>
     <string name="form_back">Zurück</string>
     <string name="form_venue">Veranstaltungsort</string>
     <string name="form_venue_known">%1$s · Rechnung an %2$s</string>
@@ -141,10 +153,8 @@
     <string name="form_pick_date">Datum wählen</string>
     <string name="form_picker_confirm">OK</string>
     <string name="form_picker_cancel">Abbrechen</string>
-    <string name="form_discard_title">Rechnung verwerfen?</string>
-    <string name="form_discard_text">Deine Angaben zu dieser Rechnung sind noch nicht gespeichert.</string>
-    <string name="form_discard_confirm">Verwerfen</string>
-    <string name="form_discard_cancel">Weiter bearbeiten</string>
+    <string name="form_rate_changed">%1$s hat jetzt den Stundensatz %2$s. Dieser Entwurf rechnet weiter mit %3$s.</string>
+    <string name="form_rate_take_over">%1$s übernehmen</string>
     <string name="form_fee_flat_kind">Pauschale</string>
     <string name="form_fee_hourly_kind">Stundensatz</string>
     <string name="form_fee_flat">Honorar in EUR</string>
@@ -181,7 +191,7 @@
     <string name="form_note_long_gig">Stimmen Beginn und Ende? Der Auftritt dauert %1$s</string>
     <string name="form_invoice_date_before_gig">Das Rechnungsdatum liegt vor dem Auftritt. Bitte wähle den Tag des Auftritts oder einen späteren.</string>
     <string name="form_invoice_date_in_future">Das Rechnungsdatum liegt in der Zukunft. Bitte wähle heute oder einen Tag davor.</string>
-    <string name="form_gig_date_in_future">Das Datum liegt in der Zukunft. Bitte wähle den Tag, an dem der Auftritt war.</string>
+    <string name="form_gig_ahead">Der Auftritt liegt in der Zukunft. Du kannst die Rechnung ab dem %1$s erstellen.</string>
     <string name="form_missing_number">Bitte gib eine Rechnungsnummer ein, zum Beispiel %1$s.</string>
     <string name="form_not_a_number">Die Nummer hat die Form JJJJ-NNN, zum Beispiel %1$s.</string>
     <string name="form_number_issued">Die Nummer %1$s ist schon vergeben. Frei ist zum Beispiel %2$s.</string>

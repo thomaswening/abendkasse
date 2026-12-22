@@ -94,6 +94,8 @@ internal sealed interface ItemLineChoice {
  * ([REQ-038](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-038)).
  * [isShowingAllProblems] turns true on the first tap of the button that generates, so that empty fields are named
  * only from then on ([REQ-016](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-016)).
+ * [isGigDatePicked] and [isInvoiceDatePicked] tell a date the performer picked from a default
+ * ([REQ-053](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-053)).
  */
 internal data class InvoiceFormState(
     val template: ItemLineTemplate,
@@ -107,7 +109,16 @@ internal data class InvoiceFormState(
     val fee: FeeInput = FeeInput(),
     val typedNumber: String? = null,
     val isShowingAllProblems: Boolean = false,
+    val isGigDatePicked: Boolean = false,
+    val isInvoiceDatePicked: Boolean = false,
 ) {
+    /**
+     * Whether the performer has entered anything, so that there is a draft to keep
+     * ([REQ-051](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-051)).
+     */
+    val hasEntries: Boolean
+        get() = copy(isShowingAllProblems = false) != InvoiceFormState(template, gigDate, invoiceDate)
+
     /** The item line as the template builds it from the gig data, with [MISSING_VALUE_MARK] for what is missing. */
     val templateLine: String
         get() = template.fill(::valueOf)
@@ -200,13 +211,20 @@ internal data class InvoiceFormState(
 
     fun afterEventNameTyped(text: String): InvoiceFormState = copy(eventName = text)
 
-    fun afterGigDatePicked(date: LocalDate): InvoiceFormState = copy(gigDate = date)
+    fun afterGigDatePicked(date: LocalDate): InvoiceFormState = copy(gigDate = date, isGigDatePicked = true)
 
     fun afterStartPicked(time: LocalTime): InvoiceFormState = copy(start = time)
 
     fun afterEndPicked(time: LocalTime): InvoiceFormState = copy(end = time)
 
-    fun afterInvoiceDatePicked(date: LocalDate): InvoiceFormState = copy(invoiceDate = date)
+    fun afterInvoiceDatePicked(date: LocalDate): InvoiceFormState =
+        copy(invoiceDate = date, isInvoiceDatePicked = true)
+
+    /**
+     * The form as it is on [today]: an invoice date the performer never picked is always today
+     * ([REQ-053](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-053)).
+     */
+    fun datedOn(today: LocalDate): InvoiceFormState = if (isInvoiceDatePicked) this else copy(invoiceDate = today)
 
     /**
      * The performer changed the item line to [text], for this one invoice; the template stays as it is
@@ -243,12 +261,28 @@ internal data class InvoiceFormState(
         get() = (venue as? VenueChoice.Known)?.venue?.hourlyRateCents
 
     /**
+     * The venue's present rate in cents, if it has changed since it was pre-filled and the invoice is not charged at it
+     * anyway; else null ([REQ-053](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-053)).
+     */
+    val changedVenueRateCents: Long?
+        get() {
+            val charged = fee.cents.takeIf { fee.kind == FeeKind.HOURLY } ?: return null
+            val prefilled = fee.prefilledRateCents ?: return null
+            return venueRateCents?.takeIf { rate -> rate != prefilled && rate != charged }
+        }
+
+    /** The performer took over the venue's present rate, which the note on a changed rate offers. */
+    fun afterVenueRateTakenOver(): InvoiceFormState =
+        venueRateCents?.let { rate -> copy(fee = fee.afterRateTakenOver(rate)) } ?: this
+
+    /**
      * Whether the form offers to keep the typed rate for the venue: while the fee is hourly and its rate differs
-     * from the venue's, also for a venue that keeps none
+     * from the venue's, also for a venue that keeps none. Not while the form says that the venue's own rate has changed
      * ([REQ-048](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-048)).
      */
     val offersKeepingRate: Boolean
-        get() = fee.kind == FeeKind.HOURLY && fee.cents.let { rate -> rate != null && rate > 0 && rate != venueRateCents }
+        get() = fee.kind == FeeKind.HOURLY && changedVenueRateCents == null &&
+            fee.cents.let { rate -> rate != null && rate > 0 && rate != venueRateCents }
 
     /** The gig's length, once both times are set. */
     val gigLength: Duration?
