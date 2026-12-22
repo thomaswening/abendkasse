@@ -179,7 +179,7 @@ class SaveFlowTest {
         tapGenerate()
 
         // Assert
-        waitForText("Rechnung erstellen")
+        waitForSaveDialog()
         assertTrue(runBlocking { archive.listed() }.isEmpty())
     }
 
@@ -225,7 +225,7 @@ class SaveFlowTest {
         tapGenerate()
 
         // Assert
-        waitForText("Rechnung erstellen")
+        waitForSaveDialog()
         assertEquals(listOf("Keller Example"), draftVenues())
     }
 
@@ -318,7 +318,7 @@ class SaveFlowTest {
         tapGenerate()
 
         // Assert
-        waitForText("Rechnung erstellen")
+        waitForSaveDialog()
         assertEquals(emptyList<InvoiceEmail>(), emailStep.opened)
     }
 
@@ -390,6 +390,12 @@ class SaveFlowTest {
     private fun tapGenerate() {
         waitForText("Rechnung erstellen")
         composeRule.onNodeWithText("Rechnung erstellen").performScrollTo().performClick()
+    }
+
+    /** Waits until the save dialog was shown and answered. The form alone says nothing: it stays while the PDF is made. */
+    private fun waitForSaveDialog() = composeRule.waitUntil(TIMEOUT_MILLIS) {
+        composeRule.waitForIdle()
+        saveDialog.proposedNames.isNotEmpty()
     }
 
     /**
