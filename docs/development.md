@@ -401,6 +401,8 @@ Then install a newer build, or uninstall the test build, which deletes its data.
 - `Artifact not found`: the APK's name in job `apk` and `APK_NAME` in this job differ.
 - The job shows as "Cancelled": a newer build was waiting for the pre-release too and took its place. Nothing to do.
 - The pre-release has no APK: a run was cancelled between deleting the old APK and uploading the new one. The next build fills it, or rerun the job.
+- Obtainium says "Could not find a suitable release": "Include prereleases" is off. The test build is the only release, and it is a pre-release.
+- Obtainium offers no update although the pre-release has a newer APK: "Use latest asset upload as release date" is off. Obtainium then goes by the date the pre-release was first published, which never changes.
 - If the pre-release itself looks wrong, delete it and its tag `test-build` on GitHub. The next build creates both again.
 
 The tag stays on the commit it was created from.
