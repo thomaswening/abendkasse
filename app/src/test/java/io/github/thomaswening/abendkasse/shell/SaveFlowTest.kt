@@ -176,7 +176,8 @@ class SaveFlowTest {
         tapGenerate()
 
         // Assert
-        composeRule.waitUntil(TIMEOUT_MILLIS) { CHOSEN_PLACE in documents.written }
+        waitForSavedInvoice()
+        assertTrue(CHOSEN_PLACE in documents.written)
     }
 
     /** [REQ-033](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-033), [REQ-046](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-046) */
@@ -189,7 +190,7 @@ class SaveFlowTest {
         tapGenerate()
 
         // Assert
-        waitForText("2026-001 · 20.09.2026")
+        waitForSavedInvoice()
     }
 
     /** [REQ-021](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-021) */
@@ -203,6 +204,7 @@ class SaveFlowTest {
 
         // Assert
         waitForText("Rechnungen aufbewahren")
+        waitForSavedInvoice()
     }
 
     /** [REQ-021](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-021) */
@@ -243,6 +245,7 @@ class SaveFlowTest {
         openForm(PROFILE_WITHOUT_PREVIEW)
         tapGenerate()
         waitForText("Rechnungen aufbewahren")
+        waitForSavedInvoice()
 
         // Act and assert
         composeRule.onRoot().captureRoboImage("$SCREENSHOT_FOLDER/retention-notice-light.png")
@@ -275,6 +278,12 @@ class SaveFlowTest {
         waitForText("Rechnung erstellen")
         composeRule.onNodeWithText("Rechnung erstellen").performScrollTo().performClick()
     }
+
+    /**
+     * Waits until the start screen lists the saved invoice. Only then has the app finished with the database: a test
+     * that ends earlier closes it while the app still uses it, and fails now and then.
+     */
+    private fun waitForSavedInvoice() = waitForText("2026-001 · 20.09.2026")
 
     private fun waitForTextGone(text: String) {
         composeRule.waitUntil(SNACKBAR_TIMEOUT_MILLIS) { composeRule.onAllNodesWithText(text).fetchSemanticsNodes().isEmpty() }
