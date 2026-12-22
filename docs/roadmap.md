@@ -1,5 +1,5 @@
 # abendkasse: Implementation Roadmap
-Draft | 22 December 2026 | Based on [requirements](requirements.md) v0.30
+Draft | 22 December 2026 | Based on [requirements](requirements.md) v0.31
 
 This roadmap says in which order the [first release](glossary.md#first-release) is built.
 Each phase is split into slices.
