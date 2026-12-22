@@ -17,6 +17,10 @@ base {
     archivesName = "abendkasse"
 }
 
+// The number of the CI run that builds the test build (-PbuildNumber=123), or null on a computer
+// (https://github.com/thomaswening/abendkasse/blob/main/docs/development.md#version-of-a-test-build).
+val ciBuildNumber = providers.gradleProperty("buildNumber").orNull?.toInt()
+
 android {
     namespace = "io.github.thomaswening.abendkasse"
     compileSdk = 36
@@ -48,12 +52,18 @@ android {
         debug {
             // Its own ID lets a test build sit next to an installed release instead of replacing it.
             applicationIdSuffix = ".debug"
-            versionNameSuffix = "-debug"
+            versionNameSuffix = if (ciBuildNumber == null) "-debug" else "-debug.$ciBuildNumber"
         }
     }
 
     buildFeatures {
         compose = true
+    }
+
+    installation {
+        // A build from a computer has versionCode 1, below every CI build. Without -d ("allow downgrade"),
+        // installDebug could not install it over a CI build.
+        installOptions += "-d"
     }
 
     compileOptions {
@@ -130,6 +140,16 @@ tasks.withType<Test>().configureEach {
         "architecture" -> filter.includeTestsMatching("$architectureTestPackage.*")
         null -> Unit
         else -> throw GradleException("testScope must be 'unit' or 'architecture', not '$testScope'")
+    }
+}
+
+// Android refuses to install a test build over one with a higher versionCode, so an older CI build cannot
+// replace a newer one, whose database it might not be able to open.
+androidComponents {
+    onVariants(selector().withBuildType("debug")) { variant ->
+        if (ciBuildNumber != null) {
+            variant.outputs.forEach { output -> output.versionCode.set(ciBuildNumber) }
+        }
     }
 }
 

@@ -26,6 +26,24 @@ The test build is called `io.github.thomaswening.abendkasse.debug`.
 It is signed with the debug key committed in `app/debug.keystore`, so every build, from CI or a computer, installs over the previous one.
 Its own ID lets it sit next to the signed release later.
 
+### Version of a test build
+
+**Every build from CI has a higher version than the one before, and Android refuses to go back** (decided by Thomas, 22 December 2026).
+
+| Built by | Version shown | `versionCode`, by which Android compares |
+|---|---|---|
+| CI run 123 of the [build workflow](#build-workflow) | `0.1.0-debug.123` | 123 |
+| a computer | `0.1.0-debug` | 1 |
+
+| On the phone now | Installing CI run 122 | Installing CI run 123 | Installing a computer's build |
+|---|---|---|---|
+| **CI run 123** | refused: `INSTALL_FAILED_VERSION_DOWNGRADE` | installs | installs only with `./gradlew installDebug`, which allows it |
+| **a computer's build** | installs | installs | installs |
+
+CI passes its run number to Gradle as `-PbuildNumber=123`.
+A rerun keeps the run's number, so it is not a new version.
+To go back to an older CI build, uninstall the test build first, which deletes its data.
+
 ## Build workflow
 
 `.github/workflows/build.yml` runs on every pull request and on every push to `main`.
@@ -395,7 +413,8 @@ Thomas's phone finds new builds by itself this way: [Obtainium](glossary.md#obta
 Decided by Thomas, 22 December 2026.
 
 The job runs after job `apk` succeeds, on every pull request from this repository and on every push to `main`.
-It creates the pre-release if it does not exist, deletes the old APK, uploads the new one and rewrites the notes.
+It creates the pre-release if it does not exist, deletes the old APK, uploads the new one and sets the title and the notes.
+The title is exactly the APK's [version](#version-of-a-test-build), such as `0.1.0-debug.123`: Obtainium compares it with the version installed on the phone.
 The notes name the pull request and the commit.
 It has a separate job because it may write to the repository, which the job that runs Gradle and its plugins may not.
 
@@ -404,7 +423,7 @@ flowchart LR
   build["job apk<br/>pull request or main"] --> ok{"APK built?"}
   ok -- "no" --> keep["pre-release unchanged"]
   ok -- "yes" --> replace["APK in pre-release<br/>test-build replaced"]
-  replace --> check["Obtainium sees the<br/>newer upload date"]
+  replace --> check["Obtainium sees<br/>another version"]
   check --> tap["Thomas taps Update"]
 ```
 
@@ -412,6 +431,8 @@ flowchart LR
 |---|---|
 | a push to a pull request | its APK replaces the one before, whichever pull request that came from |
 | a merge to `main` | the APK of `main` replaces the one before |
+| a rerun of the newest run | replaced by an APK of the same version, so Obtainium offers no update |
+| a rerun of an older run | replaced by an older version, which Obtainium offers and Android refuses |
 | the manifest check fails | unchanged |
 | a unit test fails, the APK is built | replaced: like the [test-build link](#test-build-link), it follows job `apk` only |
 | a pull request from a fork | unchanged |
@@ -419,15 +440,15 @@ flowchart LR
 **The newest build wins.**
 Read the notes in Obtainium before an update when several pull requests are open.
 A build with an older version of the [database](#database) than the one on the phone cannot open it: Room has no way back.
-Then install a newer build, or uninstall the test build, which deletes its data.
+Its higher [version](#version-of-a-test-build) does not prevent this: a newer build can come from a branch without the newest tables.
+Then install a build that has them, or uninstall the test build, which deletes its data.
 
 **Setting up the phone, once:**
 
 1. Install [Obtainium](https://github.com/ImranR98/Obtainium/releases).
 2. Add the app with the address `https://github.com/thomaswening/abendkasse`. Before adding it, set:
    - "Include prereleases" on;
-   - "Use latest asset upload as release date" on;
-   - "Version source" to "Version from release date". The test build's own version stays `0.1.0-debug`, so only the date tells a new build from an old one.
+   - "Version source" to "Version from release title".
 3. In Obtainium's settings, set the background checking interval to 15 minutes, the shortest it offers. Leave "Enable background silent installs" off, so that no build is installed without a tap.
 
 **When it fails:** the pull request's own "Test build" link still works.
@@ -437,7 +458,8 @@ Then install a newer build, or uninstall the test build, which deletes its data.
 - The job shows as "Cancelled": a newer build was waiting for the pre-release too and took its place. Nothing to do.
 - The pre-release has no APK: a run was cancelled between deleting the old APK and uploading the new one. The next build fills it, or rerun the job.
 - Obtainium says "Could not find a suitable release": "Include prereleases" is off. The test build is the only release, and it is a pre-release.
-- Obtainium offers no update although the pre-release has a newer APK: "Use latest asset upload as release date" is off. Obtainium then goes by the date the pre-release was first published, which never changes.
+- Obtainium offers no update although the pre-release has a newer version: "Version source" is not "Version from release title". The release tag and the publish date never change.
+- The title is empty or the step "Read the APK's version" fails: Gradle's `output-metadata.json` next to the APK has changed its layout. Correct the path in that step.
 - If the pre-release itself looks wrong, delete it and its tag `test-build` on GitHub. The next build creates both again.
 
 The tag stays on the commit it was created from.
