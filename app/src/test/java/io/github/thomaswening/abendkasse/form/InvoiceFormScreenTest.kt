@@ -59,6 +59,9 @@ private val FORM_WITH_CHANGED_RATE =
 private const val CHANGED_RATE_MESSAGE =
     "Halle Nord hat jetzt den Stundensatz 60,00 EUR. Dieser Entwurf rechnet weiter mit 50,00 EUR."
 
+private const val INVOICE_DATE_AHEAD_MESSAGE =
+    "Das Rechnungsdatum liegt in der Zukunft. Du kannst die Rechnung ab dem 23.09.2026 erstellen."
+
 private const val GIG_AHEAD_MESSAGE =
     "Der Auftritt liegt in der Zukunft. Du kannst die Rechnung ab dem 23.09.2026 erstellen."
 
@@ -225,6 +228,16 @@ class InvoiceFormScreenTest {
 
         // Assert
         composeRule.onNodeWithText(GIG_AHEAD_MESSAGE).assertExists()
+    }
+
+    /** [REQ-050](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-050), [REQ-016](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-016) */
+    @Test
+    fun `an invoice date in the future says from which day on the invoice can be generated`() {
+        // Act
+        showForm(COMPLETE_FORM.afterInvoiceDatePicked(TODAY.plusDays(3)))
+
+        // Assert
+        composeRule.onNodeWithText(INVOICE_DATE_AHEAD_MESSAGE).assertExists()
     }
 
     /** [REQ-050](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-050), [REQ-016](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-016) */
@@ -563,7 +576,7 @@ class InvoiceFormScreenTest {
     @Config(qualifiers = TALLER_SCREEN)
     fun `screenshot of an invoice date in the future`() {
         // Arrange
-        showForm(COMPLETE_FORM.afterInvoiceDatePicked(TODAY.plusDays(1)))
+        showForm(COMPLETE_FORM.afterGigDatePicked(TODAY.plusDays(1)).afterInvoiceDatePicked(TODAY.plusDays(1)))
 
         // Act and assert
         composeRule.onRoot().captureRoboImage("$SCREENSHOT_FOLDER/form-12-future-invoice-date.png")

@@ -192,6 +192,7 @@
     <string name="form_note_long_gig">Stimmen Beginn und Ende? Der Auftritt dauert %1$s</string>
     <string name="form_invoice_date_before_gig">Das Rechnungsdatum liegt vor dem Auftritt. Bitte wähle den Tag des Auftritts oder einen späteren.</string>
     <string name="form_invoice_date_in_future">Das Rechnungsdatum liegt in der Zukunft. Bitte wähle heute oder einen Tag davor.</string>
+    <string name="form_invoice_date_ahead">Das Rechnungsdatum liegt in der Zukunft. Du kannst die Rechnung ab dem %1$s erstellen.</string>
     <string name="form_gig_ahead">Der Auftritt liegt in der Zukunft. Du kannst die Rechnung ab dem %1$s erstellen.</string>
     <string name="form_missing_number">Bitte gib eine Rechnungsnummer ein, zum Beispiel %1$s.</string>
     <string name="form_not_a_number">Die Nummer hat die Form JJJJ-NNN, zum Beispiel %1$s.</string>

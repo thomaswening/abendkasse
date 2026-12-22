@@ -314,6 +314,46 @@ class FormChecksTest {
         assertEquals(mapOf(FormField.GIG_DATE to FormProblem.IN_FUTURE), shown)
     }
 
+    /** [REQ-050](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-050), [REQ-016](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-016) */
+    @Test
+    fun `an invoice date in the future is noted, not refused, before the first tap of Rechnung erstellen`(){
+        // Arrange
+        val form = COMPLETE_FORM.afterInvoiceDatePicked(TODAY.plusDays(3))
+
+        // Act
+        val shown = form.shownProblems(ISSUED_NUMBERS, TODAY)
+
+        // Assert
+        assertEquals(emptyMap<FormField, FormProblem>(), shown)
+        assertEquals(mapOf(FormField.INVOICE_DATE to FormNote.INVOICE_DATE_AHEAD), form.notes(TODAY))
+    }
+
+    /** [REQ-050](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-050), [REQ-016](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-016) */
+    @Test
+    fun `an invoice date in the future is shown as refused after the tap`(){
+        // Arrange
+        val form = COMPLETE_FORM.afterInvoiceDatePicked(TODAY.plusDays(3)).afterGenerateTapped()
+
+        // Act
+        val shown = form.shownProblems(ISSUED_NUMBERS, TODAY)
+
+        // Assert
+        assertEquals(mapOf(FormField.INVOICE_DATE to FormProblem.IN_FUTURE), shown)
+    }
+
+    /** [REQ-050](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-050), [REQ-016](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-016) */
+    @Test
+    fun `a future invoice date before a gig still further ahead is refused at once`(){
+        // Arrange
+        val form = COMPLETE_FORM.afterGigDatePicked(TODAY.plusDays(3)).afterInvoiceDatePicked(TODAY.plusDays(1))
+
+        // Act
+        val shown = form.shownProblems(ISSUED_NUMBERS, TODAY)
+
+        // Assert
+        assertEquals(mapOf(FormField.INVOICE_DATE to FormProblem.BEFORE_GIG), shown)
+    }
+
     /** [REQ-050](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-050) */
     @Test
     fun `a prepared invoice passes on the day of the gig`(){

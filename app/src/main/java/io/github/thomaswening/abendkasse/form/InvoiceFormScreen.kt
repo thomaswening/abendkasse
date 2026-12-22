@@ -189,6 +189,7 @@ internal fun InvoiceFormScreen(
                 date = state.invoiceDate,
                 onPick = { date -> onChange(state.afterInvoiceDatePicked(date)) },
                 error = fields.messageFor(FormField.INVOICE_DATE),
+                note = fields.noteFor(FormField.INVOICE_DATE),
                 modifier = fields.placeOf(FormField.INVOICE_DATE),
             )
             NumberField(fields)

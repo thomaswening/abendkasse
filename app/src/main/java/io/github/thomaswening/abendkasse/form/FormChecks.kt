@@ -66,6 +66,9 @@ internal enum class FormNote {
      * ([REQ-050](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-050)). Generating before is refused with [FormProblem.IN_FUTURE].
      */
     GIG_AHEAD,
+
+    /** The invoice date lies in the future, as [GIG_AHEAD]: the invoice can be generated from that day on. */
+    INVOICE_DATE_AHEAD,
 }
 
 /** Above this length a gig gets [FormNote.LONG_GIG] ([REQ-016](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-016)). */
@@ -75,6 +78,7 @@ internal val LONG_GIG: Duration = Duration.ofHours(12)
 internal fun InvoiceFormState.notes(today: LocalDate): Map<FormField, FormNote> = listOfNotNull(
     (FormField.CLIENT_STREET to FormNote.NO_HOUSE_NUMBER).takeIf { newClient()?.street?.let(::lacksHouseNumber) == true },
     (FormField.GIG_DATE to FormNote.GIG_AHEAD).takeIf { gigDate.isAfter(today) },
+    (FormField.INVOICE_DATE to FormNote.INVOICE_DATE_AHEAD).takeIf { invoiceDateProblem(today) == FormProblem.IN_FUTURE },
     (FormField.END to FormNote.LONG_GIG).takeIf { gigLength?.let { length -> length > LONG_GIG } == true },
 ).toMap()
 
@@ -93,17 +97,17 @@ internal fun InvoiceFormState.problems(issued: IssuedNumbers, today: LocalDate):
 
 /**
  * The problems the form shows below their fields. A field with the wrong content is named at once; an empty field
- * only after the first tap of the button that generates, so that a fresh form is not all red. So is a gig in the
- * future: until then [FormNote.GIG_AHEAD] says from when on the invoice can be generated
+ * only after the first tap of the button that generates, so that a fresh form is not all red. So is a gig or
+ * an invoice date in the future: until then its [FormNote] says from when on the invoice can be generated
  * ([REQ-050](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-050)).
  */
 internal fun InvoiceFormState.shownProblems(issued: IssuedNumbers, today: LocalDate): Map<FormField, FormProblem> {
     val all = problems(issued, today)
-    return if (isShowingAllProblems) all else all.filterNot { (field, problem) -> problem.waitsForGenerate(field) }
+    return if (isShowingAllProblems) all else all.filterNot { (_, problem) -> problem in WAITING_FOR_GENERATE }
 }
 
-private fun FormProblem.waitsForGenerate(field: FormField): Boolean =
-    this == FormProblem.MISSING || (this == FormProblem.IN_FUTURE && field == FormField.GIG_DATE)
+/** The problems of a form still being filled in, shown only once the performer taps the button that generates. */
+private val WAITING_FOR_GENERATE = setOf(FormProblem.MISSING, FormProblem.IN_FUTURE)
 
 private fun InvoiceFormState.problemWith(field: FormField, issued: IssuedNumbers, today: LocalDate): FormProblem? = when (field) {
     FormField.VENUE -> missingIf(venue.name.isBlank())
@@ -131,12 +135,12 @@ private fun postalCodeProblem(postalCode: String): FormProblem? = when {
 }
 
 /**
- * A gig date in the future is refused at the gig date alone: comparing the invoice date with it as well would point
- * to the wrong field.
+ * While the gig lies in the future, an invoice date up to today is not compared with it: that would point to the wrong
+ * field. A future invoice date is, because it can only have been picked.
  */
 private fun InvoiceFormState.invoiceDateProblem(today: LocalDate): FormProblem? = when {
+    invoiceDate.isBefore(gigDate) && (invoiceDate.isAfter(today) || !gigDate.isAfter(today)) -> FormProblem.BEFORE_GIG
     invoiceDate.isAfter(today) -> FormProblem.IN_FUTURE
-    invoiceDate.isBefore(gigDate) && !gigDate.isAfter(today) -> FormProblem.BEFORE_GIG
     else -> null
 }
 
