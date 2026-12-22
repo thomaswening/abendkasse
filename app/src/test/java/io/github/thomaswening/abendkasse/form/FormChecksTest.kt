@@ -298,7 +298,7 @@ class FormChecksTest {
 
         // Assert
         assertEquals(emptyMap<FormField, FormProblem>(), shown)
-        assertEquals(mapOf(FormField.GIG_DATE to FormNote.GIG_AHEAD), form.notes(TODAY))
+        assertEquals(FormNote.GIG_AHEAD, form.notes(TODAY)[FormField.GIG_DATE])
     }
 
     /** [REQ-050](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-050), [REQ-016](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-016) */
@@ -378,6 +378,36 @@ class FormChecksTest {
 
         // Assert
         assertEquals(mapOf(FormField.GIG_DATE to FormProblem.IN_FUTURE), shown)
+    }
+
+    /** [REQ-053](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-053) */
+    @Test
+    fun `an invoice date never picked is noted to follow the day while the gig lies in the future`(){
+        // Act
+        val notes = COMPLETE_FORM.afterGigDatePicked(TODAY.plusDays(2)).notes(TODAY)
+
+        // Assert
+        assertEquals(FormNote.INVOICE_DATE_FOLLOWS_TODAY, notes[FormField.INVOICE_DATE])
+    }
+
+    /** [REQ-053](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-053) */
+    @Test
+    fun `a picked invoice date is not noted to follow the day`(){
+        // Act
+        val notes = COMPLETE_FORM.afterGigDatePicked(TODAY.plusDays(2)).afterInvoiceDatePicked(TODAY).notes(TODAY)
+
+        // Assert
+        assertEquals(null, notes[FormField.INVOICE_DATE])
+    }
+
+    /** [REQ-053](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-053) */
+    @Test
+    fun `an invoice date never picked has no note once the gig is over`(){
+        // Act
+        val notes = COMPLETE_FORM.afterGigDatePicked(TODAY).notes(TODAY)
+
+        // Assert
+        assertEquals(null, notes[FormField.INVOICE_DATE])
     }
 
     /** [REQ-050](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-050) */

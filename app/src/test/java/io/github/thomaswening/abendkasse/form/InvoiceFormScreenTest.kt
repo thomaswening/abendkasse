@@ -240,6 +240,16 @@ class InvoiceFormScreenTest {
         composeRule.onNodeWithText(INVOICE_DATE_AHEAD_MESSAGE).assertExists()
     }
 
+    /** [REQ-053](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-053) */
+    @Test
+    fun `an invoice date never picked says that it follows the day while the gig lies in the future`() {
+        // Act
+        showForm(COMPLETE_FORM.afterGigDatePicked(TODAY.plusDays(3)))
+
+        // Assert
+        composeRule.onNodeWithText("Wird auf den Tag gesetzt, an dem du die Rechnung erstellst.").assertExists()
+    }
+
     /** [REQ-050](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-050), [REQ-016](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-016) */
     @Test
     fun `a gig in the future is not generated`() {

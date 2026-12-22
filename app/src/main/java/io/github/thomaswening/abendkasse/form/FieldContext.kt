@@ -71,6 +71,7 @@ internal class FieldContext(
         FormNote.LONG_GIG -> state.gigLength?.let { length -> stringResource(R.string.form_note_long_gig, lengthText(length)) }
         FormNote.GIG_AHEAD -> gigAheadText()
         FormNote.INVOICE_DATE_AHEAD -> stringResource(R.string.form_invoice_date_ahead, formatGermanDate(state.invoiceDate))
+        FormNote.INVOICE_DATE_FOLLOWS_TODAY -> stringResource(R.string.form_invoice_date_follows_today)
         null -> null
     }
 

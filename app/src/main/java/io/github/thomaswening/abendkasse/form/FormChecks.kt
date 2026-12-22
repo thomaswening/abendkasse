@@ -69,6 +69,12 @@ internal enum class FormNote {
 
     /** The invoice date lies in the future, as [GIG_AHEAD]: the invoice can be generated from that day on. */
     INVOICE_DATE_AHEAD,
+
+    /**
+     * The gig lies in the future and the performer never picked an invoice date: it shows today, but moves to the day
+     * the invoice is generated ([REQ-053](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-053)).
+     */
+    INVOICE_DATE_FOLLOWS_TODAY,
 }
 
 /** Above this length a gig gets [FormNote.LONG_GIG] ([REQ-016](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-016)). */
@@ -79,6 +85,7 @@ internal fun InvoiceFormState.notes(today: LocalDate): Map<FormField, FormNote> 
     (FormField.CLIENT_STREET to FormNote.NO_HOUSE_NUMBER).takeIf { newClient()?.street?.let(::lacksHouseNumber) == true },
     (FormField.GIG_DATE to FormNote.GIG_AHEAD).takeIf { gigDate.isAfter(today) },
     (FormField.INVOICE_DATE to FormNote.INVOICE_DATE_AHEAD).takeIf { invoiceDateProblem(today) == FormProblem.IN_FUTURE },
+    (FormField.INVOICE_DATE to FormNote.INVOICE_DATE_FOLLOWS_TODAY).takeIf { !isInvoiceDatePicked && gigDate.isAfter(today) },
     (FormField.END to FormNote.LONG_GIG).takeIf { gigLength?.let { length -> length > LONG_GIG } == true },
 ).toMap()
 
