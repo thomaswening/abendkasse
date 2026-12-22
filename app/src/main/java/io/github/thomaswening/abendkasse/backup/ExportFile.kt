@@ -34,9 +34,9 @@ internal const val EXPORT_FORMAT = "abendkasse-export"
  * refuses a newer one. Version 2 added the invoice drafts
  * ([REQ-025](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-025)),
  * version 3 the part of the form each draft was left in and its confirmed notes, version 4 the client's email address
- * and the pre-filled values of each draft.
+ * and the pre-filled values of each draft, version 5 whether that address was entered for this invoice alone.
  */
-internal const val EXPORT_VERSION = 4
+internal const val EXPORT_VERSION = 5
 
 /*
  * The export file: one JSON file of everything Android's backup keeps
@@ -140,7 +140,8 @@ internal data class ExportedAmounts(val taxCase: TaxCase, val netCents: Long, va
  * An invoice draft, the one edited last at the end of the list
  * ([REQ-025](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-025)).
  * What the performer has not entered or not changed yet is empty or null, as in [DraftContent]. A file of version 2
- * has no [part] and no [confirmedNotes], one of version 3 no [clientEmail] and nothing pre-filled but a venue's rate.
+ * has no [part] and no [confirmedNotes], one of version 3 no [clientEmail] and nothing pre-filled but a venue's rate,
+ * one of version 4 no [isOwnRecipient] and no [isKeepingRecipient].
  */
 @Serializable
 internal data class ExportedDraft(
@@ -166,6 +167,8 @@ internal data class ExportedDraft(
     val prefilledEventName: String? = null,
     val prefilledStart: String? = null,
     val prefilledEnd: String? = null,
+    val isOwnRecipient: Boolean = false,
+    val isKeepingRecipient: Boolean = false,
 )
 
 /** The fee of a draft, its amounts as typed ([REQ-053](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-053)). */
@@ -277,6 +280,8 @@ internal fun DraftRow.exported() = with(content) {
         prefilledEventName = prefilledEventName,
         prefilledStart = prefilledStart?.toString(),
         prefilledEnd = prefilledEnd?.toString(),
+        isOwnRecipient = isOwnRecipient,
+        isKeepingRecipient = isKeepingRecipient,
     )
 }
 
@@ -307,6 +312,8 @@ internal fun ExportedDraft.toRow() = DraftRow(
         prefilledEventName = prefilledEventName,
         prefilledStart = prefilledStart?.let(::timeOf),
         prefilledEnd = prefilledEnd?.let(::timeOf),
+        isOwnRecipient = isOwnRecipient,
+        isKeepingRecipient = isKeepingRecipient,
     ),
 )
 

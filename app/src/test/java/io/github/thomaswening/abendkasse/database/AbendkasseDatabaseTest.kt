@@ -73,6 +73,18 @@ private val VERSION_3_ROWS = VERSION_1_ROWS +
          '22:00', NULL, NULL, NULL, NULL, NULL, '', '', '', '', 'HOURLY', '', '50,00', 0, 5000,
          'INVOICE', '["LONG_GIG: PT23H"]')"""
 
+/** A draft for the venue as version 4 wrote it, whose email goes to the client's own address, added to [VERSION_1_ROWS]. It never changes either. */
+private val VERSION_4_ROWS = VERSION_1_ROWS +
+    """INSERT INTO drafts (id, editedAtMillis, venueId, venueName, venueCity, clientId, eventName, gigDate, isGigDatePicked,
+         start, `end`, editedItemLine, editedItemLineBasis, pickedInvoiceDate, typedNumber, client_name, client_street,
+         client_postalCode, client_city, fee_kind, fee_flatText, fee_rateText, fee_isKeepingRate, fee_prefilledRateCents,
+         fee_prefilledFlatCents, fee_isTypedBeforeVenue, part, confirmedNotes, clientEmail, prefilledEventName,
+         prefilledStart, prefilledEnd)
+       VALUES (1, 1797638400000, 1, 'Halle Example', 'Berlin', 1, 'Winter Night', '2026-12-19', 1,
+         '22:00', NULL, NULL, NULL, NULL, NULL, 'Example Events GmbH', 'Beispielweg 5', '50667', 'Köln',
+         'HOURLY', '', '50,00', 0, 5000, NULL, 0, 'INVOICE', '[]', 'buchhaltung@example.com', 'Winter Night',
+         '22:00', NULL)"""
+
 /** The invoice of [VERSION_1_ROWS], as the current version must read it. */
 private val VERSION_1_INVOICE = StoredInvoice(
     invoice = Invoice(
@@ -234,6 +246,45 @@ class AbendkasseDatabaseTest {
     fun `a database of version 3 still opens with its invoice`() = runTest {
         // Arrange
         writeDatabase(version = 3, VERSION_3_ROWS)
+
+        // Act
+        val stored = InvoiceArchive(openCurrentVersion()).invoice(InvoiceNumber(2026, 3))
+
+        // Assert
+        assertEquals(VERSION_1_INVOICE, stored)
+    }
+
+    /** [REQ-051](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-051), [REQ-023](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-023), [REQ-041](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-041) */
+    @Test
+    fun `a draft of version 4 opens unchanged, its email going to the client's own address`() = runTest {
+        // Arrange
+        writeDatabase(version = 4, VERSION_4_ROWS)
+
+        // Act
+        val draft = Drafts(openCurrentVersion()).content(1)
+
+        // Assert
+        val expected = draftOf("Winter Night").copy(
+            venueId = 1,
+            venueName = "Halle Example",
+            venueCity = "Berlin",
+            clientId = 1,
+            client = ClientColumns("Example Events GmbH", AddressColumns("Beispielweg 5", "50667", "Köln")),
+            part = FormPart.INVOICE,
+            clientEmail = "buchhaltung@example.com",
+            prefilledEventName = "Winter Night",
+            prefilledStart = LocalTime.of(22, 0),
+            isOwnRecipient = false,
+            isKeepingRecipient = false,
+        )
+        assertEquals(expected, draft)
+    }
+
+    /** [REQ-030](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-030), [REQ-041](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-041) */
+    @Test
+    fun `a database of version 4 still opens with its invoice`() = runTest {
+        // Arrange
+        writeDatabase(version = 4, VERSION_4_ROWS)
 
         // Act
         val stored = InvoiceArchive(openCurrentVersion()).invoice(InvoiceNumber(2026, 3))
