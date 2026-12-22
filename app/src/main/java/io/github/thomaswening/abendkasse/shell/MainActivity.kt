@@ -1,5 +1,6 @@
 package io.github.thomaswening.abendkasse.shell
 
+import android.content.res.Configuration
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -37,5 +38,11 @@ class MainActivity : ComponentActivity() {
                 AbendkasseApp(store, storedData, knownVenues, files)
             }
         }
+    }
+
+    /** The window stays when the phone turns or switches to dark mode; only the system bars' icons need the new colour. */
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        enableEdgeToEdge()
     }
 }
