@@ -14,8 +14,14 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.Abendkasse">
 
+        <!--
+            Android would otherwise rebuild the window at each of these changes and drop the invoice being written,
+            also while the save dialog is open. Compose redraws the screens for all of them by itself.
+            MainActivityTest checks the most likely ones.
+        -->
         <activity
             android:name=".shell.MainActivity"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|density|uiMode|fontScale|fontWeightAdjustment|locale|layoutDirection|keyboard|keyboardHidden|navigation|touchscreen|colorMode|mcc|mnc"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />

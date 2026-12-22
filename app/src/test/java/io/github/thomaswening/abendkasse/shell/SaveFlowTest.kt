@@ -1,0 +1,286 @@
+package io.github.thomaswening.abendkasse.shell
+
+import android.net.Uri
+import androidx.activity.compose.LocalActivityResultRegistryOwner
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import com.github.takahirom.roborazzi.RobolectricDeviceQualifiers
+import com.github.takahirom.roborazzi.captureRoboImage
+import io.github.thomaswening.abendkasse.backup.StoredData
+import io.github.thomaswening.abendkasse.database.InvoiceArchive
+import io.github.thomaswening.abendkasse.database.KnownVenues
+import io.github.thomaswening.abendkasse.database.emptyDatabase
+import io.github.thomaswening.abendkasse.form.COMPLETE_FORM_WITH_NEW_CLIENT
+import io.github.thomaswening.abendkasse.invoice.INVENTED_PROFILE
+import io.github.thomaswening.abendkasse.profile.Profile
+import io.github.thomaswening.abendkasse.profile.inMemoryProfileStore
+import io.github.thomaswening.abendkasse.saving.FakeDocuments
+import io.github.thomaswening.abendkasse.saving.OWN_COPIES_FOLDER
+import io.github.thomaswening.abendkasse.saving.OwnCopies
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+/** How long a test waits for the store, the database and the files, in milliseconds. */
+private const val TIMEOUT_MILLIS = 5_000L
+
+/** How long a test waits for a message to go away, in milliseconds: a short snackbar shows for four seconds. */
+private const val SNACKBAR_TIMEOUT_MILLIS = 10_000L
+
+/** Where CI collects the screenshots for the pull request's demo report. */
+private const val SCREENSHOT_FOLDER = "build/outputs/roborazzi"
+
+/** The place an invented performer chose in the save dialog. */
+private val CHOSEN_PLACE: Uri = Uri.parse("content://invented.documents/Rechnungen/Rechnung_2026-001_Keller-Example.pdf")
+
+/** The invented profile with the preview switched off. */
+private val PROFILE_WITHOUT_PREVIEW: Profile =
+    INVENTED_PROFILE.copy(switches = INVENTED_PROFILE.switches.copy(isPreviewOn = false))
+
+/**
+ * Tests of what follows "Rechnung erstellen": the preview, the save dialog, the retention notice and the list
+ * ([REQ-047](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-047),
+ * [REQ-019](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-019)).
+ * Every form starts filled in for a new venue, so that the first invoice is 2026-001.
+ */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(qualifiers = RobolectricDeviceQualifiers.Pixel7)
+class SaveFlowTest {
+
+    @get:Rule
+    val composeRule = createComposeRule()
+
+    @get:Rule
+    val folder = TemporaryFolder()
+
+    private val database = emptyDatabase()
+    private val archive = InvoiceArchive(database)
+    private val documents = FakeDocuments()
+    private val saveDialog = FakeSaveDialog(answer = CHOSEN_PLACE)
+
+    @After
+    fun closeDatabase() = database.close()
+
+    /** [REQ-047](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-047) */
+    @Test
+    fun `with the preview on, the button shows the preview`() {
+        // Arrange
+        openForm()
+
+        // Act
+        tapGenerate()
+
+        // Assert
+        waitForText("Vorschau 2026-001")
+        assertEquals(emptyList<String>(), saveDialog.proposedNames)
+    }
+
+    /** [REQ-047](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-047) */
+    @Test
+    fun `back from the preview returns to the form as it was filled in`() {
+        // Arrange
+        openForm()
+        tapGenerate()
+        waitForText("Vorschau 2026-001")
+
+        // Act
+        composeRule.onNodeWithContentDescription("Zurück zum Formular").performClick()
+
+        // Assert
+        waitForText("Keller Example")
+    }
+
+    /** [REQ-020](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-020) */
+    @Test
+    fun `Speichern opens the save dialog with the proposed file name`() {
+        // Arrange
+        saveDialog.answer = null
+        openForm()
+        tapGenerate()
+        waitForText("Vorschau 2026-001")
+
+        // Act
+        composeRule.onNodeWithText("Speichern").performClick()
+
+        // Assert
+        assertEquals(listOf("Rechnung_2026-001_Keller-Example.pdf"), saveDialog.proposedNames)
+    }
+
+    /** [REQ-047](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-047) */
+    @Test
+    fun `with the preview off, the button opens the save dialog at once`() {
+        // Arrange
+        saveDialog.answer = null
+        openForm(PROFILE_WITHOUT_PREVIEW)
+
+        // Act
+        tapGenerate()
+
+        // Assert
+        composeRule.waitUntil(TIMEOUT_MILLIS) { saveDialog.proposedNames.isNotEmpty() }
+    }
+
+    /** [REQ-019](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-019) */
+    @Test
+    fun `a cancelled save returns to the form`() {
+        // Arrange
+        saveDialog.answer = null
+        openForm()
+        tapGenerate()
+        waitForText("Vorschau 2026-001")
+
+        // Act
+        composeRule.onNodeWithText("Speichern").performClick()
+
+        // Assert
+        waitForText("Rechnung erstellen")
+    }
+
+    /** [REQ-019](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-019) */
+    @Test
+    fun `a cancelled save uses no number`() {
+        // Arrange
+        saveDialog.answer = null
+        openForm(PROFILE_WITHOUT_PREVIEW)
+
+        // Act
+        tapGenerate()
+
+        // Assert
+        waitForText("Rechnung erstellen")
+        assertTrue(runBlocking { archive.listed() }.isEmpty())
+    }
+
+    /** [REQ-019](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-019) */
+    @Test
+    fun `a saved invoice is written to the place chosen in the dialog`() {
+        // Arrange
+        openForm(PROFILE_WITHOUT_PREVIEW)
+
+        // Act
+        tapGenerate()
+
+        // Assert
+        composeRule.waitUntil(TIMEOUT_MILLIS) { CHOSEN_PLACE in documents.written }
+    }
+
+    /** [REQ-033](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-033), [REQ-046](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-046) */
+    @Test
+    fun `after saving, the start screen lists the new invoice`() {
+        // Arrange
+        openForm(PROFILE_WITHOUT_PREVIEW)
+
+        // Act
+        tapGenerate()
+
+        // Assert
+        waitForText("2026-001 · 20.09.2026")
+    }
+
+    /** [REQ-021](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-021) */
+    @Test
+    fun `the first saved invoice brings the retention notice`() {
+        // Arrange
+        openForm(PROFILE_WITHOUT_PREVIEW)
+
+        // Act
+        tapGenerate()
+
+        // Assert
+        waitForText("Rechnungen aufbewahren")
+    }
+
+    /** [REQ-021](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-021) */
+    @Test
+    fun `the second saved invoice brings no retention notice`() {
+        // Arrange
+        openForm(PROFILE_WITHOUT_PREVIEW)
+        tapGenerate()
+        waitForText("Verstanden")
+        composeRule.onNodeWithText("Verstanden").performClick()
+        // The message about the first invoice covers the form's button until it is gone.
+        waitForTextGone("Rechnung 2026-001 gespeichert")
+        saveDialog.answer = Uri.parse("content://invented.documents/Rechnungen/Rechnung_2026-002_Keller-Example.pdf")
+        composeRule.onNodeWithText("Neue Rechnung").performClick()
+
+        // Act
+        tapGenerate()
+
+        // Assert
+        waitForText("2026-002 · 20.09.2026")
+        assertEquals(0, composeRule.onAllNodesWithText("Rechnungen aufbewahren").fetchSemanticsNodes().size)
+    }
+
+    @Test
+    fun `screenshot of the preview`() {
+        // Arrange
+        openForm()
+        tapGenerate()
+        waitForText("Vorschau 2026-001")
+
+        // Act and assert
+        composeRule.onRoot().captureRoboImage("$SCREENSHOT_FOLDER/preview-light.png")
+    }
+
+    @Test
+    fun `screenshot of the retention notice`() {
+        // Arrange
+        openForm(PROFILE_WITHOUT_PREVIEW)
+        tapGenerate()
+        waitForText("Rechnungen aufbewahren")
+
+        // Act and assert
+        composeRule.onRoot().captureRoboImage("$SCREENSHOT_FOLDER/retention-notice-light.png")
+    }
+
+    /** Shows the app with [profile] and opens the form, filled in for a new venue. */
+    private fun openForm(profile: Profile = INVENTED_PROFILE) {
+        val store = inMemoryProfileStore()
+        runBlocking { store.save(profile) }
+        val files = InvoiceFiles(archive, documents, OwnCopies(folder.root.resolve(OWN_COPIES_FOLDER)))
+        composeRule.setContent {
+            CompositionLocalProvider(LocalActivityResultRegistryOwner provides saveDialog) {
+                AbendkasseTheme {
+                    AbendkasseApp(
+                        store = store,
+                        storedData = StoredData(database, store),
+                        knownVenues = KnownVenues(database),
+                        files = files,
+                        newInvoiceForm = { COMPLETE_FORM_WITH_NEW_CLIENT },
+                    )
+                }
+            }
+        }
+        waitForText("Neue Rechnung")
+        composeRule.onNodeWithText("Neue Rechnung").performClick()
+        waitForText("Rechnung erstellen")
+    }
+
+    private fun tapGenerate() {
+        waitForText("Rechnung erstellen")
+        composeRule.onNodeWithText("Rechnung erstellen").performScrollTo().performClick()
+    }
+
+    private fun waitForTextGone(text: String) {
+        composeRule.waitUntil(SNACKBAR_TIMEOUT_MILLIS) { composeRule.onAllNodesWithText(text).fetchSemanticsNodes().isEmpty() }
+    }
+
+    private fun waitForText(text: String) {
+        composeRule.waitUntil(TIMEOUT_MILLIS) { composeRule.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty() }
+    }
+}

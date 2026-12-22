@@ -30,6 +30,11 @@ internal class FieldContext(
     val number: String
         get() = state.number(issuedNumbers)
 
+    /** Scrolls [field] into view, with the message below it. */
+    suspend fun bringIntoView(field: FormField) {
+        requesters.of(field).bringIntoView()
+    }
+
     /** The place of [field], to scroll to when it is the first refused one. */
     fun placeOf(field: FormField): Modifier = Modifier.bringIntoViewRequester(requesters.of(field))
 

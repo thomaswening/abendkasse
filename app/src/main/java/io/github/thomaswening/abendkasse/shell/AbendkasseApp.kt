@@ -1,6 +1,11 @@
 package io.github.thomaswening.abendkasse.shell
 
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -11,16 +16,27 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.res.stringResource
 import io.github.thomaswening.abendkasse.R
 import io.github.thomaswening.abendkasse.backup.StoredData
 import io.github.thomaswening.abendkasse.database.InvoiceArchive
+import io.github.thomaswening.abendkasse.database.InvoiceToIssue
 import io.github.thomaswening.abendkasse.database.KnownClient
 import io.github.thomaswening.abendkasse.database.KnownVenue
 import io.github.thomaswening.abendkasse.database.KnownVenues
+import io.github.thomaswening.abendkasse.database.ListedInvoice
 import io.github.thomaswening.abendkasse.form.InvoiceFormScreen
 import io.github.thomaswening.abendkasse.form.InvoiceFormState
+import io.github.thomaswening.abendkasse.form.toInvoiceToIssue
 import io.github.thomaswening.abendkasse.invoice.IssuedNumbers
+import io.github.thomaswening.abendkasse.invoice.ItemLineTemplate
+import io.github.thomaswening.abendkasse.preview.PreviewScreen
+import io.github.thomaswening.abendkasse.saving.InvoiceDocuments
+import io.github.thomaswening.abendkasse.saving.InvoiceSaving
+import io.github.thomaswening.abendkasse.saving.OwnCopies
+import io.github.thomaswening.abendkasse.saving.PDF_MIME_TYPE
+import io.github.thomaswening.abendkasse.saving.SaveResult
 import io.github.thomaswening.abendkasse.profile.Profile
 import io.github.thomaswening.abendkasse.profile.ProfileStore
 import io.github.thomaswening.abendkasse.settings.SettingsDraft
@@ -53,7 +69,24 @@ private sealed interface Destination {
 
     /** The invoice form, as the performer filled it in so far, and as it was when it opened. */
     data class NewInvoice(val form: InvoiceFormState, val initial: InvoiceFormState) : Destination
+
+    /** The preview of the invoice [save] is about to save, with its first [page] as a picture. */
+    class Preview(val save: PendingSave, val page: ImageBitmap) : Destination
 }
+
+/**
+ * An invoice on its way to the save dialog: the form it came from, to return to, the invoice, its PDF and the file
+ * name the dialog proposes ([REQ-020](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-020)).
+ */
+private class PendingSave(
+    val form: Destination.NewInvoice,
+    val toIssue: InvoiceToIssue,
+    val pdf: ByteArray,
+    val fileName: String,
+)
+
+/** What the app needs to save an invoice: the [archive] and the files ([REQ-019](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-019)). */
+internal class InvoiceFiles(val archive: InvoiceArchive, val documents: InvoiceDocuments, val ownCopies: OwnCopies)
 
 /** What the invoice form offers to pick from, and the numbers it checks against. */
 private data class FormData(val venues: List<KnownVenue>, val clients: List<KnownClient>, val issuedNumbers: IssuedNumbers)
@@ -62,15 +95,17 @@ private data class FormData(val venues: List<KnownVenue>, val clients: List<Know
  * The app's screens. On first start, while [store] has no profile, the setup is shown; once it has saved one,
  * the start screen ([REQ-046](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-046)).
  * The setup and the settings export, import and delete [storedData]. The invoice form offers [knownVenues] and
- * proposes the next number of [archive].
+ * proposes the next number of the archive in [files], which also save the invoice. "Neue Rechnung" opens the form
+ * [newInvoiceForm] gives for the profile's item line template.
  */
 @Composable
 internal fun AbendkasseApp(
     store: ProfileStore,
     storedData: StoredData,
     knownVenues: KnownVenues,
-    archive: InvoiceArchive,
+    files: InvoiceFiles,
     modifier: Modifier = Modifier,
+    newInvoiceForm: (ItemLineTemplate) -> InvoiceFormState = { template -> InvoiceFormState.startingAt(LocalDateTime.now(), template) },
 ) {
     val storedProfiles = remember(store) {
         store.profile.map { profile -> profile?.let(StoredProfile::Present) ?: StoredProfile.Missing }
@@ -95,7 +130,8 @@ internal fun AbendkasseApp(
             onSave = { profile -> scope.launch { store.save(profile) } },
             transfer = Transfer(storedData, snackbarHostState, scope),
             knownVenues = knownVenues,
-            archive = archive,
+            files = files,
+            newInvoiceForm = newInvoiceForm,
             modifier = modifier,
         )
     }
@@ -111,14 +147,57 @@ private fun ProfileScreens(
     onSave: (Profile) -> Unit,
     transfer: Transfer,
     knownVenues: KnownVenues,
-    archive: InvoiceArchive,
+    files: InvoiceFiles,
+    newInvoiceForm: (ItemLineTemplate) -> InvoiceFormState,
     modifier: Modifier = Modifier,
 ) {
+    val archive = files.archive
     var destination by remember { mutableStateOf<Destination>(Destination.Start) }
+    var isShowingRetentionNotice by remember { mutableStateOf(false) }
+    val saving = remember(files) { InvoiceSaving(archive, files.documents, files.ownCopies) }
+    val messages = SaveMessages(
+        saved = stringResource(R.string.save_done),
+        notWritten = stringResource(R.string.save_not_written),
+        numberIssued = stringResource(R.string.save_number_issued),
+    )
+    val show = { message: String -> transfer.scope.launch { transfer.snackbarHostState.showSnackbar(message) } }
+    // Remembered outside the save dialog, which runs in another app while this one may be paused.
+    var waitingForDialog by remember { mutableStateOf<PendingSave?>(null) }
+    val saveDialog = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(PDF_MIME_TYPE)) { uri ->
+        val pending = waitingForDialog ?: return@rememberLauncherForActivityResult
+        waitingForDialog = null
+        // A cancelled save returns to the form and uses no number ([REQ-019](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-019)).
+        if (uri == null) {
+            destination = pending.form
+            return@rememberLauncherForActivityResult
+        }
+        transfer.scope.launch {
+            when (val result = saving.save(pending.toIssue, pending.pdf, uri)) {
+                is SaveResult.Saved -> {
+                    destination = Destination.Start
+                    isShowingRetentionNotice = result.isFirstInvoice
+                    show(messages.saved.format(result.number))
+                }
+                is SaveResult.NotWritten -> show(messages.notWritten.format(result.number))
+                is SaveResult.NotIssued -> {
+                    destination = pending.form
+                    show(messages.numberIssued.format(result.number))
+                }
+            }
+        }
+    }
+    val openSaveDialog = { pending: PendingSave ->
+        waitingForDialog = pending
+        saveDialog.launch(pending.fileName)
+    }
+    if (isShowingRetentionNotice) {
+        RetentionNotice(onDismiss = { isShowingRetentionNotice = false })
+    }
     when (val shown = destination) {
         Destination.Start -> StartScreen(
+            invoices = produceState<List<ListedInvoice>?>(null, archive) { value = archive.listed() }.value,
             onNewInvoice = {
-                val form = InvoiceFormState.startingAt(LocalDateTime.now(), profile.itemLineTemplate)
+                val form = newInvoiceForm(profile.itemLineTemplate)
                 destination = Destination.NewInvoice(form, initial = form)
             },
             onOpenSettings = { destination = Destination.Settings(SettingsDraft.of(profile)) },
@@ -165,7 +244,6 @@ private fun ProfileScreens(
             }
             // Shown once the numbers are read, so that the proposed number is never one already issued.
             val data = formData ?: return
-            val checkedMessage = stringResource(R.string.form_checked_next_step)
             InvoiceFormScreen(
                 state = shown.form,
                 knownVenues = data.venues,
@@ -173,13 +251,60 @@ private fun ProfileScreens(
                 issuedNumbers = data.issuedNumbers,
                 today = LocalDate.now(),
                 onChange = { form -> destination = shown.copy(form = form) },
-                // Until slice 3.3 adds the preview and the save step, a form that passes its checks ends here.
-                onGenerate = { transfer.scope.launch { transfer.snackbarHostState.showSnackbar(checkedMessage) } },
+                onGenerate = {
+                    transfer.scope.launch {
+                        val pending = pendingSaveOf(shown, profile, data.issuedNumbers, files.documents)
+                        // Without the preview, the save dialog follows the button at once ([REQ-047](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-047)).
+                        if (profile.switches.isPreviewOn) {
+                            destination = Destination.Preview(pending, files.documents.pageOf(pending.pdf))
+                        } else {
+                            openSaveDialog(pending)
+                        }
+                    }
+                },
                 onBack = { destination = Destination.Start },
                 modifier = modifier,
                 hasUnsavedChanges = shown.form != shown.initial,
                 snackbarHostState = transfer.snackbarHostState,
             )
         }
+        is Destination.Preview -> PreviewScreen(
+            page = shown.page,
+            number = shown.save.toIssue.invoice.number,
+            onSave = { openSaveDialog(shown.save) },
+            onBack = { destination = shown.save.form },
+            modifier = modifier,
+            snackbarHostState = transfer.snackbarHostState,
+        )
     }
+}
+
+/** The PDF of the invoice [form] describes, with the file name the profile's scheme gives it. */
+private suspend fun pendingSaveOf(
+    form: Destination.NewInvoice,
+    profile: Profile,
+    issuedNumbers: IssuedNumbers,
+    documents: InvoiceDocuments,
+): PendingSave {
+    val toIssue = form.form.toInvoiceToIssue(profile.performer, issuedNumbers)
+    val fileName = profile.fileNameScheme.fileName(toIssue.invoice.number, toIssue.gig, profile.performer)
+    return PendingSave(form, toIssue, documents.pdfOf(toIssue.invoice), fileName)
+}
+
+/** The texts that follow a save, read while composing because the save runs outside it. Each takes the number. */
+private class SaveMessages(val saved: String, val notWritten: String, val numberIssued: String)
+
+/**
+ * Says once, after the first invoice is saved, that invoices are kept for eight years and that abendkasse's own copy
+ * is not an archive ([REQ-021](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-021)).
+ * Worded by Thomas, 20 December 2026.
+ */
+@Composable
+private fun RetentionNotice(onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.retention_title)) },
+        text = { Text(stringResource(R.string.retention_text)) },
+        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.retention_confirm)) } },
+    )
 }
