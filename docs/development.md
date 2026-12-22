@@ -122,6 +122,8 @@ erDiagram
     text gig "event, date, times"
     text fee "as typed, with the rate pre-filled"
     text changed_by_hand "item line, invoice date, number, else null"
+    text part "screen it was left at"
+    text confirmedNotes "not asked about again"
   }
 ```
 
@@ -129,6 +131,8 @@ The pair of year and counter is the key of `issued_numbers`, so the database its
 
 A draft stores what the performer entered, as typed, after every entry ([REQ-051](requirements.md#req-051)).
 It has no number: the number, the invoice date and the item line stay empty in the table until the performer changes them ([REQ-053](requirements.md#req-053)).
+It also stores the part of the form it was left at ([REQ-052](requirements.md#req-052)) and the notes the performer has confirmed ([REQ-016](requirements.md#req-016)).
+Neither counts as an edit, so a draft keeps its place in the list when only they change.
 Issuing the invoice deletes its draft in the same transaction, so neither can be left without the other.
 
 | Rule | Test | Reported | Accepted |
@@ -138,8 +142,8 @@ Issuing the invoice deletes its draft in the same transaction, so neither can be
 | An invoice is read back as it was issued ([REQ-030](requirements.md#req-030)) | `InvoiceArchiveTest` | any field changed | the same tax case, amounts, gig and fee |
 | The invoice form lists the venue of the most recently numbered invoice first, venues without an invoice last ([REQ-014](requirements.md#req-014)) | `KnownVenuesTest` | `Bar Example` (`2025-090`) before `Club Example` (`2026-001`) | `Club Example`, then `Bar Example` |
 | A draft goes with its invoice, and only then ([REQ-051](requirements.md#req-051)) | `DraftsTest` | the draft still listed after its invoice is issued, or gone after a refused number | the draft gone with the issued invoice |
-| A form comes back from its draft as it was left ([REQ-051](requirements.md#req-051), [REQ-053](requirements.md#req-053)) | `DraftMappingTest` | any field changed | the same form; the invoice date is today if it was never changed |
-| A database of every older version still opens with its data | `AbendkasseDatabaseTest` | `Migration didn't properly handle`, `A migration from 1 to 2 was required but not found` | the invoice of the older version read back unchanged |
+| A form comes back from its draft as it was left ([REQ-051](requirements.md#req-051), [REQ-053](requirements.md#req-053)) | `DraftMappingTest` | any field changed | the same form at the same part; the invoice date is today if it was never changed |
+| A database of every older version still opens with its data | `AbendkasseDatabaseTest` | `Migration didn't properly handle`, `A migration from 1 to 2 was required but not found` | the invoice and the draft of the older version read back unchanged |
 
 **When a change to the tables is needed:**
 
@@ -196,7 +200,7 @@ flowchart LR
 | An export imported into an empty app gives back the same data, and the counter continues | `StoredDataTest` | a field lost on the way, `2026-001` proposed after `2026-014` | the same export file again, `2026-015` |
 | An import is refused while data is stored, and changes nothing then | `StoredDataTest` | `Imported` with an issued number, a client or a draft stored | `DataExists`, the data as before |
 | A file that is not abendkasse's export, of a later version or damaged changes nothing | `StoredDataTest` | data stored from such a file | `NotAnExport` or `NewerVersion`, nothing stored |
-| An export of an older version is still taken over ([REQ-041](requirements.md#req-041)) | `StoredDataTest` | `NotAnExport` for a file of version 1, which has no drafts | `Imported` |
+| An export of an older version is still taken over ([REQ-041](requirements.md#req-041)) | `StoredDataTest` | `NotAnExport` for a file of version 1, which has no drafts, or of version 2, whose drafts have no part | `Imported`, drafts of version 2 at part 1 |
 | Deleting all data deletes everything, the issued numbers included, and an import works afterwards ([REQ-042](requirements.md#req-042)) | `StoredDataTest` | a row or the profile left behind, the import refused | nothing stored, `2026-001` proposed, `Imported` |
 
 **When the database's tables change**, the export file does not change by itself: its fields have their own names, mapped in `backup/ExportFile.kt`.

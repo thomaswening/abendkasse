@@ -27,11 +27,11 @@ As of 22 December 2026:
 | [0: Foundations](#phase-0-foundations) | done | 17 December 2026 |
 | [1: Invoice PDF](#phase-1-invoice-pdf) | done | 17 December 2026 |
 | [2: Profile and stored data](#phase-2-profile-and-stored-data) | done | 19 December 2026 |
-| [3: Invoice flow](#phase-3-invoice-flow) | in progress: 3.1 the form, 3.2 number and fee, 3.3 preview and save, and 3.4 drafts done; 3.5 the form in two parts, and 3.6 email and shortcuts left | |
+| [3: Invoice flow](#phase-3-invoice-flow) | in progress: 3.1 the form, 3.2 number and fee, 3.3 preview and save, 3.4 drafts, and 3.5 the form in two parts done; 3.6 email and shortcuts left | |
 | [4: List, correction and Word export](#phase-4-list-correction-and-word-export) | not started | |
 | [5: Signed release](#phase-5-signed-release) | not started | |
 
-Next: slice 3.5, the form in two parts ([REQ-014](requirements.md#req-014), [REQ-016](requirements.md#req-016), [REQ-006](requirements.md#req-006), [REQ-052](requirements.md#req-052), [REQ-053](requirements.md#req-053)).
+Next: slice 3.6, email and shortcuts ([REQ-022](requirements.md#req-022), [REQ-023](requirements.md#req-023), [REQ-015](requirements.md#req-015), [REQ-046](requirements.md#req-046), [REQ-001](requirements.md#req-001)).
 
 ```mermaid
 flowchart LR
