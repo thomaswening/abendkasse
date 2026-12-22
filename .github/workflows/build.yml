@@ -64,6 +64,51 @@ jobs:
         if: failure() && env.WRITE_STATUS == 'true'
         run: python tools/pr_build_status.py failed --pr "$PR_NUMBER" --commit "$HEAD_SHA" --run-url "$RUN_URL"
 
+  # Puts the APK where the phone app Obtainium finds it: into the one pre-release "test-build", in place
+  # of the APK before it. A job of its own, so that the job that runs Gradle and its plugins has no
+  # permission to write to the repository. What it does and what to do when it fails:
+  # https://github.com/thomaswening/abendkasse/blob/main/docs/development.md#test-build-release
+  test-build-release:
+    name: Publish the test build for Obtainium
+    needs: apk
+    # Not for a pull request from a fork: its APK is not Thomas's to offer.
+    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # creates the pre-release and replaces its APK
+    # Every pull request and main share the one pre-release, so only one run at a time may change it.
+    concurrency:
+      group: test-build-release
+      cancel-in-progress: false
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      RELEASE_TAG: test-build
+      APK_NAME: abendkasse-debug.apk
+      SOURCE: >-
+        ${{ github.event_name == 'pull_request' && format('pull request #{0}, {1}', github.event.pull_request.number, github.event.pull_request.title) || 'main' }}
+      HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: ${{ env.APK_NAME }}
+          skip-decompress: true # an APK is itself a zip and must stay one file
+      - name: Write the release notes
+        run: |
+          {
+            echo "Built from $SOURCE (commit $HEAD_SHA)."
+            echo
+            echo "This is a test build, replaced by every new build. It can lose its data at any time. Do not write real invoices with it."
+          } > notes.md
+      - name: Create the pre-release if it does not exist
+        run: >-
+          gh release view "$RELEASE_TAG" > /dev/null
+          || gh release create "$RELEASE_TAG" --prerelease --title "Test build" --notes-file notes.md
+      - name: Replace the APK and the notes
+        run: |
+          gh release upload "$RELEASE_TAG" "$APK_NAME" --clobber
+          gh release edit "$RELEASE_TAG" --notes-file notes.md
+
   unit-tests:
     name: Unit tests and screenshots
     runs-on: ubuntu-latest

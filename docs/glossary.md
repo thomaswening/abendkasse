@@ -90,10 +90,21 @@ Example: `2026-001`, `2026-002`, … is the range for 2026.
 - See also: [invoice number](#invoice-number)
 - Defined in: [requirements.md](requirements.md#number-range)
 
+<a id="obtainium"></a>**Obtainium** *(engineering)*: a free Android app that lists other apps, watches their release pages and installs an update on a tap.
+Example: it offers the new test build of abendkasse soon after CI has built it.
+
+- See also: [pre-release](#pre-release)
+- Defined in: [Obtainium's repository](https://github.com/ImranR98/Obtainium).
+
 <a id="performer"></a>**performer** *(project)*: the person who played the gig and issues the invoice.
 Example: a DJ who invoices a club.
 
 - Defined in: [requirements.md](requirements.md#performer)
+
+<a id="pre-release"></a>**pre-release** *(engineering)*: a GitHub release marked as not ready for use, which GitHub never shows as the latest release.
+Example: the pre-release `test-build` holds the newest test build.
+
+- Not to be confused with: [first release](#first-release).
 
 <a id="profile"></a>**profile** *(project)*: the performer's fixed data that pre-fills every invoice: name, address, tax number, bank details, text templates.
 
