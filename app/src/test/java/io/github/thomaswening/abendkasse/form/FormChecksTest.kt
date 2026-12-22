@@ -354,6 +354,32 @@ class FormChecksTest {
         assertEquals(mapOf(FormField.INVOICE_DATE to FormProblem.BEFORE_GIG), shown)
     }
 
+    /** [REQ-050](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-050), [REQ-016](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-016) */
+    @Test
+    fun `today picked as the invoice date of a gig in the future is refused at once`(){
+        // Arrange
+        val form = COMPLETE_FORM.afterGigDatePicked(TODAY.plusDays(2)).afterInvoiceDatePicked(TODAY)
+
+        // Act
+        val shown = form.shownProblems(ISSUED_NUMBERS, TODAY)
+
+        // Assert
+        assertEquals(mapOf(FormField.INVOICE_DATE to FormProblem.BEFORE_GIG), shown)
+    }
+
+    /** [REQ-050](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-050), [REQ-053](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-053) */
+    @Test
+    fun `an invoice date never picked is no problem while the gig lies in the future`(){
+        // Arrange
+        val form = COMPLETE_FORM.afterGigDatePicked(TODAY.plusDays(2)).afterGenerateTapped()
+
+        // Act
+        val shown = form.shownProblems(ISSUED_NUMBERS, TODAY)
+
+        // Assert
+        assertEquals(mapOf(FormField.GIG_DATE to FormProblem.IN_FUTURE), shown)
+    }
+
     /** [REQ-050](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-050) */
     @Test
     fun `a prepared invoice passes on the day of the gig`(){

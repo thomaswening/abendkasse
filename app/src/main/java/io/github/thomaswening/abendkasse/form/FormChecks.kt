@@ -135,11 +135,11 @@ private fun postalCodeProblem(postalCode: String): FormProblem? = when {
 }
 
 /**
- * While the gig lies in the future, an invoice date up to today is not compared with it: that would point to the wrong
- * field. A future invoice date is, because it can only have been picked.
+ * Only a picked invoice date is compared with the gig date. One never picked is today, also on the later day the
+ * invoice is generated, so while the gig lies in the future only the gig date is refused.
  */
 private fun InvoiceFormState.invoiceDateProblem(today: LocalDate): FormProblem? = when {
-    invoiceDate.isBefore(gigDate) && (invoiceDate.isAfter(today) || !gigDate.isAfter(today)) -> FormProblem.BEFORE_GIG
+    isInvoiceDatePicked && invoiceDate.isBefore(gigDate) -> FormProblem.BEFORE_GIG
     invoiceDate.isAfter(today) -> FormProblem.IN_FUTURE
     else -> null
 }
