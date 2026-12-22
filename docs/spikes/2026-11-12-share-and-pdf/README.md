@@ -7,17 +7,17 @@ It is not product code and is deleted or frozen once the report is merged.
 
 ## Running it
 
-The page is published with GitHub Pages from the branch `spike/share-and-pdf`, folder `docs/`:
-<https://thomaswening.github.io/abendkasse/spikes/2026-11-12-share-and-pdf/>.
+During the spike, the page was published with GitHub Pages from the branch `spike/share-and-pdf`.
+It is no longer online: abendkasse became a native Android app on 17 December 2026 ([REQ-026](../../requirements.md#req-026)).
 
-Locally, from the repository root:
+It still runs locally, from the repository root:
 
 ```bash
 python -m http.server 8765 --directory docs
 ```
 
 Then open `http://localhost:8765/spikes/2026-11-12-share-and-pdf/`.
-Sharing and the folder picker need a secure context, which `localhost` and GitHub Pages are.
+Sharing and the folder picker need a secure context, which `localhost` is.
 
 The reference hash of the PDF comes from Node:
 
