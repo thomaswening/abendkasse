@@ -389,11 +389,11 @@ Then install a newer build, or uninstall the test build, which deletes its data.
 **Setting up the phone, once:**
 
 1. Install [Obtainium](https://github.com/ImranR98/Obtainium/releases).
-2. Add the app with the address `https://github.com/thomaswening/abendkasse`. Before adding it, turn on:
-   - "Include prereleases";
-   - "Use latest asset upload as release date";
-   - "Use release date as version". The test build's own version stays `0.1.0-debug`, so only the date tells a new build from an old one.
-3. In Obtainium's settings, set the background checking interval to 15 minutes, the shortest it offers. Leave silent background installs off, so that no build is installed without a tap.
+2. Add the app with the address `https://github.com/thomaswening/abendkasse`. Before adding it, set:
+   - "Include prereleases" on;
+   - "Use latest asset upload as release date" on;
+   - "Version source" to "Version from release date". The test build's own version stays `0.1.0-debug`, so only the date tells a new build from an old one.
+3. In Obtainium's settings, set the background checking interval to 15 minutes, the shortest it offers. Leave "Enable background silent installs" off, so that no build is installed without a tap.
 
 **When it fails:** the pull request's own "Test build" link still works.
 
