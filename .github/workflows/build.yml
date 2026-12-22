@@ -27,6 +27,8 @@ jobs:
     permissions:
       contents: read
       pull-requests: write # writes the test-build section into the pull request's description
+    outputs:
+      version: ${{ steps.version.outputs.version }}
     env:
       GH_TOKEN: ${{ github.token }}
       # Only for pull requests from this repository: a fork's run may not change the description.
@@ -47,7 +49,13 @@ jobs:
           java-version: "21"
       - uses: gradle/actions/setup-gradle@v4 # caches Gradle and the libraries between runs
       - name: Build the debug APK and check its manifest
-        run: ./tools/gradle-with-retry.sh assembleDebug --console=plain
+        # The run number makes every build a newer version than the one before.
+        run: ./tools/gradle-with-retry.sh assembleDebug -PbuildNumber="$GITHUB_RUN_NUMBER" --console=plain
+      - name: Read the APK's version
+        id: version
+        run: |
+          version=$(jq --exit-status --raw-output '.elements[0].versionName' app/build/outputs/apk/debug/output-metadata.json)
+          echo "version=$version" >> "$GITHUB_OUTPUT"
       - name: Keep the debug APK
         id: apk
         uses: actions/upload-artifact@v7
@@ -85,6 +93,7 @@ jobs:
       GH_REPO: ${{ github.repository }}
       RELEASE_TAG: test-build
       APK_NAME: abendkasse-debug.apk
+      VERSION: ${{ needs.apk.outputs.version }}
       SOURCE: >-
         ${{ github.event_name == 'pull_request' && format('pull request #{0}, {1}', github.event.pull_request.number, github.event.pull_request.title) || 'main' }}
       HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
@@ -103,11 +112,13 @@ jobs:
       - name: Create the pre-release if it does not exist
         run: >-
           gh release view "$RELEASE_TAG" > /dev/null
-          || gh release create "$RELEASE_TAG" --prerelease --title "Test build" --notes-file notes.md
-      - name: Replace the APK and the notes
+          || gh release create "$RELEASE_TAG" --prerelease --title "$VERSION" --notes-file notes.md
+      - name: Replace the APK, the version and the notes
+        # The title is exactly the APK's version: Obtainium compares it with the version installed on the
+        # phone. It changes last, so that a new version is never offered with the old APK.
         run: |
           gh release upload "$RELEASE_TAG" "$APK_NAME" --clobber
-          gh release edit "$RELEASE_TAG" --notes-file notes.md
+          gh release edit "$RELEASE_TAG" --title "$VERSION" --notes-file notes.md
 
   unit-tests:
     name: Unit tests and screenshots
