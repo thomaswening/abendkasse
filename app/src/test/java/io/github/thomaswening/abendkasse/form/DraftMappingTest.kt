@@ -8,7 +8,6 @@ import io.github.thomaswening.abendkasse.invoice.Client
 import io.github.thomaswening.abendkasse.invoice.ItemLineTemplate
 import io.github.thomaswening.abendkasse.invoice.PostalAddress
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
 import org.junit.Test
 import java.time.LocalDate
 import java.time.LocalTime
@@ -277,35 +276,9 @@ class DraftMappingTest {
         assertEquals("buchhaltung@example.com", reopened.recipient)
     }
 
-    /** [REQ-023](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-023), [REQ-051](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-051) */
-    @Test
-    fun `a draft gives back the address entered for the invoice and its tick`() {
-        // Arrange
-        val form = FORM_WITH_OWN_RECIPIENT.afterKeepingRecipientChosen(true)
-
-        // Act
-        val reopened = form.toDraftContent().openedOn(TODAY, venues = listOf(CLUB_WITH_EMAIL))
-
-        // Assert
-        assertEquals(form, reopened)
-    }
-
-    /** [REQ-023](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-023), [REQ-051](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-051) */
-    @Test
-    fun `a draft gives back an address emptied for the invoice`() {
-        // Arrange
-        val form = FORM_WITH_OWN_RECIPIENT.afterRecipientEntered("")
-
-        // Act
-        val reopened = form.toDraftContent().openedOn(TODAY, venues = listOf(CLUB_WITH_EMAIL))
-
-        // Assert
-        assertEquals(form, reopened)
-    }
-
     /** [REQ-023](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-023), [REQ-053](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-053) */
     @Test
-    fun `a draft follows the client's present address while none was entered for it`() {
+    fun `a draft follows the client's present address`() {
         // Arrange
         val draft = COMPLETE_FORM.afterVenuePicked(CLUB_WITH_EMAIL).toDraftContent()
         val changed = CLUB_WITH_EMAIL.copy(client = EXAMPLE_EVENTS.copy(email = "buero@example.org"))
@@ -319,35 +292,7 @@ class DraftMappingTest {
 
     /** [REQ-023](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-023), [REQ-053](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-053) */
     @Test
-    fun `a draft keeps the address entered for it when the client's changes meanwhile`() {
-        // Arrange
-        val draft = FORM_WITH_OWN_RECIPIENT.toDraftContent()
-        val changed = CLUB_WITH_EMAIL.copy(client = EXAMPLE_EVENTS.copy(email = "buero@example.org"))
-
-        // Act
-        val reopened = draft.openedOn(TODAY, venues = listOf(changed))
-
-        // Assert
-        assertEquals(OwnRecipient("kasse@example.org"), reopened.ownRecipient)
-    }
-
-    /** [REQ-023](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-023), [REQ-053](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-053) */
-    @Test
-    fun `an address the client has by now is no change any more`() {
-        // Arrange
-        val draft = FORM_WITH_OWN_RECIPIENT.toDraftContent()
-        val changed = CLUB_WITH_EMAIL.copy(client = EXAMPLE_EVENTS.copy(email = "kasse@example.org"))
-
-        // Act
-        val reopened = draft.openedOn(TODAY, venues = listOf(changed))
-
-        // Assert
-        assertNull(reopened.ownRecipient)
-    }
-
-    /** [REQ-023](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-023), [REQ-053](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-053) */
-    @Test
-    fun `an address typed for a new client stored meanwhile with another one stays for the invoice`() {
+    fun `a client stored meanwhile keeps its address, whatever the draft typed for it`() {
         // Arrange
         val draft = COMPLETE_FORM_WITH_NEW_CLIENT.afterClientEmailTyped("kasse@example.org").toDraftContent()
         val stored = KELLER_EXAMPLE.copy(client = KELLER_EXAMPLE.client.copy(email = "buero@example.org"))
@@ -356,7 +301,7 @@ class DraftMappingTest {
         val reopened = draft.openedOn(TODAY, venues = listOf(stored))
 
         // Assert
-        assertEquals(OwnRecipient("kasse@example.org"), reopened.ownRecipient)
+        assertEquals("buero@example.org", reopened.recipient)
     }
 
     /** [REQ-023](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-023), [REQ-053](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-053) */

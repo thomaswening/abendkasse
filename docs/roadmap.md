@@ -1,5 +1,5 @@
 # abendkasse: Implementation Roadmap
-Draft | 22 December 2026 | Based on [requirements](requirements.md) v0.33
+Draft | 22 December 2026 | Based on [requirements](requirements.md) v0.34
 
 This roadmap says in which order the [first release](glossary.md#first-release) is built.
 Each phase is split into slices.
@@ -31,7 +31,7 @@ As of 22 December 2026:
 | [4: List, correction and Word export](#phase-4-list-correction-and-word-export) | not started | |
 | [5: Signed release](#phase-5-signed-release) | not started | |
 
-Next: slice 4.1, opening an invoice ([REQ-033](requirements.md#req-033)).
+Next: slice 4.1, the editors for [venues](glossary.md#venue) and [clients](glossary.md#client) ([REQ-011](requirements.md#req-011), [REQ-042](requirements.md#req-042)).
 
 ```mermaid
 flowchart LR
@@ -165,7 +165,10 @@ After trying slice 3.3, Thomas added the drafts and the form in two parts, and p
 Drafts come first because losing input is unacceptable to him.
 The form is split before the email step, so that the field for the client's email address is built once, in its final place.
 
-After trying slice 3.6, Thomas added slice 3.7: the email address of a stored client could not be seen or changed before slice 4.4 (22 December 2026).
+After trying slice 3.6, Thomas added slice 3.7: the email address of a stored client could not be seen or changed before the editors for venues and clients (22 December 2026).
+After trying slice 3.7, he found it too much for a rare case: too many questions inside an invoice.
+Slice 3.8 takes the changed recipient out again and keeps the line that shows it.
+It follows one rule, decided by Thomas on 22 December 2026: an invoice uses venues and clients and may create new ones, but never changes stored ones ([REQ-011](requirements.md#req-011)).
 
 | Slice | Delivers | Requirements | What Thomas sees |
 |---|---|---|---|
@@ -176,6 +179,7 @@ After trying slice 3.6, Thomas added slice 3.7: the email address of a stored cl
 | 3.5 Form in two parts | Part 1 for the gig, part 2 for the invoice, a screen of its own for a new venue; "Weiter" checks part 1; one question that lists all notes after "Rechnung erstellen". | [REQ-014](requirements.md#req-014) (two parts), [REQ-016](requirements.md#req-016) ("Weiter", question), [REQ-006](requirements.md#req-006) (question), [REQ-052](requirements.md#req-052) (a draft opens at the part where it was left), [REQ-053](requirements.md#req-053) (changed rate in the question) | Screenshots of both parts, of the screen for a new venue and of the question with several notes |
 | 3.6 Email and shortcuts | Android's email step with recipient, subject, body and the PDF attached; the client's email address, on the screen for a new venue; pre-filling from the last invoice per venue by switch; "Neue Rechnung" on a long press of the app icon. | [REQ-022](requirements.md#req-022), [REQ-023](requirements.md#req-023), [REQ-015](requirements.md#req-015) (pre-fill), [REQ-046](requirements.md#req-046) (shortcut), [REQ-001](requirements.md#req-001) | The try-it path from the gig data to an open Gmail draft, sent to Thomas himself |
 | 3.7 Recipient of a stored client | The recipient of the email, shown for a stored client in the form; changing, adding or emptying it for this invoice; a tick that keeps it for the client; drafts that keep it. | [REQ-023](requirements.md#req-023), [REQ-016](requirements.md#req-016) (check) | Screenshots of part 1 with, without and with a changed address |
+| 3.8 Recipient only shown | The recipient on part 1 as one plain line, for stored and new venues; no dialog and no tick any more; drafts that had a recipient of their own follow the stored client again. | [REQ-011](requirements.md#req-011) (an invoice changes nothing stored), [REQ-023](requirements.md#req-023), [REQ-016](requirements.md#req-016) (check) | Screenshots of part 1 for a stored and a new venue |
 
 - Requirements: [REQ-001](requirements.md#req-001), [REQ-006](requirements.md#req-006), [REQ-011](requirements.md#req-011), [REQ-013](requirements.md#req-013) to [REQ-016](requirements.md#req-016), [REQ-019](requirements.md#req-019) to [REQ-023](requirements.md#req-023), [REQ-027](requirements.md#req-027), [REQ-033](requirements.md#req-033), [REQ-038](requirements.md#req-038), [REQ-046](requirements.md#req-046) to [REQ-048](requirements.md#req-048), [REQ-050](requirements.md#req-050) to [REQ-053](requirements.md#req-053); for drafts also [REQ-025](requirements.md#req-025), [REQ-041](requirements.md#req-041), [REQ-042](requirements.md#req-042)
 - Resolves: nothing
@@ -184,16 +188,27 @@ After trying slice 3.6, Thomas added slice 3.7: the email address of a stored cl
 ### Phase 4: List, correction and Word export
 
 What happens to an invoice after it is sent, and the upkeep of venues and clients.
-Editing and deleting venues and clients sit here because they need the list and the form to exist.
+The editors for venues and clients come first (decided by Thomas, 22 December 2026).
+Since slice 3.8, an invoice no longer changes a stored client, so until the editors exist a wrong address or email cannot be corrected at all.
+
+The editors also settle the hourly rate, as agreed with Thomas on 22 December 2026.
+[REQ-048](requirements.md#req-048) changes in that slice, not before:
+
+| Venue in the invoice | Checkbox "Stundensatz für … merken" | A changed rate |
+|---|---|---|
+| new | shown, unticked | is stored with the venue if ticked |
+| stored | not shown | counts for this invoice only; a lasting change happens in the venue's editor |
+
+Event names stay plain text in the invoice and are not stored as things of their own (decided by Thomas, 22 December 2026).
 
 | Slice | Delivers | Requirements | What Thomas sees |
 |---|---|---|---|
-| 4.1 Opening an invoice | Tapping an entry opens its PDF from abendkasse's own copy, with "send again" and "save again" below it. | [REQ-033](requirements.md#req-033) | Screenshots of an opened invoice and its actions |
-| 4.2 Correcting the latest invoice | Correct and regenerate the most recent invoice, under the same number by default or under the next one. | [REQ-039](requirements.md#req-039) | The PDF before and after a correction; the list in both cases |
-| 4.3 Word export | The `.docx` filled from the template, saved through the save dialog. | [REQ-043](requirements.md#req-043) | The Word file next to the PDF of the same invented invoice; the try-it path to open it in Word on the laptop |
-| 4.4 Venues and clients | Editing a venue (name, city, client, hourly rate) and a client (name, address, email) apart from any invoice; until then, only the email address can be changed, in the form (slice 3.7). Deleting either while their invoices stay in the list and open drafts keep their last details. | [REQ-011](requirements.md#req-011) (editing), [REQ-042](requirements.md#req-042) (deleting), [REQ-053](requirements.md#req-053) (edited or deleted venue) | Screenshots of the edit screens; the list after deleting a venue |
+| 4.1 Venues and clients | Editing a venue (name, city, client, hourly rate) and a client (name, address, email) in editors of their own. The checkbox for the hourly rate only for a new venue. Deleting either while their invoices stay in the list and open drafts keep their last details. | [REQ-011](requirements.md#req-011) (editing), [REQ-048](requirements.md#req-048) (checkbox), [REQ-042](requirements.md#req-042) (deleting), [REQ-053](requirements.md#req-053) (edited or deleted venue) | Screenshots of the edit screens; the list after deleting a venue |
+| 4.2 Opening an invoice | Tapping an entry opens its PDF from abendkasse's own copy, with "send again" and "save again" below it. | [REQ-033](requirements.md#req-033) | Screenshots of an opened invoice and its actions |
+| 4.3 Correcting the latest invoice | Correct and regenerate the most recent invoice, under the same number by default or under the next one. | [REQ-039](requirements.md#req-039) | The PDF before and after a correction; the list in both cases |
+| 4.4 Word export | The `.docx` filled from the template, saved through the save dialog. | [REQ-043](requirements.md#req-043) | The Word file next to the PDF of the same invented invoice; the try-it path to open it in Word on the laptop |
 
-- Requirements: [REQ-011](requirements.md#req-011), [REQ-033](requirements.md#req-033), [REQ-039](requirements.md#req-039), [REQ-042](requirements.md#req-042), [REQ-043](requirements.md#req-043)
+- Requirements: [REQ-011](requirements.md#req-011), [REQ-033](requirements.md#req-033), [REQ-039](requirements.md#req-039), [REQ-042](requirements.md#req-042), [REQ-043](requirements.md#req-043), [REQ-048](requirements.md#req-048), [REQ-053](requirements.md#req-053)
 - Resolves: nothing
 - Needs: nothing
 
@@ -222,6 +237,12 @@ Thomas installs it and makes his own invoices with it from then on, instead of h
 Its logo and app icon are done, made with the `logo-design` skill ([pull request #31](https://github.com/thomaswening/abendkasse/pull/31), 19 December 2026).
 
 Not in it: everything [REQ-004](requirements.md#req-004) leaves out and section 10 lists, such as search, VAT, a rounding rule for hourly fees or a fixed Drive folder.
+
+### Later ideas
+
+Taken up only if the need arises (Thomas, 22 December 2026):
+
+- **Use an invoice as a template.** A new invoice takes everything from an earlier one except its number and its dates.
 
 ## Open decisions by phase
 

@@ -52,7 +52,7 @@ private val PICKER_TITLE_PADDING = 24.dp
 internal val FIELD_SPACING = 12.dp
 
 /** Material's indent and gap for a text field's supporting text, for the messages below the tappable fields. */
-internal val ERROR_TEXT_INDENT = 16.dp
+private val ERROR_TEXT_INDENT = 16.dp
 private val ERROR_TEXT_GAP = 4.dp
 
 /**

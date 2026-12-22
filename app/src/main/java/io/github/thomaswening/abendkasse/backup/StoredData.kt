@@ -112,7 +112,7 @@ internal class StoredData(private val database: AbendkasseDatabase, private val 
             database.venues().insertAll(file.venues.map { venue -> venue.toRow() })
             database.invoices().insertNumbers(file.issuedNumbers.map(::issuedNumberRowOf))
             database.invoices().insertInvoices(file.invoices.map { invoice -> invoice.toRow() })
-            database.drafts().insertAll(file.drafts.map { draft -> draft.toRow() })
+            database.drafts().insertAll(file.drafts.map { draft -> draft.toRow(file.clients) })
             profileStore.replaceWith(importedProfile(file.profile))
         }
     }

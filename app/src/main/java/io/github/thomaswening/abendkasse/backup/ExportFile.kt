@@ -19,6 +19,8 @@ import io.github.thomaswening.abendkasse.invoice.AccountHolderLabel
 import io.github.thomaswening.abendkasse.invoice.InvoiceNumber
 import io.github.thomaswening.abendkasse.invoice.TaxCase
 import io.github.thomaswening.abendkasse.invoice.TaxIdentifierKind
+import kotlinx.serialization.EncodeDefault
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
@@ -35,8 +37,9 @@ internal const val EXPORT_FORMAT = "abendkasse-export"
  * ([REQ-025](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-025)),
  * version 3 the part of the form each draft was left in and its confirmed notes, version 4 the client's email address
  * and the pre-filled values of each draft, version 5 whether that address was entered for this invoice alone.
+ * Version 6 no longer has that.
  */
-internal const val EXPORT_VERSION = 5
+internal const val EXPORT_VERSION = 6
 
 /*
  * The export file: one JSON file of everything Android's backup keeps
@@ -140,9 +143,10 @@ internal data class ExportedAmounts(val taxCase: TaxCase, val netCents: Long, va
  * An invoice draft, the one edited last at the end of the list
  * ([REQ-025](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-025)).
  * What the performer has not entered or not changed yet is empty or null, as in [DraftContent]. A file of version 2
- * has no [part] and no [confirmedNotes], one of version 3 no [clientEmail] and nothing pre-filled but a venue's rate,
- * one of version 4 no [isOwnRecipient] and no [isKeepingRecipient].
+ * has no [part] and no [confirmedNotes], one of version 3 no [clientEmail] and nothing pre-filled but a venue's rate.
+ * Only one of version 5 has [isOwnRecipient] and [isKeepingRecipient], which are read and never written.
  */
+@OptIn(ExperimentalSerializationApi::class)
 @Serializable
 internal data class ExportedDraft(
     val editedAt: String,
@@ -167,8 +171,8 @@ internal data class ExportedDraft(
     val prefilledEventName: String? = null,
     val prefilledStart: String? = null,
     val prefilledEnd: String? = null,
-    val isOwnRecipient: Boolean = false,
-    val isKeepingRecipient: Boolean = false,
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val isOwnRecipient: Boolean = false,
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val isKeepingRecipient: Boolean = false,
 )
 
 /** The fee of a draft, its amounts as typed ([REQ-053](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-053)). */
@@ -280,13 +284,15 @@ internal fun DraftRow.exported() = with(content) {
         prefilledEventName = prefilledEventName,
         prefilledStart = prefilledStart?.toString(),
         prefilledEnd = prefilledEnd?.toString(),
-        isOwnRecipient = isOwnRecipient,
-        isKeepingRecipient = isKeepingRecipient,
     )
 }
 
-/** Throws [IllegalArgumentException] if a date, a time or the moment of the last edit is not ISO text. */
-internal fun ExportedDraft.toRow() = DraftRow(
+/**
+ * The draft as a row. One with a recipient of its own goes to the address its client has in [clients], the file's
+ * ([REQ-023](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-023)).
+ * Throws [IllegalArgumentException] if a date, a time or the moment of the last edit is not ISO text.
+ */
+internal fun ExportedDraft.toRow(clients: List<ExportedClient>) = DraftRow(
     editedAtMillis = momentOf(editedAt).toEpochMilli(),
     content = DraftContent(
         venueId = venueId,
@@ -308,14 +314,16 @@ internal fun ExportedDraft.toRow() = DraftRow(
         typedNumber = typedNumber,
         part = part,
         confirmedNotes = confirmedNotes,
-        clientEmail = clientEmail,
+        clientEmail = storedClientEmail(clients) ?: clientEmail,
         prefilledEventName = prefilledEventName,
         prefilledStart = prefilledStart?.let(::timeOf),
         prefilledEnd = prefilledEnd?.let(::timeOf),
-        isOwnRecipient = isOwnRecipient,
-        isKeepingRecipient = isKeepingRecipient,
     ),
 )
+
+/** The stored address of the client whose place the draft's own recipient took, or null if it had none. */
+private fun ExportedDraft.storedClientEmail(clients: List<ExportedClient>): String? =
+    if (isOwnRecipient) clients.firstOrNull { client -> client.id == clientId }?.email else null
 
 private fun momentOf(text: String): Instant = try {
     Instant.parse(text)

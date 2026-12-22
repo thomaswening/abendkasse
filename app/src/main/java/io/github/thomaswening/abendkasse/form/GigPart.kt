@@ -30,7 +30,6 @@ internal fun GigPart(fields: FieldContext, knownVenues: List<KnownVenue>, onOpen
     val state = fields.state
     val onChange = fields.onChange
     VenueField(fields, knownVenues, onOpenNewVenue)
-    (state.venue as? VenueChoice.Known)?.let { venue -> RecipientField(state, venue.knownClient, onChange) }
     FormTextField(
         label = R.string.form_event_name,
         text = state.eventName,
@@ -55,7 +54,9 @@ internal fun GigPart(fields: FieldContext, knownVenues: List<KnownVenue>, onOpen
 /**
  * The venue field. Tapping it lists the known venues, the most recently invoiced first; typing narrows the list
  * ([REQ-014](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-014)).
- * Below the field stand the venue's city and client. For a new one, [onOpenNewVenue] leads to the screen that asks for
+ * Below the field stand the venue's city and client, and where the email will go
+ * ([REQ-023](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-023)); while a new venue's details are missing, only that they are.
+ * For a new one, [onOpenNewVenue] leads to the screen that asks for
  * them: by the button below, by the keyboard's "next" key while details are missing, and by "Weiter"
  * ([REQ-011](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-011)).
  */
@@ -82,6 +83,9 @@ private fun VenueField(fields: FieldContext, knownVenues: List<KnownVenue>, onOp
         modifier = fields.placeOf(FormField.VENUE),
         onNext = onOpenNewVenue.takeIf { isNew && fields.needsVenueDetails },
     )
+    if (venue.name.isNotBlank() && !(isNew && fields.needsVenueDetails)) {
+        RecipientLine(state.recipient)
+    }
     if (isNew) {
         TextButton(onClick = onOpenNewVenue) {
             Text(stringResource(if (fields.needsVenueDetails) R.string.form_new_venue_enter else R.string.form_new_venue_change))

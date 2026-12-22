@@ -78,11 +78,60 @@ private val ADD_OWN_RECIPIENT = object : Migration(4, 5) {
 }
 
 /**
+ * Version 6 takes the recipient of its own and its tick from a draft again: an invoice never changes a stored client
+ * ([REQ-011](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-011)). A draft that had one goes to the client's stored address
+ * ([REQ-023](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-023)). The table is copied, because Android 10 to 13 cannot drop a column.
+ */
+private val DROP_OWN_RECIPIENT = object : Migration(5, 6) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            """CREATE TABLE IF NOT EXISTS `drafts_new` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+               `editedAtMillis` INTEGER NOT NULL, `venueId` INTEGER, `venueName` TEXT NOT NULL,
+               `venueCity` TEXT NOT NULL, `clientId` INTEGER, `eventName` TEXT NOT NULL, `gigDate` TEXT
+               NOT NULL, `isGigDatePicked` INTEGER NOT NULL, `start` TEXT, `end` TEXT, `editedItemLine`
+               TEXT, `editedItemLineBasis` TEXT, `pickedInvoiceDate` TEXT, `typedNumber` TEXT, `part`
+               TEXT NOT NULL DEFAULT 'GIG', `confirmedNotes` TEXT NOT NULL DEFAULT '[]', `clientEmail`
+               TEXT NOT NULL DEFAULT '', `prefilledEventName` TEXT, `prefilledStart` TEXT, `prefilledEnd`
+               TEXT, `client_name` TEXT NOT NULL, `client_street` TEXT NOT NULL, `client_postalCode` TEXT
+               NOT NULL, `client_city` TEXT NOT NULL, `fee_kind` TEXT NOT NULL, `fee_flatText` TEXT NOT
+               NULL, `fee_rateText` TEXT NOT NULL, `fee_isKeepingRate` INTEGER NOT NULL,
+               `fee_prefilledRateCents` INTEGER, `fee_prefilledFlatCents` INTEGER,
+               `fee_isTypedBeforeVenue` INTEGER NOT NULL DEFAULT 0, FOREIGN KEY(`venueId`) REFERENCES
+               `venues`(`id`) ON UPDATE NO ACTION ON DELETE SET NULL , FOREIGN KEY(`clientId`) REFERENCES
+               `clients`(`id`) ON UPDATE NO ACTION ON DELETE SET NULL )""",
+        )
+        db.execSQL(
+            """INSERT INTO `drafts_new` (`id`, `editedAtMillis`, `venueId`, `venueName`, `venueCity`, `clientId`, `eventName`,
+               `gigDate`, `isGigDatePicked`, `start`, `end`, `editedItemLine`, `editedItemLineBasis`,
+               `pickedInvoiceDate`, `typedNumber`, `part`, `confirmedNotes`, `prefilledEventName`,
+               `prefilledStart`, `prefilledEnd`, `client_name`, `client_street`, `client_postalCode`,
+               `client_city`, `fee_kind`, `fee_flatText`, `fee_rateText`, `fee_isKeepingRate`,
+               `fee_prefilledRateCents`, `fee_prefilledFlatCents`, `fee_isTypedBeforeVenue`, `clientEmail`)
+               SELECT `id`, `editedAtMillis`, `venueId`, `venueName`, `venueCity`, `clientId`, `eventName`,
+               `gigDate`, `isGigDatePicked`, `start`, `end`, `editedItemLine`, `editedItemLineBasis`,
+               `pickedInvoiceDate`, `typedNumber`, `part`, `confirmedNotes`, `prefilledEventName`,
+               `prefilledStart`, `prefilledEnd`, `client_name`, `client_street`, `client_postalCode`,
+               `client_city`, `fee_kind`, `fee_flatText`, `fee_rateText`, `fee_isKeepingRate`,
+               `fee_prefilledRateCents`, `fee_prefilledFlatCents`, `fee_isTypedBeforeVenue`,
+               CASE WHEN `isOwnRecipient` = 1
+                 THEN COALESCE((SELECT `email` FROM `clients` WHERE `clients`.`id` = `drafts`.`clientId`), `clientEmail`)
+                 ELSE `clientEmail` END
+               FROM `drafts`""",
+        )
+        db.execSQL("DROP TABLE `drafts`")
+        db.execSQL("ALTER TABLE `drafts_new` RENAME TO `drafts`")
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_drafts_venueId` ON `drafts` (`venueId`)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_drafts_clientId` ON `drafts` (`clientId`)")
+    }
+}
+
+/**
  * The step from each older version of the database to the next. Every new version adds one, and
  * `AbendkasseDatabaseTest` opens a database of every older version through them
  * ([ADR-0002](https://github.com/thomaswening/abendkasse/blob/main/docs/adr/0002-native-android-app-structure-and-build.md), Consequences).
  */
-internal val MIGRATIONS: List<Migration> = listOf(ADD_DRAFTS, ADD_FORM_PART, ADD_EMAIL_AND_PREFILLED_VALUES, ADD_OWN_RECIPIENT)
+internal val MIGRATIONS: List<Migration> =
+    listOf(ADD_DRAFTS, ADD_FORM_PART, ADD_EMAIL_AND_PREFILLED_VALUES, ADD_OWN_RECIPIENT, DROP_OWN_RECIPIENT)
 
 /**
  * abendkasse's database: invoices, issued numbers, venues, clients and invoice drafts
@@ -91,7 +140,7 @@ internal val MIGRATIONS: List<Migration> = listOf(ADD_DRAFTS, ADD_FORM_PART, ADD
  */
 @Database(
     entities = [ClientRow::class, VenueRow::class, IssuedNumberRow::class, InvoiceRow::class, DraftRow::class],
-    version = 5,
+    version = 6,
     exportSchema = true,
 )
 @TypeConverters(Converters::class)
