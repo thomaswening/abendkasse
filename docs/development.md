@@ -17,7 +17,7 @@ The SDK's folder goes into `local.properties` (`sdk.dir=...`), which Android Stu
 | Every test that runs without a phone | `./gradlew testDebugUnitTest` |
 | Invoice PDF test on a connected phone or emulator | `./tools/run-invoice-pdf-test.sh` |
 | Install the test build on a connected phone | `./gradlew installDebug` |
-| Tests of the test-build status script | `python -m unittest discover -s tools -p "test_*.py"` |
+| Tests of the build workflow's scripts | `python -m unittest discover -s tools -p "test_*.py"` |
 | Docs check, with the code globs of `docs-check.yml` | `python tools/check_docs.py . --base origin/main` |
 
 The screenshots land in `app/build/outputs/roborazzi/`, the PDFs in `app/build/outputs/invoice-pdf/`.
@@ -29,7 +29,7 @@ Its own ID lets it sit next to the signed release later.
 ## Build workflow
 
 `.github/workflows/build.yml` runs on every pull request and on every push to `main`.
-Its four jobs run side by side.
+Its jobs run side by side, except that `invoice-pdf` waits for a short job that decides [whether it is needed](#when-the-invoice-pdf-test-runs).
 A red job blocks nothing by itself, but Thomas merges only a green pull request.
 A new push to a pull request cancels the run still going for its older commit.
 Runs on `main` are never cancelled.
@@ -39,7 +39,9 @@ flowchart LR
   trigger["pull request<br/>or push to main"] --> apk["apk<br/>build + manifest check"]
   trigger --> unit["unit-tests<br/>tests + screenshots"]
   trigger --> arch["architecture-tests<br/>Konsist"]
-  trigger --> pdf["invoice-pdf<br/>emulator"]
+  trigger --> needed{"invoice-pdf-needed:<br/>push to main, or a file<br/>the PDF depends on?"}
+  needed -- "yes" --> pdf["invoice-pdf<br/>emulator"]
+  needed -- "no" --> skipped["invoice-pdf skipped"]
   apk --> a1(["abendkasse-debug.apk"])
   apk -->|"pull requests"| link["Test build section<br/>in the description"]
   unit --> a2(["screenshots,<br/>export-sample"])
@@ -283,6 +285,39 @@ The fallback of [ADR-0002](adr/0002-native-android-app-structure-and-build.md), 
 To run it on a computer with a phone and an emulator connected, name the emulator first, for example `ANDROID_SERIAL=emulator-5554 ./tools/run-invoice-pdf-test.sh`.
 Otherwise the script installs the test build on every connected device.
 
+### When the invoice PDF test runs
+
+**The [invoice PDF test](#invoice-pdf) runs on every push to `main`, and on a pull request only if it changes a file the PDF depends on** (job `invoice-pdf-needed`, through `tools/invoice_pdf_affected.py`).
+
+The test needs an emulator, which makes it the slowest job: about two and a half minutes on 22 December 2026.
+Most pull requests cannot change the PDF.
+Decided by Thomas, 22 December 2026.
+
+The script compares the changed files with its list `PATHS_THE_PDF_DEPENDS_ON`.
+A skipped test shows as "Skipped" among the pull request's checks, not as passed.
+
+| Changed file | Test on the pull request |
+|---|---|
+| code in the packages `invoice` or `profile`, their invented test data, the tests in `app/src/androidTest` | runs |
+| a font in `app/src/main/assets/fonts` | runs |
+| a Gradle file, such as a library's version in `gradle/libs.versions.toml` | runs |
+| `build.yml` or a script the job uses | runs |
+| the form, the start screen, the database, a screen text | skipped |
+| a document | skipped |
+
+The list can miss a file.
+The run on `main` finds such a break, but only after the merge.
+**When code in `invoice` or `profile` starts to use another package or a new asset, add its path to the list.**
+
+**When it fails:**
+
+- `test_every_listed_path_exists_so_that_a_rename_is_noticed`, in job `apk`: a listed file or folder was moved or deleted. Correct the list.
+- The job `invoice-pdf-needed` itself is red: the invoice PDF test did not run. The log shows git's error. Rerun the job.
+- The invoice PDF test is red on `main` after it was skipped on the pull request: fix the PDF, and add the file that broke it to the list.
+
+**Running it locally:** `python tools/invoice_pdf_affected.py` compares the last commit with the one before it.
+The tests run with `python -m unittest discover -s tools -p "test_*.py"`.
+
 ### Download retry
 
 **A job that fails only because a download failed runs Gradle once more, a minute later** (every job, through `tools/gradle-with-retry.sh`).
@@ -344,7 +379,7 @@ A red unit test or invoice PDF test in another job leaves it at ✅: check the r
 `HTTP 403` means the job lacks `pull-requests: write`.
 `HTTP 404` means the pull request number is wrong.
 If the section looks wrong, delete it from the description by hand: the next run writes a new one.
-A failure of the step "Test the test-build status script" names the broken test.
+A failure of the step "Test the workflow's scripts" names the broken test.
 
 **Running it locally:** the tests run with `python -m unittest discover -s tools -p "test_*.py"`.
 The script itself needs a pull request and a `gh` login.
