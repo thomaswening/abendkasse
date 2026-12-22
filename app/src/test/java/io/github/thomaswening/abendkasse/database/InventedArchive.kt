@@ -19,11 +19,11 @@ import java.time.LocalTime
  */
 
 /** The hourly gig's invoice, `2026-003`, dated 12 October 2026, with the rate it was charged at. */
-internal val STORED_HOURLY_INVOICE = StoredInvoice(HOURLY_GIG_INVOICE, HOURLY_GIG, HOURLY_RATE, venueId = null)
+internal val STORED_HOURLY_INVOICE = StoredInvoice(HOURLY_GIG_INVOICE, HOURLY_GIG, HOURLY_RATE, venueId = null, clientId = null)
 
 /** The invoice of the gig past midnight, `2026-002`, dated 21 September 2026, for a flat fee. */
 internal val STORED_FLAT_INVOICE =
-    StoredInvoice(PAST_MIDNIGHT_GIG_INVOICE, PAST_MIDNIGHT_GIG, Fee.Flat(cents = 25_000), venueId = null)
+    StoredInvoice(PAST_MIDNIGHT_GIG_INVOICE, PAST_MIDNIGHT_GIG, Fee.Flat(cents = 25_000), venueId = null, clientId = null)
 
 /** The invented client as a row of the clients table, not yet stored. */
 internal val INVENTED_CLIENT_ROW = ClientRow(
@@ -48,9 +48,11 @@ internal fun draftOf(eventName: String): DraftContent = DraftContent(
         kind = FeeKind.HOURLY,
         flatText = "",
         rateText = "50,00",
-        isKeepingRate = false,
         prefilledRateCents = 5_000,
         prefilledFlatCents = null,
+        prefilledGigDate = null,
+        prefilledEventName = null,
+        prefilledVenueName = null,
         isTypedBeforeVenue = false,
     ),
     editedItemLine = null,
@@ -63,6 +65,7 @@ internal fun draftOf(eventName: String): DraftContent = DraftContent(
     prefilledEventName = null,
     prefilledStart = null,
     prefilledEnd = null,
+    prefilledClientId = null,
 )
 
 /** An empty database in memory, gone when the test ends. */
@@ -80,3 +83,6 @@ internal fun StoredInvoice.numbered(number: String): StoredInvoice {
 
 /** [this] invoice written for the venue with [venueId]. */
 internal fun StoredInvoice.forVenue(venueId: Long): StoredInvoice = copy(venueId = venueId)
+
+/** [this] invoice written to the client with [clientId]. */
+internal fun StoredInvoice.toClient(clientId: Long): StoredInvoice = copy(clientId = clientId)

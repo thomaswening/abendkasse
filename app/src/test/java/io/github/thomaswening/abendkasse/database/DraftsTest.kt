@@ -139,18 +139,16 @@ class DraftsTest {
 
     private suspend fun eventNames(): List<String> = drafts.listed.first().map { draft -> draft.eventName }
 
-    /** Stores the invented client with a venue called [name] and returns the venue's id. */
-    private suspend fun storeVenue(name: String): Long {
-        val clientId = database.clients().insert(INVENTED_CLIENT_ROW)
-        return database.venues().insert(VenueRow(name = name, city = "Hamburg", clientId = clientId, hourlyRateCents = null))
-    }
+    /** Stores a venue called [name] and returns its id. */
+    private suspend fun storeVenue(name: String): Long = database.venues().insert(VenueRow(name = name, city = "Hamburg"))
 
     /** The invoice of the gig past midnight for a new venue, written in the draft [draftId]. */
     private fun invoiceFrom(draftId: Long?) = InvoiceToIssue(
         invoice = PAST_MIDNIGHT_GIG_INVOICE,
         gig = PAST_MIDNIGHT_GIG,
         fee = Fee.Flat(cents = 25_000),
-        venue = VenueOfInvoice.New("Club Example", "Hamburg", ClientOfVenue.New(PAST_MIDNIGHT_GIG_INVOICE.client)),
+        venue = VenueOfInvoice.New("Club Example", "Hamburg"),
+        client = ClientOfInvoice.New(PAST_MIDNIGHT_GIG_INVOICE.client),
         draftId = draftId,
     )
 }

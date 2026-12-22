@@ -16,7 +16,7 @@ import java.time.LocalDate
 /**
  * An invoice as abendkasse keeps it: what it shows, and the [gig] and [fee] its item line and amount came from
  * ([REQ-030](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-030)).
- * [venueId] links the venue it was written for, or is null once that venue is deleted
+ * [venueId] and [clientId] link the venue it was written for and the client it went to, each null once that one is deleted
  * ([REQ-042](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-042)).
  */
 internal data class StoredInvoice(
@@ -24,33 +24,25 @@ internal data class StoredInvoice(
     val gig: Gig,
     val fee: Fee,
     val venueId: Long?,
+    val clientId: Long?,
 )
 
 /**
  * The venue a new invoice is written for: one abendkasse knows, under its [id][Known.id], or a new one, stored
  * together with the invoice ([REQ-011](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-011)).
- * [keptRateCents] is the hourly rate the performer chose to keep for the venue, or null
- * ([REQ-048](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-048)).
  */
 internal sealed interface VenueOfInvoice {
-    val keptRateCents: Long?
+    data class Known(val id: Long) : VenueOfInvoice
 
-    data class Known(val id: Long, override val keptRateCents: Long? = null) : VenueOfInvoice
-
-    data class New(
-        val name: String,
-        val city: String,
-        val client: ClientOfVenue,
-        override val keptRateCents: Long? = null,
-    ) : VenueOfInvoice
+    data class New(val name: String, val city: String) : VenueOfInvoice
 }
 
-/** The client of a new venue: one abendkasse knows, or a new one, stored with the venue. */
-internal sealed interface ClientOfVenue {
-    data class Known(val id: Long) : ClientOfVenue
+/** The client a new invoice goes to: one abendkasse knows, or a new one, stored together with the invoice. */
+internal sealed interface ClientOfInvoice {
+    data class Known(val id: Long) : ClientOfInvoice
 
     /** [email] is the address invoices go to, or empty ([REQ-023](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-023)). */
-    data class New(val client: Client, val email: String = "") : ClientOfVenue {
+    data class New(val client: Client, val email: String = "") : ClientOfInvoice {
         /** The client as a row of the clients table. */
         val row: ClientRow
             get() = ClientRow(name = client.name, address = client.address.toColumns(), email = email)
@@ -58,7 +50,7 @@ internal sealed interface ClientOfVenue {
 }
 
 /**
- * A new invoice, ready to be issued: what it shows, the [gig] and [fee] it came from, its [venue] and the draft it
+ * A new invoice, ready to be issued: what it shows, the [gig] and [fee] it came from, its [venue], its [client] and the draft it
  * was written in, [draftId], which goes when the invoice is issued
  * ([REQ-051](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-051)).
  */
@@ -67,6 +59,7 @@ internal data class InvoiceToIssue(
     val gig: Gig,
     val fee: Fee,
     val venue: VenueOfInvoice,
+    val client: ClientOfInvoice,
     val draftId: Long? = null,
 )
 
@@ -126,17 +119,18 @@ internal class InvoiceArchive(private val database: AbendkasseDatabase) {
     }
 
     /**
-     * Stores [toIssue] with its venue, its venue's client and the rate kept for the venue, uses up its number and deletes its draft: all or nothing. Refuses the same numbers as the [issue] of a [StoredInvoice].
+     * Stores [toIssue] with its venue and its client, uses up its number and deletes its draft: all or nothing. Refuses the same numbers as the [issue] of a [StoredInvoice].
      */
     suspend fun issue(toIssue: InvoiceToIssue): IssueResult {
         val invoice = toIssue.invoice
         val number = InvoiceNumber.parse(invoice.number) ?: return IssueResult.NotANumber
         if (number.year != invoice.invoiceDate.year) return IssueResult.YearDiffersFromInvoiceDate
-        val row = StoredInvoice(invoice, toIssue.gig, toIssue.fee, venueId = null).toRow(number)
+        val row = StoredInvoice(invoice, toIssue.gig, toIssue.fee, venueId = null, clientId = null).toRow(number)
         val isIssued = database.invoices().issueForVenue(
             number = IssuedNumberRow(number.year, number.sequence),
             invoice = row,
             venue = toIssue.venue,
+            client = toIssue.client,
             draftId = toIssue.draftId,
         )
         return if (isIssued) IssueResult.Issued else IssueResult.NumberAlreadyIssued
@@ -162,6 +156,7 @@ private fun StoredInvoice.toRow(number: InvoiceNumber): InvoiceRow = InvoiceRow(
     invoiceDate = invoice.invoiceDate,
     serviceDate = invoice.serviceDate,
     venueId = venueId,
+    clientId = clientId,
     performer = invoice.performer.toColumns(),
     client = ClientColumns(invoice.client.name, invoice.client.address.toColumns()),
     gig = GigColumns(gig.eventName, gig.venueName, gig.city, gig.date, gig.start, gig.end),
@@ -183,6 +178,7 @@ private fun InvoiceRow.toStoredInvoice(): StoredInvoice = StoredInvoice(
     gig = with(gig) { Gig(eventName, venueName, city, date, start, end) },
     fee = fee.toFee(),
     venueId = venueId,
+    clientId = clientId,
 )
 
 private fun Performer.toColumns(): PerformerColumns = PerformerColumns(
@@ -219,7 +215,10 @@ private fun Fee.toColumns(): FeeColumns = when (this) {
     is Fee.Hourly -> FeeColumns(FeeKind.HOURLY, rateCents)
 }
 
-private fun FeeColumns.toFee(): Fee = when (kind) {
+private fun FeeColumns.toFee(): Fee = kind.feeOf(cents)
+
+/** The fee of this kind over [cents]: the flat fee, or the rate for one hour. */
+internal fun FeeKind.feeOf(cents: Long): Fee = when (this) {
     FeeKind.FLAT -> Fee.Flat(cents)
     FeeKind.HOURLY -> Fee.Hourly(cents)
 }

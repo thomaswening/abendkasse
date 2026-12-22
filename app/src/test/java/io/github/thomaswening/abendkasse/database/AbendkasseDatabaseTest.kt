@@ -108,6 +108,25 @@ private val VERSION_5_ROWS = VERSION_1_ROWS +
          '22:00', NULL, NULL, NULL, NULL, NULL, 'Keller Kultur e. V.', 'Musterweg 1', '28195', 'Bremen',
          'HOURLY', '', '50,00', 0, 5000, NULL, 0, 'GIG', '[]', 'keller@example.org', NULL, NULL, NULL, 0, 0)"""
 
+/**
+ * A draft for the venue as version 6 wrote it, with a rate ticked to be kept, added to [VERSION_1_ROWS]. It never changes
+ * either.
+ */
+private val VERSION_6_ROWS = VERSION_1_ROWS +
+    """INSERT INTO drafts (id, editedAtMillis, venueId, venueName, venueCity, clientId, eventName, gigDate, isGigDatePicked,
+         start, `end`, editedItemLine, editedItemLineBasis, pickedInvoiceDate, typedNumber, client_name, client_street,
+         client_postalCode, client_city, fee_kind, fee_flatText, fee_rateText, fee_isKeepingRate, fee_prefilledRateCents,
+         fee_prefilledFlatCents, fee_isTypedBeforeVenue, part, confirmedNotes, clientEmail, prefilledEventName,
+         prefilledStart, prefilledEnd)
+       VALUES (1, 1797638400000, 1, 'Halle Example', 'Berlin', 1, 'Winter Night', '2026-12-19', 1,
+         '22:00', NULL, NULL, NULL, NULL, NULL, 'Example Events GmbH', 'Beispielweg 5', '50667', 'Köln',
+         'HOURLY', '', '60', 1, 5000, NULL, 0, 'INVOICE', '["LONG_GIG: PT23H"]', 'buchhaltung@example.com',
+         'Winter Night', '22:00', NULL)"""
+
+/** A second client in version 6, with the name and address of the first, added to [VERSION_1_ROWS]. */
+private const val TWIN_OF_CLIENT = """INSERT INTO clients (id, name, email, street, postalCode, city)
+    VALUES (2, 'Example Events GmbH', '', 'Beispielweg 5', '50667', 'Köln')"""
+
 /** The invoice of [VERSION_1_ROWS], as the current version must read it. */
 private val VERSION_1_INVOICE = StoredInvoice(
     invoice = Invoice(
@@ -146,6 +165,7 @@ private val VERSION_1_INVOICE = StoredInvoice(
     ),
     fee = Fee.Hourly(rateCents = 5_000),
     venueId = 1,
+    clientId = 1,
 )
 
 /**
@@ -198,7 +218,7 @@ class AbendkasseDatabaseTest {
 
     /** [REQ-011](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-011), [REQ-041](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-041) */
     @Test
-    fun `a database of version 1 still opens with its venue and client`() = runTest {
+    fun `a database of version 1 still opens with its venue`() = runTest {
         // Arrange
         writeDatabase(version = 1, VERSION_1_ROWS)
         val database = openCurrentVersion()
@@ -207,7 +227,7 @@ class AbendkasseDatabaseTest {
         val venue = database.venues().venue(1)
 
         // Assert
-        assertEquals(VenueRow(id = 1, name = "Halle Example", city = "Berlin", clientId = 1, hourlyRateCents = 5_000), venue)
+        assertEquals(VenueRow(id = 1, name = "Halle Example", city = "Berlin"), venue)
     }
 
     /** [REQ-051](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-051), [REQ-041](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-041) */
@@ -297,6 +317,7 @@ class AbendkasseDatabaseTest {
             clientEmail = "buchhaltung@example.com",
             prefilledEventName = "Winter Night",
             prefilledStart = LocalTime.of(22, 0),
+            prefilledClientId = 1,
         )
         assertEquals(expected, draft)
     }
@@ -334,6 +355,7 @@ class AbendkasseDatabaseTest {
             clientEmail = "buchhaltung@example.com",
             prefilledEventName = "Winter Night",
             prefilledStart = LocalTime.of(22, 0),
+            prefilledClientId = 1,
         )
         assertEquals(expected, draft)
     }
@@ -381,6 +403,103 @@ class AbendkasseDatabaseTest {
 
         // Assert
         assertEquals(VERSION_1_INVOICE, stored)
+    }
+
+    /** [REQ-030](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-030), [REQ-041](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-041), [REQ-011](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-011) */
+    @Test
+    fun `a database of version 6 still opens with its invoice, linked to its venue and its client`() = runTest {
+        // Arrange
+        writeDatabase(version = 6, VERSION_6_ROWS)
+
+        // Act
+        val stored = InvoiceArchive(openCurrentVersion()).invoice(InvoiceNumber(2026, 3))
+
+        // Assert
+        assertEquals(VERSION_1_INVOICE, stored)
+    }
+
+    /** [REQ-011](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-011), [REQ-041](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-041) */
+    @Test
+    fun `a database of version 6 still opens with its venue`() = runTest {
+        // Arrange
+        writeDatabase(version = 6, VERSION_6_ROWS)
+
+        // Act
+        val venues = openCurrentVersion().venues().all()
+
+        // Assert
+        assertEquals(listOf(VenueRow(id = 1, name = "Halle Example", city = "Berlin")), venues)
+    }
+
+    /** [REQ-011](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-011), [REQ-041](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-041) */
+    @Test
+    fun `an invoice of version 6 is linked to the client whose name and address it shows`() = runTest {
+        // Arrange
+        val otherOwner = listOf(
+            "INSERT INTO clients (id, name, email, street, postalCode, city) VALUES (2, 'Nord Booking UG', '', 'Hafenstraße 3', '20457', 'Hamburg')",
+            "UPDATE venues SET clientId = 2",
+        )
+        writeDatabase(version = 6, VERSION_6_ROWS + otherOwner)
+
+        // Act
+        val stored = InvoiceArchive(openCurrentVersion()).invoice(InvoiceNumber(2026, 3))
+
+        // Assert
+        assertEquals(1L, stored?.clientId)
+    }
+
+    /** [REQ-011](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-011), [REQ-041](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-041) */
+    @Test
+    fun `of two equal clients, an invoice of version 6 is linked to its venue's`() = runTest {
+        // Arrange
+        writeDatabase(version = 6, VERSION_6_ROWS + TWIN_OF_CLIENT + "UPDATE venues SET clientId = 2")
+
+        // Act
+        val stored = InvoiceArchive(openCurrentVersion()).invoice(InvoiceNumber(2026, 3))
+
+        // Assert
+        assertEquals(2L, stored?.clientId)
+    }
+
+    /** [REQ-011](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-011), [REQ-041](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-041) */
+    @Test
+    fun `an invoice of version 6 whose client moved is linked to its venue's client`() = runTest {
+        // Arrange
+        writeDatabase(version = 6, VERSION_6_ROWS + "UPDATE clients SET street = 'Umzugsweg 9'")
+
+        // Act
+        val stored = InvoiceArchive(openCurrentVersion()).invoice(InvoiceNumber(2026, 3))
+
+        // Assert
+        assertEquals(VERSION_1_INVOICE, stored)
+    }
+
+    /** [REQ-051](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-051), [REQ-053](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-053), [REQ-041](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-041) */
+    @Test
+    fun `a draft of version 6 opens with its client and its own rate`() = runTest {
+        // Arrange
+        writeDatabase(version = 6, VERSION_6_ROWS)
+
+        // Act
+        val draft = Drafts(openCurrentVersion()).content(1)
+
+        // Assert
+        val template = draftOf("Winter Night")
+        val expected = template.copy(
+            venueId = 1,
+            venueName = "Halle Example",
+            venueCity = "Berlin",
+            clientId = 1,
+            client = ClientColumns("Example Events GmbH", AddressColumns("Beispielweg 5", "50667", "Köln")),
+            fee = template.fee.copy(rateText = "60"),
+            part = FormPart.INVOICE,
+            confirmedNotes = listOf("LONG_GIG: PT23H"),
+            clientEmail = "buchhaltung@example.com",
+            prefilledEventName = "Winter Night",
+            prefilledStart = LocalTime.of(22, 0),
+            prefilledClientId = 1,
+        )
+        assertEquals(expected, draft)
     }
 
     private val openDatabases = mutableListOf<AbendkasseDatabase>()

@@ -11,51 +11,77 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import io.github.thomaswening.abendkasse.R
-import io.github.thomaswening.abendkasse.database.KnownClient
 
 /**
- * The screen that asks for the city of a new [venue] and its client, known or new with name and address
- * ([REQ-011](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-011),
- * [REQ-014](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-014)), for a new client also its email address
- * ([REQ-023](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-023)); for a known one, that address is only shown. [onDone] is its button.
+ * The screen that asks for the details of a new venue, its city and its client, or for those of a new client of a stored
+ * venue ([REQ-011](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-011),
+ * [REQ-014](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-014)). [onDone] is its button.
  */
 @Composable
-internal fun NewVenuePart(fields: FieldContext, venue: VenueChoice.New, knownClients: List<KnownClient>, onDone: () -> Unit) {
+internal fun DetailsPart(fields: FieldContext, remembered: Remembered, onDone: () -> Unit) {
     val state = fields.state
-    val onChange = fields.onChange
-    Text(text = stringResource(R.string.form_new_venue_intro, venue.name.trim()), style = MaterialTheme.typography.bodyMedium)
-    FormTextField(
-        label = R.string.form_venue_city,
-        text = venue.city,
-        onEdit = { text -> onChange(state.afterVenueCityTyped(text)) },
-        error = fields.messageFor(FormField.VENUE_CITY),
-        modifier = fields.placeOf(FormField.VENUE_CITY),
-    )
-    val client = venue.client
-    SuggestionField(
-        label = R.string.form_client,
-        text = client.name,
-        suggestions = state.clientSuggestions(knownClients),
-        onEdit = { text -> onChange(state.afterClientTyped(text, knownClients)) },
-        onPick = { picked -> onChange(state.afterClientPicked(picked)) },
-        supportingText = (client as? ClientChoice.Known)?.let { known ->
-            with(known.client.client.address) { stringResource(R.string.form_client_known, street, postalCode, city) }
-        },
-        suggestionText = { suggestion -> suggestion.client.name },
-        suggestionDetail = { suggestion -> suggestion.client.address.city },
-        error = fields.messageFor(FormField.CLIENT),
-        modifier = fields.placeOf(FormField.CLIENT),
-    )
+    if (state.venue is VenueChoice.New) {
+        NewVenueFields(fields, remembered)
+    } else {
+        Text(stringResource(R.string.form_new_client_intro, state.client.name.trim()), style = MaterialTheme.typography.bodyMedium)
+    }
+    val client = state.client
     if (client is ClientChoice.New && client.name.isNotBlank()) {
         NewClientAddressFields(fields, client)
-    }
-    if (client is ClientChoice.Known) {
-        RecipientLine(state.recipient)
     }
     Button(onClick = onDone, modifier = Modifier.fillMaxWidth()) {
         Text(stringResource(R.string.form_new_venue_done))
     }
 }
+
+/** The city of a new venue and its client, known or new; a known one's address and email are only shown. */
+@Composable
+private fun NewVenueFields(fields: FieldContext, remembered: Remembered) {
+    val state = fields.state
+    Text(text = stringResource(R.string.form_new_venue_intro, state.venue.name.trim()), style = MaterialTheme.typography.bodyMedium)
+    FormTextField(
+        label = R.string.form_venue_city,
+        text = state.venue.city,
+        onEdit = { text -> fields.onChange(state.afterVenueCityTyped(text)) },
+        error = fields.messageFor(FormField.VENUE_CITY),
+        modifier = fields.placeOf(FormField.VENUE_CITY),
+    )
+    val isKnownClient = state.client is ClientChoice.Known
+    ClientSuggestionField(fields, remembered, supportingText = if (isKnownClient) addressText(state.client) else null)
+    if (isKnownClient) RecipientLine(state.recipient)
+}
+
+/**
+ * The client field. Tapping it lists the known clients, those already invoiced for the venue first; typing narrows the
+ * list ([REQ-014](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-014)).
+ */
+@Composable
+internal fun ClientSuggestionField(
+    fields: FieldContext,
+    remembered: Remembered,
+    supportingText: String?,
+    onNext: (() -> Unit)? = null,
+) {
+    val state = fields.state
+    SuggestionField(
+        label = R.string.form_client,
+        text = state.client.name,
+        suggestions = state.clientSuggestions(remembered),
+        onEdit = { text -> fields.onChange(state.afterClientTyped(text, remembered)) },
+        onPick = { picked -> fields.onChange(state.afterClientPicked(picked, remembered)) },
+        supportingText = supportingText,
+        suggestionText = { suggestion -> suggestion.client.name },
+        suggestionDetail = { suggestion -> suggestion.client.address.city },
+        error = fields.messageFor(FormField.CLIENT),
+        modifier = fields.placeOf(FormField.CLIENT),
+        onNext = onNext,
+    )
+}
+
+/** `Beispielweg 5, 50667 Köln`. */
+@Composable
+internal fun addressText(choice: ClientChoice): String =
+    with(choice.client.address) { stringResource(R.string.form_client_known, street, postalCode, city) }
 
 @Composable
 private fun NewClientAddressFields(fields: FieldContext, client: ClientChoice.New) {

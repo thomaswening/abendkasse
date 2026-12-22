@@ -47,7 +47,7 @@ Available in desktop Chrome and Edge, not in Firefox, Safari or on phones.
 It governs how personal data, such as a name, an address or an IP address, may be stored and used.
 Example: a performer keeping a private client's address for an invoice may do so, because the law requires keeping invoices.
 
-<a id="gig-data"></a>**gig data** *(project)*: what changes from one invoice to the next: venue, event name, date, start and end time, fee.
+<a id="gig-data"></a>**gig data** *(project)*: what changes from one invoice to the next: venue, client, event name, date, start and end time, fee.
 
 - See also: [profile](#profile)
 - Defined in: [requirements.md](requirements.md#gig-data)
@@ -143,7 +143,7 @@ Example: a DJ with €8,000 a year from gigs and no other self-employed income.
 <a id="ustg"></a>**UStG** (*Umsatzsteuergesetz*), **UStDV** (*Umsatzsteuer-Durchführungsverordnung*) *(domain)*: the German VAT act and its implementing ordinance. §14 UStG lists what an invoice must contain, §14b how long it is kept, §19 the [small-business rule](#small-business-rule). §34a UStDV lists the shorter set of details for a small business's invoice.
 
 <a id="venue"></a>**venue** *(project)*: where the gig took place, with a city.
-Belongs to one [client](#client).
+It has no [client](#client) of its own: each invoice says who pays.
 Example: "Club Example, Hamburg".
 
 - Not to be confused with: [client](#client)

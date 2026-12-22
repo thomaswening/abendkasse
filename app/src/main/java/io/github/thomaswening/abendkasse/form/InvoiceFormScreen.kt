@@ -37,8 +37,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import io.github.thomaswening.abendkasse.R
 import io.github.thomaswening.abendkasse.database.FormPart
-import io.github.thomaswening.abendkasse.database.KnownClient
-import io.github.thomaswening.abendkasse.database.KnownVenue
 import io.github.thomaswening.abendkasse.invoice.IssuedNumbers
 import java.time.LocalDate
 
@@ -46,9 +44,9 @@ private val SCREEN_PADDING = 24.dp
 
 /**
  * The invoice form: part 1 with the [gig data](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#gig-data),
- * a screen for the city and client of a new venue, and part 2 with the invoice, whichever [state] is at
+ * a screen for the details of a new venue or client, and part 2 with the invoice, whichever [state] is at
  * ([REQ-014](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-014)).
- * [knownVenues] and [knownClients] are offered to pick from; [issuedNumbers] propose and check the number. Every
+ * [remembered] holds what is offered to pick from and suggested; [issuedNumbers] propose and check the number. Every
  * change goes to [onChange]. Back leads to part 1, and from there calls [onBack] without a question, because every entry
  * is kept as a draft ([REQ-051](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-051)).
  * [title] names the screen; [onDelete] deletes the draft, or is null while there is none
@@ -60,8 +58,7 @@ private val SCREEN_PADDING = 24.dp
 @Composable
 internal fun InvoiceFormScreen(
     state: InvoiceFormState,
-    knownVenues: List<KnownVenue>,
-    knownClients: List<KnownClient>,
+    remembered: Remembered,
     issuedNumbers: IssuedNumbers,
     today: LocalDate,
     onChange: (InvoiceFormState) -> Unit,
@@ -80,7 +77,7 @@ internal fun InvoiceFormScreen(
         state = state,
         problems = state.shownProblems(issuedNumbers, today),
         notes = state.notes(today),
-        needsVenueDetails = state.needsVenueDetails(issuedNumbers, today),
+        needsDetails = state.needsDetails(issuedNumbers, today),
         issuedNumbers = issuedNumbers,
         requesters = requesters,
         onChange = onChange,
@@ -99,11 +96,11 @@ internal fun InvoiceFormScreen(
         val checked = state.afterGenerateTapped()
         val problems = state.problems(issuedNumbers, today)
         // A field in sight comes first, so that the performer is not sent to part 1 and back.
-        val problem = problems.keys.firstOrNull { field -> field.part == state.part } ?: problems.keys.firstOrNull()
+        val problem = problems.keys.firstOrNull { field -> state.partOf(field) == state.part } ?: problems.keys.firstOrNull()
         when {
             problem != null -> {
                 fieldToShow = problem
-                onChange(checked.at(problem.part))
+                onChange(checked.at(state.partOf(problem)))
             }
             checked.unconfirmedNotes(today).isNotEmpty() -> {
                 onChange(checked)
@@ -114,7 +111,7 @@ internal fun InvoiceFormScreen(
     }
     BackHandler(onBack = goBack)
     LaunchedEffect(fieldToShow, state.part) {
-        val field = fieldToShow?.takeIf { shown -> shown.part == state.part } ?: return@LaunchedEffect
+        val field = fieldToShow?.takeIf { shown -> state.partOf(shown) == state.part } ?: return@LaunchedEffect
         // A part just opened has no positions to scroll to before its first frame.
         withFrameNanos {}
         requesters.of(field).bringIntoView()
@@ -132,14 +129,14 @@ internal fun InvoiceFormScreen(
                 isAskingAboutNotes = false
                 asked.firstOrNull()?.let { field ->
                     fieldToShow = field
-                    onChange(state.at(field.part))
+                    onChange(state.at(state.partOf(field)))
                 }
             },
         )
     }
     Scaffold(
         modifier = modifier.imePadding(),
-        topBar = { FormBar(if (state.part == FormPart.NEW_VENUE) R.string.form_new_venue_title else title, goBack, onDelete) },
+        topBar = { FormBar(if (state.part == FormPart.NEW_VENUE) detailsTitle(state.venue) else title, goBack, onDelete) },
         snackbarHost = { SnackbarHost(snackbarHostState) },
     ) { contentPadding ->
         // Each part starts at its top, wherever the one before was scrolled to.
@@ -156,14 +153,13 @@ internal fun InvoiceFormScreen(
                         PartHeading(R.string.form_part_gig)
                         GigPart(
                             fields = fields,
-                            knownVenues = knownVenues,
-                            onOpenNewVenue = { onChange(state.afterNewVenueOpened()) },
+                            remembered = remembered,
+                            onOpenDetails = { onChange(state.afterDetailsOpened()) },
                             onNext = { showStep(state.afterNextTapped(issuedNumbers, today)) },
                         )
                     }
-                    FormPart.NEW_VENUE -> (state.venue as? VenueChoice.New)?.let { venue ->
-                        NewVenuePart(fields, venue, knownClients, onDone = { showStep(state.afterNewVenueDone(issuedNumbers, today)) })
-                    }
+                    FormPart.NEW_VENUE ->
+                        DetailsPart(fields, remembered, onDone = { showStep(state.afterDetailsDone(issuedNumbers, today)) })
                     FormPart.INVOICE -> {
                         PartHeading(R.string.form_part_invoice)
                         InvoicePart(fields, onGenerate = generate)
@@ -173,6 +169,10 @@ internal fun InvoiceFormScreen(
         }
     }
 }
+
+@StringRes
+private fun detailsTitle(venue: VenueChoice): Int =
+    if (venue is VenueChoice.New) R.string.form_new_venue_title else R.string.form_new_client_title
 
 /** `1 von 2: Auftritt`, so that the performer knows how much is left. */
 @Composable

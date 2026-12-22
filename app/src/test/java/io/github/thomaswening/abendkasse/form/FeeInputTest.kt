@@ -4,6 +4,11 @@ import io.github.thomaswening.abendkasse.invoice.Fee
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
+import java.time.LocalDate
+
+private val SOURCE = FeeSource(LocalDate.of(2026, 9, 5), "Example Night")
+private val FLAT_FEE_OF_250 = FeeSuggestion(Fee.Flat(cents = 25_000), SOURCE)
+private val RATE_OF_50 = FeeSuggestion(Fee.Hourly(rateCents = 5_000), SOURCE)
 
 /** Tests of the fee as the form holds it ([REQ-048](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-048)). */
 class FeeInputTest {
@@ -20,45 +25,34 @@ class FeeInputTest {
         assertEquals("300", back.shownText)
     }
 
-    /** [REQ-048](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-048) */
-    @Test
-    fun `a venue with an hourly rate pre-fills the rate`() {
-        // Act
-        val fee = FeeInput().forVenue(rateCents = 5_000, lastFlatCents = null)
-
-        // Assert
-        assertEquals(FeeInput(kind = FeeKind.HOURLY, rateText = "50,00", prefilledRateCents = 5_000), fee)
-    }
-
-    /** [REQ-015](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-015) */
-    @Test
-    fun `a venue without a rate pre-fills the flat fee of its last invoice`() {
-        // Act
-        val fee = FeeInput().forVenue(rateCents = null, lastFlatCents = 25_000)
-
-        // Assert
-        assertEquals(FeeInput(kind = FeeKind.FLAT, flatText = "250,00", prefilledFlatCents = 25_000), fee)
-    }
-
     /** [REQ-015](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-015), [REQ-048](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-048) */
     @Test
-    fun `the venue's rate goes before its last flat fee`() {
+    fun `a suggested hourly rate is filled in with its kind`() {
         // Act
-        val fee = FeeInput().forVenue(rateCents = 5_000, lastFlatCents = 25_000)
+        val fee = FeeInput().withSuggestion(RATE_OF_50)
 
         // Assert
-        assertEquals(FeeKind.HOURLY, fee.kind)
-        assertEquals("", fee.flatText)
+        assertEquals(FeeInput(kind = FeeKind.HOURLY, rateText = "50,00", suggestion = RATE_OF_50), fee)
     }
 
     /** [REQ-015](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-015) */
     @Test
-    fun `a typed flat fee stays for a venue with an hourly rate`() {
+    fun `a suggested flat fee is filled in with its kind`() {
+        // Act
+        val fee = FeeInput().withSuggestion(FLAT_FEE_OF_250)
+
+        // Assert
+        assertEquals(FeeInput(kind = FeeKind.FLAT, flatText = "250,00", suggestion = FLAT_FEE_OF_250), fee)
+    }
+
+    /** [REQ-015](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-015) */
+    @Test
+    fun `a typed flat fee stays when an hourly rate is suggested`() {
         // Arrange
         val typed = FeeInput().afterTyped("300")
 
         // Act
-        val fee = typed.forVenue(rateCents = 5_000, lastFlatCents = null)
+        val fee = typed.withSuggestion(RATE_OF_50)
 
         // Assert
         assertEquals(FeeKind.FLAT, fee.kind)
@@ -72,7 +66,7 @@ class FeeInputTest {
         val typed = FeeInput().afterTyped("300 EUR")
 
         // Act
-        val fee = typed.forVenue(rateCents = null, lastFlatCents = 25_000)
+        val fee = typed.withSuggestion(FLAT_FEE_OF_250)
 
         // Assert
         assertEquals("300 EUR", fee.shownText)
@@ -80,92 +74,135 @@ class FeeInputTest {
 
     /** [REQ-015](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-015) */
     @Test
-    fun `a pre-filled fee follows the next venue`() {
+    fun `a suggested fee gives way to the next suggestion`() {
         // Arrange
-        val prefilled = FeeInput().forVenue(rateCents = null, lastFlatCents = 25_000)
+        val suggested = FeeInput().withSuggestion(FLAT_FEE_OF_250)
 
         // Act
-        val fee = prefilled.forVenue(rateCents = null, lastFlatCents = 40_000)
+        val fee = suggested.withSuggestion(RATE_OF_50)
 
         // Assert
-        assertEquals("400,00", fee.shownText)
+        assertEquals(FeeInput().withSuggestion(RATE_OF_50), fee)
     }
 
     /** [REQ-015](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-015) */
     @Test
-    fun `a pre-filled fee is emptied for a venue that proposes none`() {
+    fun `a suggested fee is emptied when nothing is suggested any more`() {
         // Arrange
-        val prefilled = FeeInput().forVenue(rateCents = 5_000, lastFlatCents = null)
+        val suggested = FeeInput().withSuggestion(RATE_OF_50)
 
         // Act
-        val fee = prefilled.forVenue(rateCents = null, lastFlatCents = null)
+        val fee = suggested.withSuggestion(null)
 
         // Assert
         assertEquals(FeeInput(), fee)
     }
 
-    /** [REQ-015](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-015) */
+    /** [REQ-048](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-048) */
     @Test
-    fun `a fee typed before the venue differs from the last flat fee`() {
+    fun `the hourly rate chosen before any suggestion stays chosen`() {
         // Arrange
-        val typed = FeeInput().afterTyped("300")
+        val chosen = FeeInput().afterKindChosen(FeeKind.HOURLY)
 
         // Act
-        val proposal = typed.forVenue(rateCents = null, lastFlatCents = 25_000).differingProposal
+        val fee = chosen.withSuggestion(null)
 
         // Assert
-        assertEquals(Fee.Flat(cents = 25_000), proposal)
+        assertEquals(FeeKind.HOURLY, fee.kind)
+    }
+
+    /** [REQ-015](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-015) */
+    @Test
+    fun `a suggested fee says which gig it comes from`() {
+        // Act
+        val fee = FeeInput().withSuggestion(FLAT_FEE_OF_250)
+
+        // Assert
+        assertEquals(FLAT_FEE_OF_250.source, fee.shownSource)
+    }
+
+    /** [REQ-015](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-015) */
+    @Test
+    fun `a fee changed by the performer comes from no gig`() {
+        // Act
+        val fee = FeeInput().withSuggestion(FLAT_FEE_OF_250).afterTyped("300")
+
+        // Assert
+        assertNull(fee.shownSource)
     }
 
     /** [REQ-015](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-015), [REQ-048](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-048) */
     @Test
-    fun `a fee typed before the venue differs from the venue's rate`() {
-        // Arrange
-        val typed = FeeInput().afterTyped("300")
-
+    fun `the other kind of fee comes from no gig`() {
         // Act
-        val proposal = typed.forVenue(rateCents = 5_000, lastFlatCents = null).differingProposal
+        val fee = FeeInput().withSuggestion(FLAT_FEE_OF_250).afterKindChosen(FeeKind.HOURLY)
 
         // Assert
-        assertEquals(Fee.Hourly(rateCents = 5_000), proposal)
+        assertNull(fee.shownSource)
     }
 
     /** [REQ-015](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-015) */
     @Test
-    fun `a fee typed before the venue that is the last flat fee differs from nothing`() {
+    fun `a fee typed before the suggestion differs from a flat fee`() {
+        // Arrange
+        val typed = FeeInput().afterTyped("300")
+
+        // Act
+        val differing = typed.withSuggestion(FLAT_FEE_OF_250).differingSuggestion
+
+        // Assert
+        assertEquals(FLAT_FEE_OF_250, differing)
+    }
+
+    /** [REQ-015](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-015), [REQ-048](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-048) */
+    @Test
+    fun `a fee typed before the suggestion differs from an hourly rate`() {
+        // Arrange
+        val typed = FeeInput().afterTyped("300")
+
+        // Act
+        val differing = typed.withSuggestion(RATE_OF_50).differingSuggestion
+
+        // Assert
+        assertEquals(RATE_OF_50, differing)
+    }
+
+    /** [REQ-015](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-015) */
+    @Test
+    fun `a fee typed before the suggestion that is the same differs from nothing`() {
         // Arrange
         val typed = FeeInput().afterTyped("250")
 
         // Act
-        val proposal = typed.forVenue(rateCents = null, lastFlatCents = 25_000).differingProposal
+        val differing = typed.withSuggestion(FLAT_FEE_OF_250).differingSuggestion
 
         // Assert
-        assertNull(proposal)
+        assertNull(differing)
     }
 
     /** [REQ-015](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-015) */
     @Test
     fun `typing the fee again settles the difference`() {
         // Arrange
-        val typed = FeeInput().afterTyped("300").forVenue(rateCents = null, lastFlatCents = 25_000)
+        val typed = FeeInput().afterTyped("300").withSuggestion(FLAT_FEE_OF_250)
 
         // Act
-        val proposal = typed.afterTyped("310").differingProposal
+        val differing = typed.afterTyped("310").differingSuggestion
 
         // Assert
-        assertNull(proposal)
+        assertNull(differing)
     }
 
     /** [REQ-015](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-015) */
     @Test
-    fun `a pre-filled fee changed afterwards differs from nothing`() {
+    fun `a suggested fee changed afterwards differs from nothing`() {
         // Arrange
-        val prefilled = FeeInput().forVenue(rateCents = null, lastFlatCents = 25_000)
+        val suggested = FeeInput().withSuggestion(FLAT_FEE_OF_250)
 
         // Act
-        val proposal = prefilled.afterTyped("300").differingProposal
+        val differing = suggested.afterTyped("300").differingSuggestion
 
         // Assert
-        assertNull(proposal)
+        assertNull(differing)
     }
 }

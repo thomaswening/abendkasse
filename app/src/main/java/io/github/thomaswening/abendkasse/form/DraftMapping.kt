@@ -5,8 +5,9 @@ import io.github.thomaswening.abendkasse.database.ClientColumns
 import io.github.thomaswening.abendkasse.database.DraftContent
 import io.github.thomaswening.abendkasse.database.DraftFeeColumns
 import io.github.thomaswening.abendkasse.database.FormPart
-import io.github.thomaswening.abendkasse.database.KnownClient
 import io.github.thomaswening.abendkasse.database.KnownVenue
+import io.github.thomaswening.abendkasse.database.feeOf
+import io.github.thomaswening.abendkasse.invoice.Fee
 import io.github.thomaswening.abendkasse.invoice.ItemLineTemplate
 import java.time.LocalDate
 import io.github.thomaswening.abendkasse.database.FeeKind as StoredFeeKind
@@ -14,100 +15,107 @@ import io.github.thomaswening.abendkasse.database.FeeKind as StoredFeeKind
 /**
  * Every entry of this form as the draft keeps it
  * ([REQ-051](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-051)).
- * A known venue goes by its id, with a copy of its last details for when it is deleted. The invoice date and the
+ * A known venue and a known client go by their ids, with a copy of their last details for when they are deleted. The invoice date and the
  * number are kept only if the performer changed them
  * ([REQ-053](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-053)).
  */
 internal fun InvoiceFormState.toDraftContent(): DraftContent {
     val editedLine = itemLineChoice as? ItemLineChoice.Edited
     return DraftContent(
-        venueId = (venue as? VenueChoice.Known)?.venue?.id,
+        venueId = venue.id,
         venueName = venue.name,
         venueCity = venue.city,
-        clientId = venue.knownClient?.id,
-        client = venue.clientColumns(),
+        clientId = client.id,
+        client = client.columns(),
         eventName = eventName,
         gigDate = gigDate,
         isGigDatePicked = isGigDatePicked,
         start = start,
         end = end,
-        fee = DraftFeeColumns(
-            kind = when (fee.kind) {
-                FeeKind.FLAT -> StoredFeeKind.FLAT
-                FeeKind.HOURLY -> StoredFeeKind.HOURLY
-            },
-            flatText = fee.flatText,
-            rateText = fee.rateText,
-            isKeepingRate = fee.isKeepingRate,
-            prefilledRateCents = fee.prefilledRateCents,
-            prefilledFlatCents = fee.prefilledFlatCents,
-            isTypedBeforeVenue = fee.isTypedBeforeVenue,
-        ),
+        fee = fee.columns(),
         editedItemLine = editedLine?.text,
         editedItemLineBasis = editedLine?.basis,
         pickedInvoiceDate = invoiceDate.takeIf { isInvoiceDatePicked },
         typedNumber = typedNumber,
         part = part,
         confirmedNotes = confirmedNotes.sorted(),
-        clientEmail = venue.clientEmail,
-        prefilledEventName = prefilledGig.eventName,
-        prefilledStart = prefilledGig.start,
-        prefilledEnd = prefilledGig.end,
+        clientEmail = client.email,
+        prefilledEventName = prefilled.eventName,
+        prefilledStart = prefilled.start,
+        prefilledEnd = prefilled.end,
+        prefilledClientId = prefilled.clientId,
     )
 }
 
 /**
  * The form this draft was left in, opened on [today] with the profile's [template]
  * ([REQ-053](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-053)).
- * A venue or client in [knownVenues] and [knownClients] shows its present details; one deleted meanwhile, the last
- * details the draft kept. An invoice date the performer never changed is [today]. The form opens at the part where it
- * was left ([REQ-052](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-052)).
+ * A venue or client in [remembered] shows its present details; one deleted meanwhile, the last details the draft kept.
+ * The client and the fee stay the ones chosen in the draft, whatever was invoiced meanwhile. An invoice date the
+ * performer never changed is [today]. The form opens at the part where it was left ([REQ-052](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-052)).
  */
-internal fun DraftContent.toForm(
-    template: ItemLineTemplate,
-    knownVenues: List<KnownVenue>,
-    knownClients: List<KnownClient>,
-    today: LocalDate,
-): InvoiceFormState {
-    val venue = venueChoice(knownVenues, knownClients)
+internal fun DraftContent.toForm(template: ItemLineTemplate, remembered: Remembered, today: LocalDate): InvoiceFormState {
+    val venue = venueChoice(remembered)
+    val client = clientChoice(remembered)
     return InvoiceFormState(
         template = template,
         gigDate = gigDate,
         invoiceDate = pickedInvoiceDate ?: today,
         venue = venue,
+        client = client,
         eventName = eventName,
         start = start,
         end = end,
         itemLineChoice = itemLineChoice(),
-        fee = FeeInput(
-            kind = when (fee.kind) {
-                StoredFeeKind.FLAT -> FeeKind.FLAT
-                StoredFeeKind.HOURLY -> FeeKind.HOURLY
-            },
-            flatText = fee.flatText,
-            rateText = fee.rateText,
-            isKeepingRate = fee.isKeepingRate,
-            prefilledRateCents = fee.prefilledRateCents,
-            prefilledFlatCents = fee.prefilledFlatCents,
-            isTypedBeforeVenue = fee.isTypedBeforeVenue,
-        ),
+        fee = fee.input(),
         typedNumber = typedNumber,
         isGigDatePicked = isGigDatePicked,
         isInvoiceDatePicked = pickedInvoiceDate != null,
-        // A new venue stored meanwhile has nothing left to ask for on its own screen.
-        part = if (part == FormPart.NEW_VENUE && venue is VenueChoice.Known) FormPart.GIG else part,
+        // A new venue and client stored meanwhile have nothing left to ask for on a screen of their own.
+        part = if (part == FormPart.NEW_VENUE && venue is VenueChoice.Known && client is ClientChoice.Known) FormPart.GIG else part,
         confirmedNotes = confirmedNotes.toSet(),
-        prefilledGig = PrefilledGig(prefilledEventName, prefilledStart, prefilledEnd),
+        prefilled = PrefilledFromVenue(prefilledEventName, prefilledStart, prefilledEnd, prefilledClientId),
     )
 }
 
+private fun FeeInput.columns(): DraftFeeColumns {
+    val source = suggestion?.source
+    return DraftFeeColumns(
+        kind = when (kind) {
+            FeeKind.FLAT -> StoredFeeKind.FLAT
+            FeeKind.HOURLY -> StoredFeeKind.HOURLY
+        },
+        flatText = flatText,
+        rateText = rateText,
+        prefilledRateCents = (suggestion?.fee as? Fee.Hourly)?.rateCents,
+        prefilledFlatCents = (suggestion?.fee as? Fee.Flat)?.cents,
+        prefilledGigDate = source?.gigDate,
+        prefilledEventName = source?.eventName,
+        prefilledVenueName = source?.otherVenueName,
+        isTypedBeforeVenue = isTypedBeforeSuggestion,
+    )
+}
+
+private fun DraftFeeColumns.input(): FeeInput = FeeInput(
+    kind = when (kind) {
+        StoredFeeKind.FLAT -> FeeKind.FLAT
+        StoredFeeKind.HOURLY -> FeeKind.HOURLY
+    },
+    flatText = flatText,
+    rateText = rateText,
+    suggestion = suggestion(),
+    isTypedBeforeSuggestion = isTypedBeforeVenue,
+)
+
+private fun DraftFeeColumns.suggestion(): FeeSuggestion? {
+    val fee = prefilledRateCents?.let(StoredFeeKind.HOURLY::feeOf) ?: prefilledFlatCents?.let(StoredFeeKind.FLAT::feeOf) ?: return null
+    return FeeSuggestion(fee, prefilledGigDate?.let { date -> FeeSource(date, prefilledEventName.orEmpty(), prefilledVenueName) })
+}
+
 /** The client's name and address as typed, or the last details of a known client. */
-private fun VenueChoice.clientColumns(): ClientColumns {
-    knownClient?.client?.let { known ->
-        return ClientColumns(known.name, with(known.address) { AddressColumns(street, postalCode, city) })
-    }
-    val typed = (this as? VenueChoice.New)?.client as? ClientChoice.New ?: ClientChoice.New()
-    return ClientColumns(typed.name, AddressColumns(typed.street, typed.postalCode, typed.city))
+private fun ClientChoice.columns(): ClientColumns = when (this) {
+    is ClientChoice.Known -> with(client) { ClientColumns(name, with(address) { AddressColumns(street, postalCode, city) }) }
+    is ClientChoice.New -> ClientColumns(name, AddressColumns(street, postalCode, city))
 }
 
 private fun DraftContent.itemLineChoice(): ItemLineChoice {
@@ -115,29 +123,21 @@ private fun DraftContent.itemLineChoice(): ItemLineChoice {
     return ItemLineChoice.Edited(text, basis = editedItemLineBasis.orEmpty())
 }
 
-private fun DraftContent.venueChoice(knownVenues: List<KnownVenue>, knownClients: List<KnownClient>): VenueChoice {
-    knownVenues.firstOrNull { known -> known.id == venueId }?.let { known -> return VenueChoice.Known(known) }
-    val newVenue = VenueChoice.New(venueName, venueCity, clientChoice(knownClients))
-    return newVenue.storedMeanwhile(knownVenues)?.let(VenueChoice::Known) ?: newVenue
-}
-
-private fun DraftContent.clientChoice(knownClients: List<KnownClient>): ClientChoice {
-    knownClients.firstOrNull { known -> known.id == clientId }?.let { known -> return ClientChoice.Known(known) }
-    val typed = with(client) { ClientChoice.New(name, address.street, address.postalCode, address.city, clientEmail) }
-    val stored = knownClients.firstOrNull { known -> known.client == typed.trimmed() }
-    return stored?.let(ClientChoice::Known) ?: typed
+private fun DraftContent.venueChoice(remembered: Remembered): VenueChoice {
+    val known = remembered.venues.firstOrNull { known -> known.id == venueId } ?: remembered.venues.firstOrNull(::isStoredMeanwhile)
+    return known?.let(VenueChoice::Known) ?: VenueChoice.New(venueName, venueCity)
 }
 
 /**
- * The venue of [knownVenues] that is this new one, stored by another invoice while the draft waited: the same name,
- * city and client. Without it, two drafts for the first weekend at a new venue would store the venue twice.
+ * Whether [known] is the new venue of this draft, stored by another invoice while the draft waited: the same name and
+ * city. Without it, two drafts for the first weekend at a new venue would store the venue twice.
  */
-private fun VenueChoice.New.storedMeanwhile(knownVenues: List<KnownVenue>): KnownVenue? {
-    val ownClient = when (val chosen = client) {
-        is ClientChoice.Known -> chosen.client.client
-        is ClientChoice.New -> chosen.trimmed()
-    }
-    return knownVenues.firstOrNull { known ->
-        known.name == name.trim() && known.city == city.trim() && known.client.client == ownClient
-    }
+private fun DraftContent.isStoredMeanwhile(known: KnownVenue): Boolean =
+    known.name == venueName.trim() && known.city == venueCity.trim()
+
+private fun DraftContent.clientChoice(remembered: Remembered): ClientChoice {
+    remembered.client(clientId)?.let { known -> return ClientChoice.Known(known) }
+    val typed = with(client) { ClientChoice.New(name, address.street, address.postalCode, address.city, clientEmail) }
+    val stored = remembered.clients.firstOrNull { known -> known.client == typed.client }
+    return stored?.let(ClientChoice::Known) ?: typed
 }

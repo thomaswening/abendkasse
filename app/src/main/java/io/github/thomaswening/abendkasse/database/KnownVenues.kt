@@ -1,7 +1,9 @@
 package io.github.thomaswening.abendkasse.database
 
 import io.github.thomaswening.abendkasse.invoice.Client
+import io.github.thomaswening.abendkasse.invoice.Fee
 import io.github.thomaswening.abendkasse.invoice.PostalAddress
+import java.time.LocalDate
 import java.time.LocalTime
 
 /**
@@ -11,67 +13,48 @@ import java.time.LocalTime
 internal data class KnownClient(val id: Long, val client: Client, val email: String = "")
 
 /**
- * What a venue's last invoice proposes for the next one: its event name, its times and its flat fee
- * ([REQ-015](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-015)). A value that is not to be
- * proposed is null, such as the fee of an invoice charged by the hour: the performer chose not to keep that rate.
- * Decided by Thomas, 22 December 2026.
- */
-internal data class LastInvoice(
-    val eventName: String? = null,
-    val start: LocalTime? = null,
-    val end: LocalTime? = null,
-    val flatFeeCents: Long? = null,
-)
-
-/**
  * A [venue](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#venue) abendkasse remembers,
- * under its [id], with the [client] it belongs to
- * ([REQ-011](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-011)) and the hourly rate
- * it keeps, if any ([REQ-048](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-048)).
- * [lastInvoice] is null for a venue without an invoice.
+ * under its [id] ([REQ-011](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-011)).
  */
-internal data class KnownVenue(
-    val id: Long,
-    val name: String,
-    val city: String,
-    val client: KnownClient,
-    val hourlyRateCents: Long? = null,
-    val lastInvoice: LastInvoice? = null,
+internal data class KnownVenue(val id: Long, val name: String, val city: String)
+
+/**
+ * What the invoice form can suggest from one issued invoice
+ * ([REQ-015](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-015)). [venueId] and [clientId] are null once the
+ * venue or the client is deleted. [venueName] is the name the invoice shows.
+ */
+internal data class PastInvoice(
+    val venueId: Long?,
+    val clientId: Long?,
+    val venueName: String,
+    val eventName: String,
+    val gigDate: LocalDate,
+    val start: LocalTime,
+    val end: LocalTime,
+    val fee: Fee,
 )
 
 /**
- * The venues and clients the invoice form offers to pick from
+ * The venues and clients the invoice form offers to pick from, and the past invoices it suggests values from
  * ([REQ-011](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-011),
- * [REQ-014](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-014)).
+ * [REQ-014](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-014),
+ * [REQ-015](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-015)).
  */
 internal class KnownVenues(private val database: AbendkasseDatabase) {
 
-    /**
-     * Every venue with its client and its last invoice, the most recently invoiced first. The last invoice is the one
-     * with the highest number. Decided by Thomas, 22 December 2026.
-     */
-    suspend fun mostRecentFirst(): List<KnownVenue> {
-        val clients = clients().associateBy { client -> client.id }
-        // In the order of their numbers, so that a venue's last invoice replaces its earlier ones.
-        val lastInvoices = database.invoices().proposalsByNumber().associateBy { invoice -> invoice.venueId }
-        return database.venues().mostRecentFirst().map { venue ->
-            KnownVenue(
-                id = venue.id,
-                name = venue.name,
-                city = venue.city,
-                client = clients.getValue(venue.clientId),
-                hourlyRateCents = venue.hourlyRateCents,
-                lastInvoice = lastInvoices[venue.id]?.toLastInvoice(),
-            )
-        }
-    }
+    /** Every venue, the most recently invoiced first. */
+    suspend fun mostRecentFirst(): List<KnownVenue> =
+        database.venues().mostRecentFirst().map { row -> KnownVenue(row.id, row.name, row.city) }
 
     /** Every client, in the order of their names. */
     suspend fun clients(): List<KnownClient> = database.clients().byName().map { row -> row.toKnownClient() }
+
+    /** Every invoice issued, the highest number first, which is the last one. Decided by Thomas, 22 December 2026. */
+    suspend fun pastInvoices(): List<PastInvoice> = database.invoices().pastInvoices().map { row -> row.toPastInvoice() }
 }
 
 private fun ClientRow.toKnownClient(): KnownClient =
     KnownClient(id, Client(name, PostalAddress(address.street, address.postalCode, address.city)), email)
 
-private fun InvoiceProposalRow.toLastInvoice(): LastInvoice =
-    LastInvoice(eventName, gigStart, gigEnd, flatFeeCents = feeCents.takeIf { feeKind == FeeKind.FLAT })
+private fun PastInvoiceRow.toPastInvoice(): PastInvoice =
+    PastInvoice(venueId, clientId, venueName, eventName, gigDate, gigStart, gigEnd, feeKind.feeOf(feeCents))

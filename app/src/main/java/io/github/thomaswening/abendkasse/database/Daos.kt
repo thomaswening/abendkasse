@@ -123,32 +123,31 @@ internal interface InvoiceDao {
     @Query("DELETE FROM drafts WHERE id = :id")
     suspend fun deleteDraft(id: Long)
 
-    /** Keeps [rateCents] as the hourly rate of the venue with [venueId] ([REQ-048](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-048)). */
-    @Query("UPDATE venues SET hourlyRateCents = :rateCents WHERE id = :venueId")
-    suspend fun keepRate(venueId: Long, rateCents: Long)
-
     /**
-     * Stores the new venue and client of [venue], or keeps the rate of a known one, then uses up [number] and stores
-     * [invoice] for that venue and deletes the draft [draftId] it was written in, if any
+     * Uses up [number] and stores [invoice] for [venue] and [client], each stored first if it is new, and deletes the
+     * draft [draftId] it was written in, if any
      * ([REQ-051](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-051)): all or nothing. Returns false, and stores nothing, if the number was issued before
      * ([REQ-012](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-012)).
      */
     @Transaction
-    suspend fun issueForVenue(number: IssuedNumberRow, invoice: InvoiceRow, venue: VenueOfInvoice, draftId: Long?): Boolean {
+    suspend fun issueForVenue(
+        number: IssuedNumberRow,
+        invoice: InvoiceRow,
+        venue: VenueOfInvoice,
+        client: ClientOfInvoice,
+        draftId: Long?,
+    ): Boolean {
         if (isIssued(number.year, number.sequence)) return false
+        val clientId = when (client) {
+            is ClientOfInvoice.Known -> client.id
+            is ClientOfInvoice.New -> insertClient(client.row)
+        }
         val venueId = when (venue) {
             is VenueOfInvoice.Known -> venue.id
-            is VenueOfInvoice.New -> {
-                val clientId = when (val client = venue.client) {
-                    is ClientOfVenue.Known -> client.id
-                    is ClientOfVenue.New -> insertClient(client.row)
-                }
-                insertVenue(VenueRow(name = venue.name, city = venue.city, clientId = clientId, hourlyRateCents = venue.keptRateCents))
-            }
+            is VenueOfInvoice.New -> insertVenue(VenueRow(name = venue.name, city = venue.city))
         }
-        if (venue is VenueOfInvoice.Known && venue.keptRateCents != null) keepRate(venueId, venue.keptRateCents)
         insertNumber(number)
-        insertInvoice(invoice.copy(venueId = venueId))
+        insertInvoice(invoice.copy(venueId = venueId, clientId = clientId))
         if (draftId != null) deleteDraft(draftId)
         return true
     }
@@ -160,12 +159,13 @@ internal interface InvoiceDao {
     )
     suspend fun listed(): List<ListedInvoiceRow>
 
-    /** What each invoice of a known venue proposes for the venue's next one, in the order of the numbers ([REQ-015](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-015)). */
+    /** What the invoice form can suggest from each invoice, the highest number first ([REQ-015](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-015)). */
     @Query(
-        "SELECT venueId, gig_eventName AS eventName, gig_start AS gigStart, gig_end AS gigEnd, fee_kind AS feeKind, " +
-            "fee_cents AS feeCents FROM invoices WHERE venueId IS NOT NULL ORDER BY numberYear, numberSequence",
+        "SELECT venueId, clientId, gig_venueName AS venueName, gig_eventName AS eventName, gig_date AS gigDate, " +
+            "gig_start AS gigStart, gig_end AS gigEnd, fee_kind AS feeKind, fee_cents AS feeCents FROM invoices " +
+            "ORDER BY numberYear DESC, numberSequence DESC",
     )
-    suspend fun proposalsByNumber(): List<InvoiceProposalRow>
+    suspend fun pastInvoices(): List<PastInvoiceRow>
 
     @Query("SELECT * FROM invoices WHERE numberYear = :year AND numberSequence = :sequence")
     suspend fun invoice(year: Int, sequence: Int): InvoiceRow?
@@ -246,10 +246,13 @@ internal interface StoredDataDao {
     suspend fun holdsAny(): Boolean
 }
 
-/** What one invoice proposes for the next one of its venue, as [InvoiceDao.proposalsByNumber] reads it. */
-internal data class InvoiceProposalRow(
-    val venueId: Long,
+/** What the form can suggest from one invoice, as [InvoiceDao.pastInvoices] reads it. */
+internal data class PastInvoiceRow(
+    val venueId: Long?,
+    val clientId: Long?,
+    val venueName: String,
     val eventName: String,
+    val gigDate: LocalDate,
     val gigStart: LocalTime,
     val gigEnd: LocalTime,
     val feeKind: FeeKind,

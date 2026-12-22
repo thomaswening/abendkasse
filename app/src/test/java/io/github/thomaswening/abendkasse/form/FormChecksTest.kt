@@ -1,7 +1,6 @@
 package io.github.thomaswening.abendkasse.form
 
 import io.github.thomaswening.abendkasse.database.FormPart
-import io.github.thomaswening.abendkasse.database.LastInvoice
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import java.time.LocalTime
@@ -44,7 +43,7 @@ class FormChecksTest {
     @Test
     fun `a new venue needs its city, its client and the new client's address`() {
         // Arrange
-        val form = COMPLETE_FORM.afterVenueTyped("Keller Example", KNOWN_VENUES).afterClientTyped("Keller Kultur e. V.", KNOWN_CLIENTS)
+        val form = COMPLETE_FORM.afterVenueTyped("Keller Example", REMEMBERED).afterClientTyped("Keller Kultur e. V.", REMEMBERED)
 
         // Act
         val problems = form.problems(ISSUED_NUMBERS, TODAY)
@@ -489,7 +488,7 @@ class FormChecksTest {
     @Test
     fun `Weiter with a new venue without details leads to its screen, with nothing refused yet`() {
         // Arrange
-        val form = COMPLETE_FORM.afterVenueTyped("Keller Example", KNOWN_VENUES)
+        val form = COMPLETE_FORM.afterVenueTyped("Keller Example", REMEMBERED)
 
         // Act
         val next = form.afterNextTapped(ISSUED_NUMBERS, TODAY)
@@ -503,10 +502,10 @@ class FormChecksTest {
     @Test
     fun `the screen for a new venue names its own empty fields and stays`() {
         // Arrange
-        val form = EMPTY_FORM.afterVenueTyped("Keller Example", KNOWN_VENUES).afterNewVenueOpened()
+        val form = EMPTY_FORM.afterVenueTyped("Keller Example", REMEMBERED).afterDetailsOpened()
 
         // Act
-        val next = form.afterNewVenueDone(ISSUED_NUMBERS, TODAY)
+        val next = form.afterDetailsDone(ISSUED_NUMBERS, TODAY)
 
         // Assert
         assertEquals(mapOf(FormField.VENUE_CITY to FormProblem.MISSING, FormField.CLIENT to FormProblem.MISSING), next.shownProblems(ISSUED_NUMBERS, TODAY))
@@ -517,10 +516,10 @@ class FormChecksTest {
     @Test
     fun `the screen for a new venue refuses a postal code of four digits`() {
         // Arrange
-        val form = COMPLETE_FORM_WITH_NEW_CLIENT.afterClientAddressTyped(ClientAddressField.POSTAL_CODE, "2819").afterNewVenueOpened()
+        val form = COMPLETE_FORM_WITH_NEW_CLIENT.afterClientAddressTyped(ClientAddressField.POSTAL_CODE, "2819").afterDetailsOpened()
 
         // Act
-        val next = form.afterNewVenueDone(ISSUED_NUMBERS, TODAY)
+        val next = form.afterDetailsDone(ISSUED_NUMBERS, TODAY)
 
         // Assert
         assertEquals(FormPart.NEW_VENUE, next.part)
@@ -530,7 +529,7 @@ class FormChecksTest {
     @Test
     fun `a complete new venue leads back to part 1`() {
         // Act
-        val next = COMPLETE_FORM_WITH_NEW_CLIENT.afterNewVenueOpened().afterNewVenueDone(ISSUED_NUMBERS, TODAY)
+        val next = COMPLETE_FORM_WITH_NEW_CLIENT.afterDetailsOpened().afterDetailsDone(ISSUED_NUMBERS, TODAY)
 
         // Assert
         assertEquals(FormPart.GIG, next.part)
@@ -544,16 +543,6 @@ class FormChecksTest {
 
         // Assert
         assertEquals(listOf(FormField.CLIENT_STREET, FormField.END, FormField.ITEM_LINE), asked.toList())
-    }
-
-    /** [REQ-016](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-016), [REQ-053](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-053) */
-    @Test
-    fun `a changed rate is asked about`() {
-        // Act
-        val asked = FORM_WITH_CHANGED_RATE.unconfirmedNotes(TODAY)
-
-        // Assert
-        assertEquals(setOf(FormField.FEE), asked)
     }
 
     /** [REQ-016](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-016), [REQ-050](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-050) */
@@ -618,19 +607,6 @@ class FormChecksTest {
         assertEquals(setOf(FormField.ITEM_LINE), asked)
     }
 
-    /** [REQ-016](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-016), [REQ-053](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-053) */
-    @Test
-    fun `a confirmed rate is asked about again when the venue's rate changes once more`() {
-        // Arrange
-        val confirmed = FORM_WITH_CHANGED_RATE.afterNotesConfirmed(TODAY)
-
-        // Act
-        val asked = confirmed.copy(venue = VenueChoice.Known(HALLE_NORD.copy(hourlyRateCents = 7_000))).unconfirmedNotes(TODAY)
-
-        // Assert
-        assertEquals(setOf(FormField.FEE), asked)
-    }
-
     /** [REQ-023](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-023) */
     @Test
     fun `a new client needs no email address`() {
@@ -675,7 +651,7 @@ class FormChecksTest {
     @Test
     fun `an email address half typed is not named before the button is tapped`() {
         // Arrange
-        val form = COMPLETE_FORM_WITH_NEW_CLIENT.afterNewVenueOpened().afterClientEmailTyped("kasse@")
+        val form = COMPLETE_FORM_WITH_NEW_CLIENT.afterDetailsOpened().afterClientEmailTyped("kasse@")
 
         // Act
         val shown = form.shownProblems(ISSUED_NUMBERS, TODAY)
@@ -688,10 +664,10 @@ class FormChecksTest {
     @Test
     fun `the screen for a new venue refuses an email address that cannot be one`() {
         // Arrange
-        val form = COMPLETE_FORM_WITH_NEW_CLIENT.afterNewVenueOpened().afterClientEmailTyped("kasse@")
+        val form = COMPLETE_FORM_WITH_NEW_CLIENT.afterDetailsOpened().afterClientEmailTyped("kasse@")
 
         // Act
-        val next = form.afterNewVenueDone(ISSUED_NUMBERS, TODAY)
+        val next = form.afterDetailsDone(ISSUED_NUMBERS, TODAY)
 
         // Assert
         assertEquals(FormPart.NEW_VENUE, next.part)
@@ -713,10 +689,60 @@ class FormChecksTest {
     fun `a differing fee confirmed is asked about again for a venue with another last fee`() {
         // Arrange
         val confirmed = FORM_WITH_FEE_TYPED_BEFORE_VENUE.afterNotesConfirmed(TODAY)
-        val otherVenue = BAR_EXAMPLE.copy(lastInvoice = LastInvoice(flatFeeCents = 40_000))
 
         // Act
-        val asked = confirmed.afterVenuePicked(otherVenue).unconfirmedNotes(TODAY)
+        val asked = confirmed.afterVenuePicked(HALLE_NORD, REMEMBERED).unconfirmedNotes(TODAY)
+
+        // Assert
+        assertEquals(setOf(FormField.FEE), asked)
+    }
+
+    /** [REQ-011](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-011), [REQ-016](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-016) */
+    @Test
+    fun `Weiter for a stored venue without a client names the client field on part 1`() {
+        // Arrange
+        val form = COMPLETE_FORM.afterVenuePicked(BAR_EXAMPLE, REMEMBERED)
+
+        // Act
+        val next = form.afterNextTapped(ISSUED_NUMBERS, TODAY)
+
+        // Assert
+        assertEquals(FormPart.GIG, next.part)
+        assertEquals(mapOf(FormField.CLIENT to FormProblem.MISSING), next.shownProblems(ISSUED_NUMBERS, TODAY))
+    }
+
+    /** [REQ-011](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-011), [REQ-014](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-014) */
+    @Test
+    fun `Weiter for a stored venue with a new client without an address leads to its screen`() {
+        // Arrange
+        val form = COMPLETE_FORM.afterClientTyped("Keller Kultur e. V.", REMEMBERED)
+
+        // Act
+        val next = form.afterNextTapped(ISSUED_NUMBERS, TODAY)
+
+        // Assert
+        assertEquals(FormPart.NEW_VENUE, next.part)
+        assertEquals(emptyMap<FormField, FormProblem>(), next.shownProblems(ISSUED_NUMBERS, TODAY))
+    }
+
+    /** [REQ-014](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-014) */
+    @Test
+    fun `Weiter for a stored venue with a complete new client leads to part 2`() {
+        // Act
+        val next = COMPLETE_FORM_WITH_OTHER_CLIENT.afterNextTapped(ISSUED_NUMBERS, TODAY)
+
+        // Assert
+        assertEquals(FormPart.INVOICE, next.part)
+    }
+
+    /** [REQ-015](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-015), [REQ-016](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-016) */
+    @Test
+    fun `a fee typed before the client that differs from the last one is asked about`() {
+        // Arrange
+        val form = COMPLETE_FORM.afterVenuePicked(BAR_EXAMPLE, REMEMBERED).afterFeeTyped("300")
+
+        // Act
+        val asked = form.afterClientPicked(EXAMPLE_EVENTS, REMEMBERED).unconfirmedNotes(TODAY)
 
         // Assert
         assertEquals(setOf(FormField.FEE), asked)

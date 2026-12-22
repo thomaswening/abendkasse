@@ -53,7 +53,7 @@ internal data class Profile(
 /**
  * The profile's switches. Their defaults are the values after installation: the preview on
  * ([REQ-047](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-047)), and of the
- * pre-filling from a venue's last invoice only the fee
+ * pre-filling from the last invoice only the fee
  * ([REQ-015](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-015)).
  */
 internal data class ProfileSwitches(

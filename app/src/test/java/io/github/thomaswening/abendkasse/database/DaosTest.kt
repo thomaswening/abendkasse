@@ -30,12 +30,11 @@ class DaosTest {
         assertEquals(INVENTED_CLIENT_ROW.copy(id = clientId), client)
     }
 
-    /** [REQ-011](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-011), [REQ-048](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-048) */
+    /** [REQ-011](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-011) */
     @Test
-    fun `a stored venue is read back with its city, client and hourly rate`() = runTest {
+    fun `a stored venue is read back with its city`() = runTest {
         // Arrange
-        val clientId = database.clients().insert(INVENTED_CLIENT_ROW)
-        val venue = VenueRow(name = "Halle Example", city = "Berlin", clientId = clientId, hourlyRateCents = 5_000)
+        val venue = VenueRow(name = "Halle Example", city = "Berlin")
         val venueId = database.venues().insert(venue)
 
         // Act
@@ -49,9 +48,8 @@ class DaosTest {
     @Test
     fun `an edited venue is read back as edited`() = runTest {
         // Arrange
-        val clientId = database.clients().insert(INVENTED_CLIENT_ROW)
-        val venueId = database.venues().insert(VenueRow(name = "Clbu Example", city = "Hamburg", clientId = clientId, hourlyRateCents = null))
-        val corrected = VenueRow(id = venueId, name = "Club Example", city = "Hamburg", clientId = clientId, hourlyRateCents = null)
+        val venueId = database.venues().insert(VenueRow(name = "Clbu Example", city = "Hamburg"))
+        val corrected = VenueRow(id = venueId, name = "Club Example", city = "Hamburg")
         database.venues().update(corrected)
 
         // Act
@@ -65,8 +63,7 @@ class DaosTest {
     @Test
     fun `a deleted venue is gone`() = runTest {
         // Arrange
-        val clientId = database.clients().insert(INVENTED_CLIENT_ROW)
-        val venue = VenueRow(name = "Club Example", city = "Hamburg", clientId = clientId, hourlyRateCents = null)
+        val venue = VenueRow(name = "Club Example", city = "Hamburg")
         val venueId = database.venues().insert(venue)
         database.venues().delete(venue.copy(id = venueId))
 
