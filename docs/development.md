@@ -107,7 +107,7 @@ They compare nothing, so a changed screen never fails them.
 Each failed test is named as a sentence that says what should have happened.
 
 A text field in a dialog of the platform's width never settles in Robolectric: the test fails after a minute with `Compose did not get idle`.
-Give such a dialog its own width with `usePlatformDefaultWidth = false`, as in `form/RecipientField.kt`.
+Give such a dialog its own width with `usePlatformDefaultWidth = false`.
 
 On Windows, `ProfileStoreTest` skips the test "a changed [profile](glossary.md#profile) replaces the one saved before".
 [DataStore](glossary.md#datastore) saves by writing a new file and renaming it over the old one, which Windows refuses while the old file exists.
@@ -148,7 +148,7 @@ erDiagram
     text fee "as typed, with the fee or rate pre-filled"
     text prefilled "event and times from the last invoice"
     text changed_by_hand "item line, invoice date, number, else null"
-    text recipient "the client's address, or the invoice's own"
+    text clientEmail "the client's address, or as typed for a new one"
     text part "screen it was left at"
     text confirmedNotes "not asked about again"
   }
@@ -158,8 +158,9 @@ The pair of year and counter is the key of `issued_numbers`, so the database its
 
 A draft stores what the performer entered, as typed, after every entry ([REQ-051](requirements.md#req-051)).
 It also stores what abendkasse pre-filled from the venue's last invoice ([REQ-015](requirements.md#req-015)), so that a draft opened later still tells a typed value from a pre-filled one.
-It stores the address its email goes to, whether the performer entered it for this invoice alone, and whether the client keeps it ([REQ-023](requirements.md#req-023)).
-The client itself changes only when the invoice is issued, in the same transaction, so a cancelled save changes nothing.
+It stores the email address typed for a new client, or the last one of a stored client ([REQ-023](requirements.md#req-023)).
+A new venue and a new client are stored only when the invoice is issued, in the same transaction, so a cancelled save stores nothing.
+Issuing never changes a stored client ([REQ-011](requirements.md#req-011)).
 It has no number: the number, the invoice date and the item line stay empty in the table until the performer changes them ([REQ-053](requirements.md#req-053)).
 It also stores the part of the form it was left at ([REQ-052](requirements.md#req-052)) and the notes the performer has confirmed ([REQ-016](requirements.md#req-016)).
 Neither counts as an edit, so a draft keeps its place in the list when only they change.
@@ -173,13 +174,14 @@ Issuing the invoice deletes its draft in the same transaction, so neither can be
 | The invoice form lists the venue of the most recently numbered invoice first, venues without an invoice last ([REQ-014](requirements.md#req-014)) | `KnownVenuesTest` | `Bar Example` (`2025-090`) before `Club Example` (`2026-001`) | `Club Example`, then `Bar Example` |
 | A venue proposes the values of its invoice with the highest number, and no fee when that one was billed by the hour ([REQ-015](requirements.md#req-015)) | `KnownVenuesTest` | the fee of `2026-003`, issued after `2026-007` | the fee of `2026-007` |
 | A draft goes with its invoice, and only then ([REQ-051](requirements.md#req-051)) | `DraftsTest` | the draft still listed after its invoice is issued, or gone after a refused number | the draft gone with the issued invoice |
-| A changed recipient is stored for the client only with its invoice, and only when ticked ([REQ-023](requirements.md#req-023)) | `InvoiceArchiveTest`, `SaveFlowTest` | the client's address changed after a cancelled save, or without the tick | the new address once the invoice is issued |
+| An invoice leaves a stored client as it was; a new client is stored only with its invoice ([REQ-011](requirements.md#req-011)) | `InvoiceArchiveTest`, `SaveFlowTest` | the client's address changed by an invoice, or a new client stored after a cancelled save | the new client with its address once the invoice is issued |
 | A form comes back from its draft as it was left ([REQ-051](requirements.md#req-051), [REQ-053](requirements.md#req-053)) | `DraftMappingTest` | any field changed | the same form at the same part; the invoice date is today if it was never changed |
 | A database of every older version still opens with its data | `AbendkasseDatabaseTest` | `Migration didn't properly handle`, `A migration from 1 to 2 was required but not found` | the invoice and the draft of the older version read back unchanged |
 
 **When a change to the tables is needed:**
 
 1. Raise `version` in `AbendkasseDatabase` and add a migration from the old version to `MIGRATIONS`.
+   Android before version 14 cannot drop a column: copy the table without it, as `DROP_OWN_RECIPIENT` does.
 2. Build once: Room writes the new version's tables to `app/schemas/` as `<version>.json`. Commit the file. Never change an older one.
 3. Add a test to `AbendkasseDatabaseTest` with rows as the old version wrote them, and check that the current version reads them back.
 
@@ -255,7 +257,7 @@ flowchart LR
 | An export imported into an empty app gives back the same data, and the counter continues | `StoredDataTest` | a field lost on the way, `2026-001` proposed after `2026-014` | the same export file again, `2026-015` |
 | An import is refused while data is stored, and changes nothing then | `StoredDataTest` | `Imported` with an issued number, a client or a draft stored | `DataExists`, the data as before |
 | A file that is not abendkasse's export, of a later version or damaged changes nothing | `StoredDataTest` | data stored from such a file | `NotAnExport` or `NewerVersion`, nothing stored |
-| An export of an older version is still taken over ([REQ-041](requirements.md#req-041)) | `StoredDataTest` | `NotAnExport` for a file of version 1, which has no drafts, of version 2, whose drafts have no part, of version 3, whose drafts have no email address, or of version 4, whose drafts have no recipient of their own | `Imported`, drafts of version 2 at part 1 |
+| An export of an older version is still taken over ([REQ-041](requirements.md#req-041)) | `StoredDataTest` | `NotAnExport` for a file of version 1, which has no drafts, of version 2, whose drafts have no part, of version 3, whose drafts have no email address, or of version 5, whose drafts can have a recipient of their own | `Imported`, drafts of version 2 at part 1, drafts of version 5 with the stored client's address |
 | Deleting all data deletes everything, the issued numbers included, and an import works afterwards ([REQ-042](requirements.md#req-042)) | `StoredDataTest` | a row or the profile left behind, the import refused | nothing stored, `2026-001` proposed, `Imported` |
 
 **When the database's tables change**, the export file does not change by itself: its fields have their own names, mapped in `backup/ExportFile.kt`.
