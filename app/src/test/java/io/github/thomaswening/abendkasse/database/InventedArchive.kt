@@ -63,6 +63,8 @@ internal fun draftOf(eventName: String): DraftContent = DraftContent(
     prefilledEventName = null,
     prefilledStart = null,
     prefilledEnd = null,
+    isOwnRecipient = false,
+    isKeepingRecipient = false,
 )
 
 /** An empty database in memory, gone when the test ends. */

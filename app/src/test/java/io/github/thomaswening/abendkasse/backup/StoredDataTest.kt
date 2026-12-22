@@ -395,6 +395,36 @@ class StoredDataTest {
 
     /** [REQ-041](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-041) */
     @Test
+    fun `an export of version 4, whose drafts have no recipient of their own, is taken over with its drafts`() = runTest {
+        // Arrange
+        oldPhone.fillWithInventedData()
+        val version4 = asVersion4(oldPhone.storedData.export(EXPORT_DAY))
+
+        // Act
+        val result = newPhone.storedData.import(version4, replacesProfile = false)
+
+        // Assert
+        assertEquals(ImportResult.Imported, result)
+        assertEquals(oldPhone.database.drafts().all(), newPhone.database.drafts().all())
+    }
+
+    /** [REQ-025](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-025), [REQ-023](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-023) */
+    @Test
+    fun `an export brings back the recipient entered for a draft and its tick`() = runTest {
+        // Arrange
+        val left = draftOf("Winter Night").copy(clientEmail = "kasse@example.org", isOwnRecipient = true, isKeepingRecipient = true)
+        oldPhone.profileStore.save(INVENTED_PROFILE)
+        Drafts(oldPhone.database).keep(null, left)
+
+        // Act
+        newPhone.storedData.import(oldPhone.storedData.export(EXPORT_DAY), replacesProfile = false)
+
+        // Assert
+        assertEquals(listOf(left), newPhone.database.drafts().all().map { row -> row.content })
+    }
+
+    /** [REQ-041](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-041) */
+    @Test
     fun `an export of a later version that holds something new is refused as such`() = runTest {
         // Act
         val result = newPhone.storedData.import("""{"format": "$EXPORT_FORMAT", "version": 99, "receipts": []}""", replacesProfile = false)
@@ -493,8 +523,17 @@ private fun asVersion3(text: String): String {
 
 private fun asVersion3(draft: JsonObject): JsonObject {
     val fee = JsonObject(draft.getValue("fee").jsonObject - "prefilledFlatCents" - "isTypedBeforeVenue")
-    return JsonObject(draft - "clientEmail" - "prefilledEventName" - "prefilledStart" - "prefilledEnd" + ("fee" to fee))
+    return JsonObject(asVersion4(draft) - "clientEmail" - "prefilledEventName" - "prefilledStart" - "prefilledEnd" + ("fee" to fee))
 }
+
+/** The export file [text] as version 4 wrote it, when an invoice had no recipient of its own. */
+private fun asVersion4(text: String): String {
+    val file = Json.parseToJsonElement(text).jsonObject
+    val drafts = file.getValue("drafts").jsonArray.map { draft -> asVersion4(draft.jsonObject) }
+    return JsonObject(file + ("drafts" to JsonArray(drafts)) + ("version" to JsonPrimitive(4))).toString()
+}
+
+private fun asVersion4(draft: JsonObject): JsonObject = JsonObject(draft - "isOwnRecipient" - "isKeepingRecipient")
 
 /** [this] invoice under [number], keeping its own invoice date, which lies in 2026 like the number. */
 private fun StoredInvoice.withNumber(number: String): StoredInvoice = copy(invoice = invoice.copy(number = number))

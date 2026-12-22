@@ -1,13 +1,10 @@
 package io.github.thomaswening.abendkasse.form
 
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -22,7 +19,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalDensity
@@ -143,15 +139,7 @@ private fun KeepRateBox(state: InvoiceFormState, onChange: (InvoiceFormState) ->
     } else {
         stringResource(R.string.form_keep_rate, venueName)
     }
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable { onChange(state.afterKeepingRateChosen(!state.fee.isKeepingRate)) },
-    ) {
-        Checkbox(checked = state.fee.isKeepingRate, onCheckedChange = { isKeeping -> onChange(state.afterKeepingRateChosen(isKeeping)) })
-        Text(label)
-    }
+    KeepBox(label, isKeeping = state.fee.isKeepingRate, onChoose = { isKeeping -> onChange(state.afterKeepingRateChosen(isKeeping)) })
 }
 
 /**

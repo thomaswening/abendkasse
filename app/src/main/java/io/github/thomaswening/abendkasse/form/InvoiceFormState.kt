@@ -35,6 +35,12 @@ internal sealed interface VenueChoice {
     val city: String
     val clientName: String
 
+    /** The client, if abendkasse knows it. */
+    val knownClient: KnownClient?
+
+    /** The address the client gets invoices at, or empty. */
+    val clientEmail: String
+
     data class Known(val venue: KnownVenue) : VenueChoice {
         override val name: String
             get() = venue.name
@@ -42,6 +48,10 @@ internal sealed interface VenueChoice {
             get() = venue.city
         override val clientName: String
             get() = venue.client.client.name
+        override val knownClient: KnownClient
+            get() = venue.client
+        override val clientEmail: String
+            get() = venue.client.email
     }
 
     data class New(
@@ -51,6 +61,10 @@ internal sealed interface VenueChoice {
     ) : VenueChoice {
         override val clientName: String
             get() = client.name
+        override val knownClient: KnownClient?
+            get() = (client as? ClientChoice.Known)?.client
+        override val clientEmail: String
+            get() = client.email
     }
 }
 
@@ -76,6 +90,14 @@ internal sealed interface ClientChoice {
         override val email: String = "",
     ) : ClientChoice
 }
+
+/**
+ * The address the performer entered for this one invoice's email, in place of the known client's, or empty for an email
+ * without a recipient. [isKeptForClient] says whether the client keeps it once the invoice is saved
+ * ([REQ-023](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-023)).
+ * Decided by Thomas, 22 December 2026: the recipient belongs to the invoice, and a tick keeps it for the client.
+ */
+internal data class OwnRecipient(val email: String, val isKeptForClient: Boolean = false)
 
 /** The address fields of a new client. */
 internal enum class ClientAddressField {
@@ -112,7 +134,8 @@ internal sealed interface ItemLineChoice {
  * [confirmedNotes] are the notes the performer has confirmed, as [askedNotes] writes them.
  * [isGigDatePicked] and [isInvoiceDatePicked] tell a date the performer picked from a default
  * ([REQ-053](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-053)). [prefilledGig] is what the venue's last
- * invoice filled in ([REQ-015](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-015)).
+ * invoice filled in ([REQ-015](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-015)). [ownRecipient] is null while the
+ * email goes to the client's own address ([REQ-023](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-023)).
  */
 internal data class InvoiceFormState(
     val template: ItemLineTemplate,
@@ -132,6 +155,7 @@ internal data class InvoiceFormState(
     val isGenerateTapped: Boolean = false,
     val confirmedNotes: Set<String> = emptySet(),
     val prefilledGig: PrefilledGig = PrefilledGig(),
+    val ownRecipient: OwnRecipient? = null,
 ) {
     /**
      * Whether the performer has entered anything, so that there is a draft to keep
@@ -200,8 +224,8 @@ internal data class InvoiceFormState(
         val match = known.singleOrNull { candidate -> candidate.name.isSameNameAs(text) }
         if (match != null) return afterVenuePicked(match)
         return when (val chosen = venue) {
-            is VenueChoice.New -> copy(venue = chosen.copy(name = text))
-            is VenueChoice.Known -> prefilledFor(rateCents = null, last = null).copy(venue = VenueChoice.New(name = text))
+            is VenueChoice.New -> withVenue(chosen.copy(name = text))
+            is VenueChoice.Known -> prefilledFor(rateCents = null, last = null).withVenue(VenueChoice.New(name = text))
         }
     }
 
@@ -212,7 +236,7 @@ internal data class InvoiceFormState(
      */
     fun afterVenuePicked(picked: KnownVenue): InvoiceFormState {
         val isSameVenue = (venue as? VenueChoice.Known)?.venue?.id == picked.id
-        val prefilled = prefilledFor(picked.hourlyRateCents, picked.lastInvoice).copy(venue = VenueChoice.Known(picked))
+        val prefilled = prefilledFor(picked.hourlyRateCents, picked.lastInvoice).withVenue(VenueChoice.Known(picked))
         if (!isSameVenue) return prefilled
         // Picked again, the venue is nothing new to the performer: what they typed for it needs no question.
         return prefilled.copy(
@@ -268,10 +292,22 @@ internal data class InvoiceFormState(
 
     /** Whom the email with the invoice goes to, or empty ([REQ-023](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-023)). */
     val recipient: String
-        get() = when (val chosen = venue) {
-            is VenueChoice.Known -> chosen.venue.client.email
-            is VenueChoice.New -> chosen.client.email
-        }.trim()
+        get() = ownRecipient?.email ?: venue.clientEmail.trim()
+
+    /**
+     * The performer entered [text] as the recipient of this invoice's email. The known client's own address, entered
+     * again, is no change ([REQ-023](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-023)).
+     */
+    fun afterRecipientEntered(text: String): InvoiceFormState {
+        val client = venue.knownClient ?: return this
+        val email = text.trim()
+        if (email == client.email) return copy(ownRecipient = null)
+        return copy(ownRecipient = OwnRecipient(email, isKeptForClient = ownRecipient?.isKeptForClient == true))
+    }
+
+    /** The performer chose whether the client keeps the address entered for this invoice. */
+    fun afterKeepingRecipientChosen(isKeeping: Boolean): InvoiceFormState =
+        copy(ownRecipient = ownRecipient?.copy(isKeptForClient = isKeeping))
 
     fun afterEventNameTyped(text: String): InvoiceFormState = copy(eventName = text)
 
@@ -375,8 +411,14 @@ internal data class InvoiceFormState(
 
     private fun withNewVenue(change: (VenueChoice.New) -> VenueChoice.New): InvoiceFormState {
         val newVenue = venue as? VenueChoice.New ?: return this
-        return copy(venue = change(newVenue))
+        return withVenue(change(newVenue))
     }
+
+    /** The form for [next]. A recipient entered for this invoice was meant for the client before, so it goes with that client. */
+    private fun withVenue(next: VenueChoice): InvoiceFormState = copy(
+        venue = next,
+        ownRecipient = ownRecipient.takeIf { next.knownClient?.id == venue.knownClient?.id },
+    )
 
     /** What the item line shows for [placeholder] while some gig data may still be missing. */
     private fun valueOf(placeholder: ItemLinePlaceholder): String {

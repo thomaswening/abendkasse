@@ -16,7 +16,11 @@ import io.github.thomaswening.abendkasse.backup.StoredData
 import io.github.thomaswening.abendkasse.database.Drafts
 import io.github.thomaswening.abendkasse.database.InvoiceArchive
 import io.github.thomaswening.abendkasse.database.KnownVenues
+import io.github.thomaswening.abendkasse.database.INVENTED_CLIENT_ROW
+import io.github.thomaswening.abendkasse.database.VenueRow
 import io.github.thomaswening.abendkasse.database.emptyDatabase
+import io.github.thomaswening.abendkasse.form.CLUB_WITH_EMAIL
+import io.github.thomaswening.abendkasse.form.FORM_WITH_OWN_RECIPIENT
 import io.github.thomaswening.abendkasse.database.FormPart
 import io.github.thomaswening.abendkasse.form.COMPLETE_FORM_WITH_NEW_CLIENT
 import io.github.thomaswening.abendkasse.form.FORM_WITH_EVERY_NOTE
@@ -58,6 +62,9 @@ private val CHOSEN_PLACE: Uri = Uri.parse("content://invented.documents/Rechnung
 
 /** A form for a new venue whose new client has an email address. */
 private val FORM_WITH_CLIENT_EMAIL = COMPLETE_FORM_WITH_NEW_CLIENT.afterClientEmailTyped("kasse@example.org")
+
+/** A form for a known venue whose changed address is ticked to be kept for the client. */
+private val FORM_WITH_KEPT_RECIPIENT = FORM_WITH_OWN_RECIPIENT.afterKeepingRecipientChosen(true)
 
 /** The invented profile with the preview switched off. */
 private val PROFILE_WITHOUT_PREVIEW: Profile =
@@ -337,6 +344,54 @@ class SaveFlowTest {
         waitForSavedInvoice()
     }
 
+    /** [REQ-023](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-023), [REQ-019](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-019) */
+    @Test
+    fun `a cancelled save leaves the client's address`() {
+        // Arrange
+        saveDialog.answer = null
+        storeClub()
+        openForm(PROFILE_WITHOUT_PREVIEW, FORM_WITH_KEPT_RECIPIENT)
+
+        // Act
+        tapGenerate()
+
+        // Assert
+        waitForSaveDialog()
+        assertEquals("buchhaltung@example.com", clientEmail())
+    }
+
+    /** [REQ-023](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-023) */
+    @Test
+    fun `a saved invoice goes to its own recipient and keeps the ticked address for the client`() {
+        // Arrange
+        storeClub()
+        openForm(PROFILE_WITHOUT_PREVIEW, FORM_WITH_KEPT_RECIPIENT)
+
+        // Act
+        tapGenerate()
+
+        // Assert
+        waitForSavedInvoice()
+        assertEquals("kasse@example.org", emailStep.opened.single().recipient)
+        assertEquals("kasse@example.org", clientEmail())
+    }
+
+    /** [REQ-023](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-023) */
+    @Test
+    fun `a saved invoice with a recipient of its own leaves the client's address without the tick`() {
+        // Arrange
+        storeClub()
+        openForm(PROFILE_WITHOUT_PREVIEW, FORM_WITH_OWN_RECIPIENT)
+
+        // Act
+        tapGenerate()
+
+        // Assert
+        waitForSavedInvoice()
+        assertEquals("kasse@example.org", emailStep.opened.single().recipient)
+        assertEquals("buchhaltung@example.com", clientEmail())
+    }
+
     @Test
     fun `screenshot of the preview`() {
         // Arrange
@@ -384,6 +439,15 @@ class SaveFlowTest {
         composeRule.onNodeWithText("Neue Rechnung").performClick()
         waitForText("Rechnung erstellen")
     }
+
+    /** Stores the venue and the client of [FORM_WITH_OWN_RECIPIENT] under the ids the form knows them by. */
+    private fun storeClub() = runBlocking {
+        val clientId = database.clients().insert(INVENTED_CLIENT_ROW.copy(id = CLUB_WITH_EMAIL.client.id))
+        val club = VenueRow(CLUB_WITH_EMAIL.id, CLUB_WITH_EMAIL.name, CLUB_WITH_EMAIL.city, clientId, hourlyRateCents = null)
+        database.venues().insert(club)
+    }
+
+    private fun clientEmail(): String = runBlocking { database.clients().all() }.single().email
 
     private fun draftVenues(): List<String> = runBlocking { Drafts(database).listed.first() }.map { draft -> draft.venueName }
 

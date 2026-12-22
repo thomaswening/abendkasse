@@ -24,7 +24,7 @@ internal fun InvoiceFormState.toDraftContent(): DraftContent {
         venueId = (venue as? VenueChoice.Known)?.venue?.id,
         venueName = venue.name,
         venueCity = venue.city,
-        clientId = venue.knownClient()?.id,
+        clientId = venue.knownClient?.id,
         client = venue.clientColumns(),
         eventName = eventName,
         gigDate = gigDate,
@@ -49,13 +49,12 @@ internal fun InvoiceFormState.toDraftContent(): DraftContent {
         typedNumber = typedNumber,
         part = part,
         confirmedNotes = confirmedNotes.sorted(),
-        clientEmail = when (val chosen = venue) {
-            is VenueChoice.Known -> chosen.venue.client.email
-            is VenueChoice.New -> chosen.client.email
-        },
+        clientEmail = ownRecipient?.email ?: venue.clientEmail,
         prefilledEventName = prefilledGig.eventName,
         prefilledStart = prefilledGig.start,
         prefilledEnd = prefilledGig.end,
+        isOwnRecipient = ownRecipient != null,
+        isKeepingRecipient = ownRecipient?.isKeptForClient == true,
     )
 }
 
@@ -101,17 +100,25 @@ internal fun DraftContent.toForm(
         part = if (part == FormPart.NEW_VENUE && venue is VenueChoice.Known) FormPart.GIG else part,
         confirmedNotes = confirmedNotes.toSet(),
         prefilledGig = PrefilledGig(prefilledEventName, prefilledStart, prefilledEnd),
+        ownRecipient = ownRecipientFor(venue),
     )
 }
 
-private fun VenueChoice.knownClient(): KnownClient? = when (this) {
-    is VenueChoice.Known -> venue.client
-    is VenueChoice.New -> (client as? ClientChoice.Known)?.client
+/**
+ * The recipient entered for this invoice, unless the client of [venue] has the same address by now. An address typed
+ * for a new client that another invoice stored meanwhile with a different one stays too, so that nothing typed is lost
+ * ([REQ-023](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-023), [REQ-053](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-053)).
+ */
+private fun DraftContent.ownRecipientFor(venue: VenueChoice): OwnRecipient? {
+    val client = venue.knownClient ?: return null
+    val isTypedForNewClient = clientId == null && clientEmail.isNotBlank() && isEmptyOrEmailAddress(clientEmail)
+    if (!isOwnRecipient && !isTypedForNewClient) return null
+    return OwnRecipient(clientEmail.trim(), isKeepingRecipient).takeIf { own -> own.email != client.email }
 }
 
 /** The client's name and address as typed, or the last details of a known client. */
 private fun VenueChoice.clientColumns(): ClientColumns {
-    knownClient()?.client?.let { known ->
+    knownClient?.client?.let { known ->
         return ClientColumns(known.name, with(known.address) { AddressColumns(street, postalCode, city) })
     }
     val typed = (this as? VenueChoice.New)?.client as? ClientChoice.New ?: ClientChoice.New()

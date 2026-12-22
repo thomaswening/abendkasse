@@ -13,7 +13,7 @@ import java.time.LocalDate
 import java.time.LocalTime
 
 /*
- * The tables of abendkasse's database, version 4
+ * The tables of abendkasse's database, version 5
  * ([ADR-0002](https://github.com/thomaswening/abendkasse/blob/main/docs/adr/0002-native-android-app-structure-and-build.md), point 3).
  * A change to any of them needs a new database version and a migration in AbendkasseDatabase.
  */
@@ -144,7 +144,8 @@ internal data class DraftRow(
  * ([REQ-053](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-053)).
  * [part] is where the performer left the form ([REQ-052](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-052)), [confirmedNotes] the notes they confirmed before generating
  * ([REQ-016](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-016)).
- * [clientEmail] is the client's email address ([REQ-023](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-023)). [prefilledEventName],
+ * [clientEmail] is the client's email address or, if [isOwnRecipient], the one entered for this invoice alone, which
+ * [isKeepingRecipient] keeps for the client ([REQ-023](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-023)). [prefilledEventName],
  * [prefilledStart] and [prefilledEnd] are what the venue's last invoice proposed, or null, so that a value the performer
  * typed is told from one that was only pre-filled ([REQ-015](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-015)).
  */
@@ -170,6 +171,8 @@ internal data class DraftContent(
     val prefilledEventName: String?,
     val prefilledStart: LocalTime?,
     val prefilledEnd: LocalTime?,
+    @ColumnInfo(defaultValue = "0") val isOwnRecipient: Boolean,
+    @ColumnInfo(defaultValue = "0") val isKeepingRecipient: Boolean,
 )
 
 /**

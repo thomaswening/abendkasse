@@ -1,6 +1,7 @@
 package io.github.thomaswening.abendkasse.form
 
 import io.github.thomaswening.abendkasse.database.ClientOfVenue
+import io.github.thomaswening.abendkasse.database.KeptClientEmail
 import io.github.thomaswening.abendkasse.database.VenueOfInvoice
 import io.github.thomaswening.abendkasse.invoice.Client
 import io.github.thomaswening.abendkasse.invoice.Fee
@@ -180,5 +181,28 @@ class InvoiceBuildingTest {
         // Assert
         val client = (built.venue as VenueOfInvoice.New).client as ClientOfVenue.New
         assertEquals("kasse@example.org", client.email)
+    }
+
+    /** [REQ-023](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-023) */
+    @Test
+    fun `an address entered for the invoice alone is not kept for the client`() {
+        // Act
+        val built = FORM_WITH_OWN_RECIPIENT.toInvoiceToIssue(INVENTED_PERFORMER, ISSUED_NUMBERS)
+
+        // Assert
+        assertNull(built.keptClientEmail)
+    }
+
+    /** [REQ-023](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-023) */
+    @Test
+    fun `a ticked address is kept for the client`() {
+        // Arrange
+        val form = FORM_WITH_OWN_RECIPIENT.afterKeepingRecipientChosen(true)
+
+        // Act
+        val built = form.toInvoiceToIssue(INVENTED_PERFORMER, ISSUED_NUMBERS)
+
+        // Assert
+        assertEquals(KeptClientEmail(EXAMPLE_EVENTS.id, "kasse@example.org"), built.keptClientEmail)
     }
 }

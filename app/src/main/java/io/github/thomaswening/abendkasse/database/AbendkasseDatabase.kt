@@ -66,11 +66,23 @@ private val ADD_EMAIL_AND_PREFILLED_VALUES = object : Migration(3, 4) {
 }
 
 /**
+ * Version 5 adds to a draft whether its email address was entered for this invoice alone and whether the client keeps it
+ * ([REQ-023](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-023)). In a draft of version 4, the
+ * email goes to the client's own address.
+ */
+private val ADD_OWN_RECIPIENT = object : Migration(4, 5) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE `drafts` ADD COLUMN `isOwnRecipient` INTEGER NOT NULL DEFAULT 0")
+        db.execSQL("ALTER TABLE `drafts` ADD COLUMN `isKeepingRecipient` INTEGER NOT NULL DEFAULT 0")
+    }
+}
+
+/**
  * The step from each older version of the database to the next. Every new version adds one, and
  * `AbendkasseDatabaseTest` opens a database of every older version through them
  * ([ADR-0002](https://github.com/thomaswening/abendkasse/blob/main/docs/adr/0002-native-android-app-structure-and-build.md), Consequences).
  */
-internal val MIGRATIONS: List<Migration> = listOf(ADD_DRAFTS, ADD_FORM_PART, ADD_EMAIL_AND_PREFILLED_VALUES)
+internal val MIGRATIONS: List<Migration> = listOf(ADD_DRAFTS, ADD_FORM_PART, ADD_EMAIL_AND_PREFILLED_VALUES, ADD_OWN_RECIPIENT)
 
 /**
  * abendkasse's database: invoices, issued numbers, venues, clients and invoice drafts
@@ -79,7 +91,7 @@ internal val MIGRATIONS: List<Migration> = listOf(ADD_DRAFTS, ADD_FORM_PART, ADD
  */
 @Database(
     entities = [ClientRow::class, VenueRow::class, IssuedNumberRow::class, InvoiceRow::class, DraftRow::class],
-    version = 4,
+    version = 5,
     exportSchema = true,
 )
 @TypeConverters(Converters::class)

@@ -238,7 +238,10 @@ private val EMAIL_ADDRESS_FORM = Regex("""[^\s@,;<>]+@[^\s@,;<>.]+(\.[^\s@,;<>.]
 
 /** An empty address is no problem: not every client gives one ([REQ-023](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-023)). */
 private fun emailProblem(email: String): FormProblem? =
-    FormProblem.NOT_AN_EMAIL_ADDRESS.takeIf { email.isNotBlank() && !EMAIL_ADDRESS_FORM.matches(email.trim()) }
+    FormProblem.NOT_AN_EMAIL_ADDRESS.takeIf { !isEmptyOrEmailAddress(email) }
+
+/** Whether [text] can stand as a client's address or as the recipient of an invoice. */
+internal fun isEmptyOrEmailAddress(text: String): Boolean = text.isBlank() || EMAIL_ADDRESS_FORM.matches(text.trim())
 
 /**
  * Only a picked invoice date is compared with the gig date. One never picked is today, also on the later day the

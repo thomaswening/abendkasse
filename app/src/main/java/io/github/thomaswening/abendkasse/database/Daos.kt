@@ -127,14 +127,24 @@ internal interface InvoiceDao {
     @Query("UPDATE venues SET hourlyRateCents = :rateCents WHERE id = :venueId")
     suspend fun keepRate(venueId: Long, rateCents: Long)
 
+    /** Keeps [email] as the address of the client with [clientId] ([REQ-023](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-023)). */
+    @Query("UPDATE clients SET email = :email WHERE id = :clientId")
+    suspend fun keepClientEmail(clientId: Long, email: String)
+
     /**
-     * Stores the new venue and client of [venue], or keeps the rate of a known one, then uses up [number] and stores
+     * Stores the new venue and client of [venue], or keeps the rate of a known one, and [keptClientEmail], then uses up [number] and stores
      * [invoice] for that venue and deletes the draft [draftId] it was written in, if any
      * ([REQ-051](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-051)): all or nothing. Returns false, and stores nothing, if the number was issued before
      * ([REQ-012](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-012)).
      */
     @Transaction
-    suspend fun issueForVenue(number: IssuedNumberRow, invoice: InvoiceRow, venue: VenueOfInvoice, draftId: Long?): Boolean {
+    suspend fun issueForVenue(
+        number: IssuedNumberRow,
+        invoice: InvoiceRow,
+        venue: VenueOfInvoice,
+        keptClientEmail: KeptClientEmail?,
+        draftId: Long?,
+    ): Boolean {
         if (isIssued(number.year, number.sequence)) return false
         val venueId = when (venue) {
             is VenueOfInvoice.Known -> venue.id
@@ -147,6 +157,7 @@ internal interface InvoiceDao {
             }
         }
         if (venue is VenueOfInvoice.Known && venue.keptRateCents != null) keepRate(venueId, venue.keptRateCents)
+        if (keptClientEmail != null) keepClientEmail(keptClientEmail.clientId, keptClientEmail.email)
         insertNumber(number)
         insertInvoice(invoice.copy(venueId = venueId))
         if (draftId != null) deleteDraft(draftId)

@@ -4,6 +4,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -61,6 +62,14 @@ private const val INVOICE_DATE_AHEAD_MESSAGE =
 
 private const val GIG_AHEAD_MESSAGE =
     "Der Auftritt liegt in der Zukunft. Du kannst die Rechnung ab dem 23.09.2026 erstellen."
+
+private const val CHANGE_RECIPIENT = "E-Mail-Adresse ändern"
+private const val ADD_RECIPIENT = "E-Mail-Adresse hinzufügen"
+private const val RECIPIENT_LABEL = "E-Mail-Adresse"
+private const val KEEP_RECIPIENT_LABEL = "E-Mail-Adresse für Example Events GmbH merken"
+private const val NOT_AN_ADDRESS_MESSAGE = "Eine E-Mail-Adresse sieht so aus: name@beispiel.de."
+
+private val FORM_WITH_CLIENT_EMAIL = COMPLETE_FORM.afterVenuePicked(CLUB_WITH_EMAIL)
 
 private val FORM_WITH_KNOWN_VENUE = EMPTY_FORM
     .afterVenuePicked(CLUB_EXAMPLE)
@@ -945,6 +954,180 @@ class InvoiceFormScreenTest {
 
         // Assert
         captureScreenRoboImage("$SCREENSHOT_FOLDER/form-18c-question-fee.png")
+    }
+
+    /** [REQ-023](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-023) */
+    @Test
+    fun `part 1 shows the address of a known venue's client`() {
+        // Act
+        showForm(FORM_WITH_CLIENT_EMAIL)
+
+        // Assert
+        composeRule.onNodeWithText("E-Mail: buchhaltung@example.com").assertExists()
+    }
+
+    /** [REQ-023](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-023) */
+    @Test
+    fun `part 1 says when a known venue's client has no address`() {
+        // Act
+        showForm(COMPLETE_FORM)
+
+        // Assert
+        composeRule.onNodeWithText("Keine E-Mail-Adresse").assertExists()
+        composeRule.onNodeWithContentDescription(ADD_RECIPIENT).assertExists()
+    }
+
+    /** [REQ-023](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-023) */
+    @Test
+    fun `an address entered on part 1 replaces the client's and offers to keep it`() {
+        // Arrange
+        showForm(FORM_WITH_CLIENT_EMAIL)
+
+        // Act
+        enterRecipient("kasse@example.org")
+
+        // Assert
+        composeRule.onNodeWithText("E-Mail: kasse@example.org").assertExists()
+        composeRule.onNodeWithText("Gespeichert ist buchhaltung@example.com.").assertExists()
+        composeRule.onNodeWithText(KEEP_RECIPIENT_LABEL).assertExists()
+        composeRule.onNode(isToggleable()).assertIsOff()
+    }
+
+    /** [REQ-023](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-023) */
+    @Test
+    fun `the box to keep an address can be ticked`() {
+        // Arrange
+        showForm(FORM_WITH_OWN_RECIPIENT)
+
+        // Act
+        composeRule.onNodeWithText(KEEP_RECIPIENT_LABEL).performClick()
+
+        // Assert
+        composeRule.onNode(isToggleable()).assertIsOn()
+    }
+
+    /** [REQ-023](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-023) */
+    @Test
+    fun `an emptied address offers to remove the client's too`() {
+        // Arrange
+        showForm(FORM_WITH_CLIENT_EMAIL)
+
+        // Act
+        enterRecipient("")
+
+        // Assert
+        composeRule.onNodeWithText("Keine E-Mail-Adresse").assertExists()
+        composeRule.onNodeWithText("E-Mail-Adresse auch bei Example Events GmbH löschen").assertExists()
+    }
+
+    /** [REQ-016](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-016), [REQ-023](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-023) */
+    @Test
+    fun `an address that cannot be one is refused in the dialog`() {
+        // Arrange
+        showForm(FORM_WITH_CLIENT_EMAIL)
+
+        // Act
+        enterRecipient("kasse@club")
+
+        // Assert
+        composeRule.onNodeWithText(NOT_AN_ADDRESS_MESSAGE).assertExists()
+        composeRule.onNodeWithText("E-Mail: buchhaltung@example.com").assertExists()
+    }
+
+    /** [REQ-023](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-023) */
+    @Test
+    fun `cancelling the dialog leaves the client's address`() {
+        // Arrange
+        showForm(FORM_WITH_CLIENT_EMAIL)
+        composeRule.onNodeWithContentDescription(CHANGE_RECIPIENT).performClick()
+        composeRule.onNodeWithText(RECIPIENT_LABEL).performTextReplacement("kasse@example.org")
+
+        // Act
+        composeRule.onNodeWithText("Abbrechen").performClick()
+
+        // Assert
+        composeRule.onNodeWithText("E-Mail: buchhaltung@example.com").assertExists()
+    }
+
+    /** [REQ-023](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-023) */
+    @Test
+    fun `a new venue of a known client shows the client's address on its screen`() {
+        // Arrange
+        val newVenue = COMPLETE_FORM.afterVenueTyped("Keller Example", KNOWN_VENUES).afterClientPicked(EXAMPLE_EVENTS_WITH_EMAIL)
+
+        // Act
+        showForm(newVenue.afterNewVenueOpened())
+
+        // Assert
+        composeRule.onNodeWithText("E-Mail: buchhaltung@example.com").assertExists()
+        composeRule.onNodeWithContentDescription(CHANGE_RECIPIENT).assertExists()
+    }
+
+    @Test
+    fun `screenshot of a known venue's email address`() {
+        // Arrange
+        showForm(FORM_WITH_CLIENT_EMAIL)
+
+        // Act and assert
+        composeRule.onRoot().captureRoboImage("$SCREENSHOT_FOLDER/form-19-recipient.png")
+    }
+
+    @Test
+    fun `screenshot of a known venue without an email address`() {
+        // Arrange
+        showForm(COMPLETE_FORM)
+
+        // Act and assert
+        composeRule.onRoot().captureRoboImage("$SCREENSHOT_FOLDER/form-19b-no-recipient.png")
+    }
+
+    @OptIn(ExperimentalRoborazziApi::class)
+    @Test
+    fun `screenshot of the dialog refusing an email address`() {
+        // Arrange
+        showForm(FORM_WITH_CLIENT_EMAIL)
+
+        // Act
+        enterRecipient("kasse@club")
+        composeRule.waitForIdle()
+
+        // Assert
+        captureScreenRoboImage("$SCREENSHOT_FOLDER/form-19c-recipient-refused.png")
+    }
+
+    @Test
+    fun `screenshot of an email address entered for the invoice`() {
+        // Arrange
+        showForm(FORM_WITH_OWN_RECIPIENT)
+
+        // Act and assert
+        composeRule.onRoot().captureRoboImage("$SCREENSHOT_FOLDER/form-19d-own-recipient.png")
+    }
+
+    @Test
+    fun `screenshot of an email address emptied for the invoice`() {
+        // Arrange
+        showForm(FORM_WITH_OWN_RECIPIENT.afterRecipientEntered(""))
+
+        // Act and assert
+        composeRule.onRoot().captureRoboImage("$SCREENSHOT_FOLDER/form-19e-emptied-recipient.png")
+    }
+
+    @Test
+    fun `screenshot of a new venue of a known client`() {
+        // Arrange
+        val newVenue = COMPLETE_FORM.afterVenueTyped("Keller Example", KNOWN_VENUES).afterVenueCityTyped("Bremen")
+        showForm(newVenue.afterClientPicked(EXAMPLE_EVENTS_WITH_EMAIL).afterNewVenueOpened())
+
+        // Act and assert
+        composeRule.onRoot().captureRoboImage("$SCREENSHOT_FOLDER/form-19f-new-venue-known-client.png")
+    }
+
+    /** Opens the dialog for the recipient, replaces its address with [address] and taps "Übernehmen". */
+    private fun enterRecipient(address: String) {
+        composeRule.onNodeWithContentDescription(CHANGE_RECIPIENT).performClick()
+        composeRule.onNodeWithText(RECIPIENT_LABEL).performTextReplacement(address)
+        composeRule.onNodeWithText(DONE_LABEL).performClick()
     }
 
     private fun tapGenerate() {

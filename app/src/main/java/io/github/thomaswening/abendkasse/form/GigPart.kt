@@ -30,6 +30,7 @@ internal fun GigPart(fields: FieldContext, knownVenues: List<KnownVenue>, onOpen
     val state = fields.state
     val onChange = fields.onChange
     VenueField(fields, knownVenues, onOpenNewVenue)
+    (state.venue as? VenueChoice.Known)?.let { venue -> RecipientField(state, venue.knownClient, onChange) }
     FormTextField(
         label = R.string.form_event_name,
         text = state.eventName,
