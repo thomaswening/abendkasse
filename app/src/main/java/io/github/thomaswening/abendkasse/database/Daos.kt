@@ -8,6 +8,7 @@ import androidx.room.Transaction
 import androidx.room.Update
 import kotlinx.coroutines.flow.Flow
 import java.time.LocalDate
+import java.time.LocalTime
 
 /** Reads and writes the clients ([REQ-011](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-011)). */
 @Dao
@@ -159,6 +160,13 @@ internal interface InvoiceDao {
     )
     suspend fun listed(): List<ListedInvoiceRow>
 
+    /** What each invoice of a known venue proposes for the venue's next one, in the order of the numbers ([REQ-015](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-015)). */
+    @Query(
+        "SELECT venueId, gig_eventName AS eventName, gig_start AS gigStart, gig_end AS gigEnd, fee_kind AS feeKind, " +
+            "fee_cents AS feeCents FROM invoices WHERE venueId IS NOT NULL ORDER BY numberYear, numberSequence",
+    )
+    suspend fun proposalsByNumber(): List<InvoiceProposalRow>
+
     @Query("SELECT * FROM invoices WHERE numberYear = :year AND numberSequence = :sequence")
     suspend fun invoice(year: Int, sequence: Int): InvoiceRow?
 
@@ -237,6 +245,16 @@ internal interface StoredDataDao {
     )
     suspend fun holdsAny(): Boolean
 }
+
+/** What one invoice proposes for the next one of its venue, as [InvoiceDao.proposalsByNumber] reads it. */
+internal data class InvoiceProposalRow(
+    val venueId: Long,
+    val eventName: String,
+    val gigStart: LocalTime,
+    val gigEnd: LocalTime,
+    val feeKind: FeeKind,
+    val feeCents: Long,
+)
 
 /** One line of the invoice list, as [InvoiceDao.listed] reads it. */
 internal data class ListedInvoiceRow(

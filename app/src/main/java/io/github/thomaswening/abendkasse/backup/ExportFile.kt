@@ -33,9 +33,10 @@ internal const val EXPORT_FORMAT = "abendkasse-export"
  * The version of the export file's layout. A later layout raises it; the import then reads every older one and
  * refuses a newer one. Version 2 added the invoice drafts
  * ([REQ-025](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-025)),
- * version 3 the part of the form each draft was left in and its confirmed notes.
+ * version 3 the part of the form each draft was left in and its confirmed notes, version 4 the client's email address
+ * and the pre-filled values of each draft.
  */
-internal const val EXPORT_VERSION = 3
+internal const val EXPORT_VERSION = 4
 
 /*
  * The export file: one JSON file of everything Android's backup keeps
@@ -139,7 +140,7 @@ internal data class ExportedAmounts(val taxCase: TaxCase, val netCents: Long, va
  * An invoice draft, the one edited last at the end of the list
  * ([REQ-025](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-025)).
  * What the performer has not entered or not changed yet is empty or null, as in [DraftContent]. A file of version 2
- * has no [part] and no [confirmedNotes].
+ * has no [part] and no [confirmedNotes], one of version 3 no [clientEmail] and nothing pre-filled but a venue's rate.
  */
 @Serializable
 internal data class ExportedDraft(
@@ -161,6 +162,10 @@ internal data class ExportedDraft(
     val typedNumber: String?,
     val part: FormPart = FormPart.GIG,
     val confirmedNotes: List<String> = emptyList(),
+    val clientEmail: String = "",
+    val prefilledEventName: String? = null,
+    val prefilledStart: String? = null,
+    val prefilledEnd: String? = null,
 )
 
 /** The fee of a draft, its amounts as typed ([REQ-053](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-053)). */
@@ -171,6 +176,8 @@ internal data class ExportedDraftFee(
     val rateText: String,
     val isKeepingRate: Boolean,
     val prefilledRateCents: Long?,
+    val prefilledFlatCents: Long? = null,
+    val isTypedBeforeVenue: Boolean = false,
 )
 
 /** The profile entries as JSON values: texts as strings, switches as true or false. */
@@ -257,13 +264,19 @@ internal fun DraftRow.exported() = with(content) {
         isGigDatePicked = isGigDatePicked,
         start = start?.toString(),
         end = end?.toString(),
-        fee = with(fee) { ExportedDraftFee(kind, flatText, rateText, isKeepingRate, prefilledRateCents) },
+        fee = with(fee) {
+            ExportedDraftFee(kind, flatText, rateText, isKeepingRate, prefilledRateCents, prefilledFlatCents, isTypedBeforeVenue)
+        },
         editedItemLine = editedItemLine,
         editedItemLineBasis = editedItemLineBasis,
         pickedInvoiceDate = pickedInvoiceDate?.toString(),
         typedNumber = typedNumber,
         part = part,
         confirmedNotes = confirmedNotes,
+        clientEmail = clientEmail,
+        prefilledEventName = prefilledEventName,
+        prefilledStart = prefilledStart?.toString(),
+        prefilledEnd = prefilledEnd?.toString(),
     )
 }
 
@@ -281,13 +294,19 @@ internal fun ExportedDraft.toRow() = DraftRow(
         isGigDatePicked = isGigDatePicked,
         start = start?.let(::timeOf),
         end = end?.let(::timeOf),
-        fee = with(fee) { DraftFeeColumns(kind, flatText, rateText, isKeepingRate, prefilledRateCents) },
+        fee = with(fee) {
+            DraftFeeColumns(kind, flatText, rateText, isKeepingRate, prefilledRateCents, prefilledFlatCents, isTypedBeforeVenue)
+        },
         editedItemLine = editedItemLine,
         editedItemLineBasis = editedItemLineBasis,
         pickedInvoiceDate = pickedInvoiceDate?.let(::dateOf),
         typedNumber = typedNumber,
         part = part,
         confirmedNotes = confirmedNotes,
+        clientEmail = clientEmail,
+        prefilledEventName = prefilledEventName,
+        prefilledStart = prefilledStart?.let(::timeOf),
+        prefilledEnd = prefilledEnd?.let(::timeOf),
     ),
 )
 

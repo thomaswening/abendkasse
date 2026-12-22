@@ -3,6 +3,7 @@ package io.github.thomaswening.abendkasse.form
 import io.github.thomaswening.abendkasse.invoice.ItemLineTemplate
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.LocalTime
@@ -411,5 +412,110 @@ class InvoiceFormStateTest {
 
         // Assert
         assertEquals("2026-010", number)
+    }
+
+    /** [REQ-015](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-015) */
+    @Test
+    fun `picking a venue fills in the empty fields from its last invoice`() {
+        // Act
+        val form = EMPTY_FORM.afterVenuePicked(CLUB_WITH_LAST_INVOICE)
+
+        // Assert
+        assertEquals("Example Night", form.eventName)
+        assertEquals(LocalTime.of(23, 0), form.start)
+        assertEquals(LocalTime.of(4, 0), form.end)
+        assertEquals("250,00", form.fee.shownText)
+    }
+
+    /** [REQ-015](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-015) */
+    @Test
+    fun `picking a venue leaves what the performer entered`() {
+        // Arrange
+        val entered = EMPTY_FORM.afterEventNameTyped("Winter Night").afterStartPicked(LocalTime.of(20, 0)).afterEndPicked(LocalTime.of(22, 0))
+
+        // Act
+        val form = entered.afterVenuePicked(CLUB_WITH_LAST_INVOICE)
+
+        // Assert
+        assertEquals("Winter Night", form.eventName)
+        assertEquals(LocalTime.of(20, 0), form.start)
+        assertEquals(LocalTime.of(22, 0), form.end)
+    }
+
+    /** [REQ-015](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-015) */
+    @Test
+    fun `values that were only pre-filled go when another venue without an invoice is picked`() {
+        // Arrange
+        val prefilled = EMPTY_FORM.afterVenuePicked(CLUB_WITH_LAST_INVOICE)
+
+        // Act
+        val form = prefilled.afterVenuePicked(BAR_EXAMPLE)
+
+        // Assert
+        assertEquals(EMPTY_FORM.afterVenuePicked(BAR_EXAMPLE), form)
+    }
+
+    /** [REQ-015](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-015) */
+    @Test
+    fun `values that were only pre-filled go when the venue becomes a new one`() {
+        // Arrange
+        val prefilled = EMPTY_FORM.afterVenuePicked(CLUB_WITH_LAST_INVOICE)
+
+        // Act
+        val form = prefilled.afterVenueTyped("Club Exampl", KNOWN_VENUES)
+
+        // Assert
+        assertEquals(EMPTY_FORM.afterVenueTyped("Club Exampl", KNOWN_VENUES), form)
+    }
+
+    /** [REQ-015](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-015) */
+    @Test
+    fun `picking the same venue again does not question the fee typed for it`() {
+        // Arrange
+        val form = EMPTY_FORM.afterVenuePicked(CLUB_WITH_LAST_INVOICE).afterFeeTyped("300")
+
+        // Act
+        val pickedAgain = form.afterVenuePicked(CLUB_WITH_LAST_INVOICE)
+
+        // Assert
+        assertEquals("300", pickedAgain.fee.shownText)
+        assertNull(pickedAgain.fee.differingProposal)
+    }
+
+    /** [REQ-048](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-048) */
+    @Test
+    fun `a rate ticked to be kept for one venue is not kept for another`() {
+        // Arrange
+        val ticked = EMPTY_FORM.afterVenuePicked(HALLE_NORD).afterFeeTyped("60").afterKeepingRateChosen(true)
+
+        // Act
+        val form = ticked.afterVenuePicked(CLUB_EXAMPLE)
+
+        // Assert
+        assertEquals("60", form.fee.shownText)
+        assertFalse(form.fee.isKeepingRate)
+    }
+
+    /** [REQ-023](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-023) */
+    @Test
+    fun `the email goes to a known venue's client`() {
+        // Arrange
+        val client = EXAMPLE_EVENTS.copy(email = "buchhaltung@example.com")
+
+        // Act
+        val form = EMPTY_FORM.afterVenuePicked(CLUB_EXAMPLE.copy(client = client))
+
+        // Assert
+        assertEquals("buchhaltung@example.com", form.recipient)
+    }
+
+    /** [REQ-023](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-023) */
+    @Test
+    fun `the email goes to a new client's address without its spaces`() {
+        // Act
+        val form = COMPLETE_FORM_WITH_NEW_CLIENT.afterClientEmailTyped(" kasse@example.org ")
+
+        // Assert
+        assertEquals("kasse@example.org", form.recipient)
     }
 }

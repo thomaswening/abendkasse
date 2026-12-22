@@ -85,10 +85,14 @@ private fun FeeFields(fields: FieldContext) {
         onEdit = { text -> onChange(state.afterFeeTyped(text)) },
         keyboardType = KeyboardType.Decimal,
         error = fields.messageFor(FormField.FEE),
-        hint = if (isHourly) calculatedFeeText(state) else null,
+        hint = when {
+            isHourly -> calculatedFeeText(state)
+            state.fee.isLastFlatFee -> stringResource(R.string.form_fee_from_last_invoice)
+            else -> null
+        },
         modifier = fields.placeOf(FormField.FEE),
     )
-    ChangedRateNote(fields)
+    FeeNote(fields)
     if (state.offersKeepingRate) {
         KeepRateBox(state, onChange)
     }
@@ -115,14 +119,16 @@ internal fun lengthText(length: Duration): String {
 }
 
 /**
- * Says that the venue's rate has changed while the draft is still charged at its own rate, and offers to
- * take over the new one ([REQ-053](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-053)).
+ * Says that the venue proposes another fee than the one typed before it was picked
+ * ([REQ-015](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-015)), or that its rate has
+ * changed while the draft is still charged at its own rate, and offers to take over the new one
+ * ([REQ-053](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-053)).
  */
 @Composable
-private fun ChangedRateNote(fields: FieldContext) {
+private fun FeeNote(fields: FieldContext) {
     val state = fields.state
-    val venueRateCents = state.changedVenueRateCents ?: return
     TextBelow(fields.noteFor(FormField.FEE) ?: return, MaterialTheme.colorScheme.onSurfaceVariant)
+    val venueRateCents = state.changedVenueRateCents ?: return
     TextButton(onClick = { fields.onChange(state.afterVenueRateTakenOver()) }) {
         Text(stringResource(R.string.form_rate_take_over, formatEuro(venueRateCents)))
     }

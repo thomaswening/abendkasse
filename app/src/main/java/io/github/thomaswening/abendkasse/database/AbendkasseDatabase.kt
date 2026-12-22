@@ -50,11 +50,27 @@ private val ADD_FORM_PART = object : Migration(2, 3) {
 }
 
 /**
+ * Version 4 adds the client's email address to a draft ([REQ-023](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-023))
+ * and what the venue's last invoice pre-filled in it ([REQ-015](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-015)).
+ * Everything entered in a draft of version 3 counts as typed, except a venue's own rate, which version 2 already kept.
+ */
+private val ADD_EMAIL_AND_PREFILLED_VALUES = object : Migration(3, 4) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE `drafts` ADD COLUMN `clientEmail` TEXT NOT NULL DEFAULT ''")
+        db.execSQL("ALTER TABLE `drafts` ADD COLUMN `prefilledEventName` TEXT")
+        db.execSQL("ALTER TABLE `drafts` ADD COLUMN `prefilledStart` TEXT")
+        db.execSQL("ALTER TABLE `drafts` ADD COLUMN `prefilledEnd` TEXT")
+        db.execSQL("ALTER TABLE `drafts` ADD COLUMN `fee_prefilledFlatCents` INTEGER")
+        db.execSQL("ALTER TABLE `drafts` ADD COLUMN `fee_isTypedBeforeVenue` INTEGER NOT NULL DEFAULT 0")
+    }
+}
+
+/**
  * The step from each older version of the database to the next. Every new version adds one, and
  * `AbendkasseDatabaseTest` opens a database of every older version through them
  * ([ADR-0002](https://github.com/thomaswening/abendkasse/blob/main/docs/adr/0002-native-android-app-structure-and-build.md), Consequences).
  */
-internal val MIGRATIONS: List<Migration> = listOf(ADD_DRAFTS, ADD_FORM_PART)
+internal val MIGRATIONS: List<Migration> = listOf(ADD_DRAFTS, ADD_FORM_PART, ADD_EMAIL_AND_PREFILLED_VALUES)
 
 /**
  * abendkasse's database: invoices, issued numbers, venues, clients and invoice drafts
@@ -63,7 +79,7 @@ internal val MIGRATIONS: List<Migration> = listOf(ADD_DRAFTS, ADD_FORM_PART)
  */
 @Database(
     entities = [ClientRow::class, VenueRow::class, IssuedNumberRow::class, InvoiceRow::class, DraftRow::class],
-    version = 3,
+    version = 4,
     exportSchema = true,
 )
 @TypeConverters(Converters::class)

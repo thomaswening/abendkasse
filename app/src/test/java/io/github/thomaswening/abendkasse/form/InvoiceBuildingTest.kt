@@ -167,4 +167,18 @@ class InvoiceBuildingTest {
         // Assert
         assertEquals(5_500L, built.venue.keptRateCents)
     }
+
+    /** [REQ-023](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-023) */
+    @Test
+    fun `a new client's email address is stored without its spaces`() {
+        // Arrange
+        val form = COMPLETE_FORM_WITH_NEW_CLIENT.afterClientEmailTyped(" kasse@example.org ")
+
+        // Act
+        val built = form.toInvoiceToIssue(INVENTED_PERFORMER, ISSUED_NUMBERS)
+
+        // Assert
+        val client = (built.venue as VenueOfInvoice.New).client as ClientOfVenue.New
+        assertEquals("kasse@example.org", client.email)
+    }
 }

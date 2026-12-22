@@ -13,7 +13,7 @@ import java.time.LocalDate
 import java.time.LocalTime
 
 /*
- * The tables of abendkasse's database, version 3
+ * The tables of abendkasse's database, version 4
  * ([ADR-0002](https://github.com/thomaswening/abendkasse/blob/main/docs/adr/0002-native-android-app-structure-and-build.md), point 3).
  * A change to any of them needs a new database version and a migration in AbendkasseDatabase.
  */
@@ -144,6 +144,9 @@ internal data class DraftRow(
  * ([REQ-053](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-053)).
  * [part] is where the performer left the form ([REQ-052](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-052)), [confirmedNotes] the notes they confirmed before generating
  * ([REQ-016](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-016)).
+ * [clientEmail] is the client's email address ([REQ-023](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-023)). [prefilledEventName],
+ * [prefilledStart] and [prefilledEnd] are what the venue's last invoice proposed, or null, so that a value the performer
+ * typed is told from one that was only pre-filled ([REQ-015](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-015)).
  */
 internal data class DraftContent(
     val venueId: Long?,
@@ -163,6 +166,10 @@ internal data class DraftContent(
     val typedNumber: String?,
     @ColumnInfo(defaultValue = "GIG") val part: FormPart,
     @ColumnInfo(defaultValue = "[]") val confirmedNotes: List<String>,
+    @ColumnInfo(defaultValue = "") val clientEmail: String,
+    val prefilledEventName: String?,
+    val prefilledStart: LocalTime?,
+    val prefilledEnd: LocalTime?,
 )
 
 /**
@@ -178,7 +185,9 @@ internal enum class FormPart {
 
 /**
  * The fee of a draft: the flat fee and the hourly rate as typed, and the venue's rate that was pre-filled, or null
- * ([REQ-053](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-053)).
+ * ([REQ-053](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-053)). [prefilledFlatCents] is the flat fee of the
+ * venue's last invoice that was pre-filled, or null. [isTypedBeforeVenue] is true while the fee was typed before the
+ * venue was picked, which proposed another one ([REQ-015](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-015)).
  */
 internal data class DraftFeeColumns(
     val kind: FeeKind,
@@ -186,6 +195,8 @@ internal data class DraftFeeColumns(
     val rateText: String,
     val isKeepingRate: Boolean,
     val prefilledRateCents: Long?,
+    val prefilledFlatCents: Long?,
+    @ColumnInfo(defaultValue = "0") val isTypedBeforeVenue: Boolean,
 )
 
 /** A postal address as columns of the table that holds it. */

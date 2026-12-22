@@ -18,6 +18,7 @@ internal enum class FormField(val part: FormPart) {
     CLIENT_STREET(FormPart.NEW_VENUE),
     CLIENT_POSTAL_CODE(FormPart.NEW_VENUE),
     CLIENT_CITY(FormPart.NEW_VENUE),
+    CLIENT_EMAIL(FormPart.NEW_VENUE),
     EVENT_NAME(FormPart.GIG),
     GIG_DATE(FormPart.GIG),
     START(FormPart.GIG),
@@ -41,6 +42,9 @@ internal enum class FormProblem {
 
     /** A new client's postal code is not five digits. */
     NOT_FIVE_DIGITS,
+
+    /** A new client's email address cannot be one ([REQ-023](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-023)). */
+    NOT_AN_EMAIL_ADDRESS,
 
     /** The gig date or the invoice date is after today. */
     IN_FUTURE,
@@ -68,6 +72,9 @@ internal enum class FormNote(val isAskedAbout: Boolean) {
 
     /** The gig lasts longer than [LONG_GIG], which is more often a slip in the time picker than a real gig. */
     LONG_GIG(isAskedAbout = true),
+
+    /** The fee was typed before the venue was picked, which proposes another one ([REQ-015](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-015)). */
+    FEE_DIFFERS_FROM_PROPOSAL(isAskedAbout = true),
 
     /** The venue's hourly rate has changed since the draft took it over ([REQ-053](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-053)). */
     CHANGED_RATE(isAskedAbout = true),
@@ -101,6 +108,8 @@ internal fun InvoiceFormState.notes(today: LocalDate): Map<FormField, FormNote> 
     (FormField.INVOICE_DATE to FormNote.INVOICE_DATE_AHEAD).takeIf { invoiceDateProblem(today) == FormProblem.IN_FUTURE },
     (FormField.INVOICE_DATE to FormNote.INVOICE_DATE_FOLLOWS_TODAY).takeIf { !isInvoiceDatePicked && gigDate.isAfter(today) },
     (FormField.END to FormNote.LONG_GIG).takeIf { gigLength?.let { length -> length > LONG_GIG } == true },
+    (FormField.FEE to FormNote.FEE_DIFFERS_FROM_PROPOSAL).takeIf { fee.differingProposal != null },
+    // After the note above, so that it replaces it: a rate changed since then is the newer news.
     (FormField.FEE to FormNote.CHANGED_RATE).takeIf { changedVenueRateCents != null },
     (FormField.ITEM_LINE to FormNote.ITEM_LINE_OMITS_GIG_DATA).takeIf { gigDataMissingInItemLine.isNotEmpty() },
 ).toMap()
@@ -130,6 +139,7 @@ internal fun InvoiceFormState.afterNotesConfirmed(today: LocalDate): InvoiceForm
 private fun InvoiceFormState.subjectOf(note: FormNote): String = when (note) {
     FormNote.NO_HOUSE_NUMBER -> streetOfNewClient
     FormNote.LONG_GIG -> gigLength.toString()
+    FormNote.FEE_DIFFERS_FROM_PROPOSAL -> "${venue.name}, ${fee.differingProposal}, ${fee.kind}, ${fee.cents}"
     FormNote.CHANGED_RATE -> "${venue.name}, $changedVenueRateCents, ${fee.cents}"
     FormNote.ITEM_LINE_OMITS_GIG_DATA -> gigDataMissingInItemLine.joinToString()
     FormNote.GIG_AHEAD, FormNote.INVOICE_DATE_AHEAD, FormNote.INVOICE_DATE_FOLLOWS_TODAY -> error("$note is not asked about.")
@@ -150,14 +160,15 @@ internal fun InvoiceFormState.problems(issued: IssuedNumbers, today: LocalDate):
 
 /**
  * The problems the form shows below their fields. A field with the wrong content is named at once; an empty field
- * only after the first tap of the button of its part, so that a fresh form is not all red. A gig or an invoice
+ * only after the first tap of the button of its part, so that a fresh form is not all red, and so is an email address,
+ * which cannot be one until it is typed to its end. A gig or an invoice
  * date in the future is refused only after the first tap of the button that generates: until then its [FormNote] says from when on the invoice can be generated
  * ([REQ-050](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-050)).
  */
 internal fun InvoiceFormState.shownProblems(issued: IssuedNumbers, today: LocalDate): Map<FormField, FormProblem> {
     return problems(issued, today).filter { (field, problem) ->
         when (problem) {
-            FormProblem.MISSING -> field.part in checkedParts
+            FormProblem.MISSING, FormProblem.NOT_AN_EMAIL_ADDRESS -> field.part in checkedParts
             FormProblem.IN_FUTURE -> isGenerateTapped
             else -> true
         }
@@ -199,6 +210,7 @@ private fun InvoiceFormState.problemWith(field: FormField, issued: IssuedNumbers
     FormField.CLIENT_STREET -> missingIf(newClient()?.street?.isBlank() == true)
     FormField.CLIENT_POSTAL_CODE -> newClient()?.postalCode?.let(::postalCodeProblem)
     FormField.CLIENT_CITY -> missingIf(newClient()?.city?.isBlank() == true)
+    FormField.CLIENT_EMAIL -> newClient()?.email?.let(::emailProblem)
     FormField.EVENT_NAME -> missingIf(eventName.isBlank())
     FormField.GIG_DATE -> FormProblem.IN_FUTURE.takeIf { gigDate.isAfter(today) }
     FormField.START -> missingIf(start == null)
@@ -217,6 +229,16 @@ private fun postalCodeProblem(postalCode: String): FormProblem? = when {
     !isValidPostalCode(postalCode) -> FormProblem.NOT_FIVE_DIGITS
     else -> null
 }
+
+/**
+ * The rough form of an email address, `name@beispiel.de`: one `@`, a domain with a dot, and nothing that separates two
+ * addresses. Anything stricter would refuse addresses that exist.
+ */
+private val EMAIL_ADDRESS_FORM = Regex("""[^\s@,;<>]+@[^\s@,;<>.]+(\.[^\s@,;<>.]+)+""")
+
+/** An empty address is no problem: not every client gives one ([REQ-023](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-023)). */
+private fun emailProblem(email: String): FormProblem? =
+    FormProblem.NOT_AN_EMAIL_ADDRESS.takeIf { email.isNotBlank() && !EMAIL_ADDRESS_FORM.matches(email.trim()) }
 
 /**
  * Only a picked invoice date is compared with the gig date. One never picked is today, also on the later day the

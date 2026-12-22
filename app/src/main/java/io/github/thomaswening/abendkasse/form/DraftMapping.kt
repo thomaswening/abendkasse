@@ -40,6 +40,8 @@ internal fun InvoiceFormState.toDraftContent(): DraftContent {
             rateText = fee.rateText,
             isKeepingRate = fee.isKeepingRate,
             prefilledRateCents = fee.prefilledRateCents,
+            prefilledFlatCents = fee.prefilledFlatCents,
+            isTypedBeforeVenue = fee.isTypedBeforeVenue,
         ),
         editedItemLine = editedLine?.text,
         editedItemLineBasis = editedLine?.basis,
@@ -47,6 +49,13 @@ internal fun InvoiceFormState.toDraftContent(): DraftContent {
         typedNumber = typedNumber,
         part = part,
         confirmedNotes = confirmedNotes.sorted(),
+        clientEmail = when (val chosen = venue) {
+            is VenueChoice.Known -> chosen.venue.client.email
+            is VenueChoice.New -> chosen.client.email
+        },
+        prefilledEventName = prefilledGig.eventName,
+        prefilledStart = prefilledGig.start,
+        prefilledEnd = prefilledGig.end,
     )
 }
 
@@ -82,6 +91,8 @@ internal fun DraftContent.toForm(
             rateText = fee.rateText,
             isKeepingRate = fee.isKeepingRate,
             prefilledRateCents = fee.prefilledRateCents,
+            prefilledFlatCents = fee.prefilledFlatCents,
+            isTypedBeforeVenue = fee.isTypedBeforeVenue,
         ),
         typedNumber = typedNumber,
         isGigDatePicked = isGigDatePicked,
@@ -89,6 +100,7 @@ internal fun DraftContent.toForm(
         // A new venue stored meanwhile has nothing left to ask for on its own screen.
         part = if (part == FormPart.NEW_VENUE && venue is VenueChoice.Known) FormPart.GIG else part,
         confirmedNotes = confirmedNotes.toSet(),
+        prefilledGig = PrefilledGig(prefilledEventName, prefilledStart, prefilledEnd),
     )
 }
 
@@ -119,7 +131,7 @@ private fun DraftContent.venueChoice(knownVenues: List<KnownVenue>, knownClients
 
 private fun DraftContent.clientChoice(knownClients: List<KnownClient>): ClientChoice {
     knownClients.firstOrNull { known -> known.id == clientId }?.let { known -> return ClientChoice.Known(known) }
-    val typed = with(client) { ClientChoice.New(name, address.street, address.postalCode, address.city) }
+    val typed = with(client) { ClientChoice.New(name, address.street, address.postalCode, address.city, clientEmail) }
     val stored = knownClients.firstOrNull { known -> known.client == typed.trimmed() }
     return stored?.let(ClientChoice::Known) ?: typed
 }

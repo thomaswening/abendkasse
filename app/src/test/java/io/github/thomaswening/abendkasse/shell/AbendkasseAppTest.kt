@@ -18,6 +18,7 @@ import io.github.thomaswening.abendkasse.invoice.INVENTED_PROFILE
 import io.github.thomaswening.abendkasse.profile.ProfileStore
 import io.github.thomaswening.abendkasse.profile.inMemoryProfileStore
 import io.github.thomaswening.abendkasse.saving.FakeDocuments
+import io.github.thomaswening.abendkasse.saving.FakeEmailStep
 import io.github.thomaswening.abendkasse.saving.OWN_COPIES_FOLDER
 import io.github.thomaswening.abendkasse.saving.OwnCopies
 import kotlinx.coroutines.CoroutineScope
@@ -213,7 +214,7 @@ class AbendkasseAppTest {
         composeRule.setContent {
             AbendkasseTheme {
                 val database = emptyDatabase()
-                val files = InvoiceFiles(InvoiceArchive(database), FakeDocuments(), OwnCopies(folder.root.resolve(OWN_COPIES_FOLDER)))
+                val files = InvoiceFiles(InvoiceArchive(database), FakeDocuments(), OwnCopies(folder.root.resolve(OWN_COPIES_FOLDER)), FakeEmailStep())
                 AbendkasseApp(store, StoredData(database, store), KnownVenues(database), Drafts(database), files)
             }
         }

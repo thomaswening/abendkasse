@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- What an email app may be given to read: the app's own copies of the invoices (OwnCopies.kt), nothing else. -->
+<paths>
+    <files-path
+        name="invoices"
+        path="invoices/" />
+</paths>

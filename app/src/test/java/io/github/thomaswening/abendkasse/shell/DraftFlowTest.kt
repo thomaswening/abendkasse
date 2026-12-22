@@ -29,11 +29,14 @@ import io.github.thomaswening.abendkasse.form.toDraftContent
 import io.github.thomaswening.abendkasse.invoice.INVENTED_PROFILE
 import io.github.thomaswening.abendkasse.profile.inMemoryProfileStore
 import io.github.thomaswening.abendkasse.saving.FakeDocuments
+import io.github.thomaswening.abendkasse.saving.FakeEmailStep
 import io.github.thomaswening.abendkasse.saving.OWN_COPIES_FOLDER
 import io.github.thomaswening.abendkasse.saving.OwnCopies
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.ExternalResource
@@ -53,6 +56,7 @@ private const val FADE_TIMEOUT_MILLIS = 1_000L
 /** Where CI collects the screenshots for the pull request's demo report. */
 private const val SCREENSHOT_FOLDER = "build/outputs/roborazzi"
 
+private const val PREVIEW_SWITCH = "Vorschau vor dem Speichern zeigen"
 private const val EVENT_LABEL = "Veranstaltung"
 private const val KEPT_MESSAGE = "Als Entwurf gespeichert"
 private const val DELETED_MESSAGE = "Entwurf gelöscht: Winter Night"
@@ -85,6 +89,9 @@ class DraftFlowTest {
     private val database = emptyDatabase()
     private val drafts = Drafts(database)
     private var today = TODAY
+
+    /** Whether the shortcut "Neue Rechnung" was tapped and the app has not answered yet. */
+    private var isNewInvoiceRequested by mutableStateOf(false)
 
     /** Raised to show the app anew, with nothing but what the phone stored. */
     private var startCount by mutableStateOf(1)
@@ -264,6 +271,55 @@ class DraftFlowTest {
         composeRule.waitUntil(FADE_TIMEOUT_MILLIS) { countOf("Rückgängig") == 0 }
     }
 
+    /** [REQ-046](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-046) */
+    @Test
+    fun `the shortcut opens a new invoice`() {
+        // Arrange
+        showApp()
+
+        // Act
+        isNewInvoiceRequested = true
+
+        // Assert
+        waitForText(EVENT_LABEL)
+        assertFalse(isNewInvoiceRequested)
+    }
+
+    /** [REQ-046](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-046), [REQ-051](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-051) */
+    @Test
+    fun `the shortcut keeps the invoice being written as a draft and opens an empty one`() {
+        // Arrange
+        showApp()
+        openNewInvoice()
+        typeEvent("Winter Night")
+
+        // Act
+        isNewInvoiceRequested = true
+
+        // Assert
+        composeRule.waitUntil(TIMEOUT_MILLIS) { countOf("Winter Night") == 0 }
+        waitForText(EVENT_LABEL)
+        waitForDrafts("Winter Night")
+    }
+
+    /** [REQ-046](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-046) */
+    @Test
+    fun `the shortcut waits for changed settings to be saved or discarded`() {
+        // Arrange
+        showApp()
+        composeRule.onNodeWithText("Einstellungen").performClick()
+        waitForText(PREVIEW_SWITCH)
+        composeRule.onNodeWithText(PREVIEW_SWITCH).performClick()
+
+        // Act
+        isNewInvoiceRequested = true
+        composeRule.waitForIdle()
+
+        // Assert
+        composeRule.onNodeWithText(PREVIEW_SWITCH).assertExists()
+        assertTrue(isNewInvoiceRequested)
+    }
+
     @Test
     fun `screenshot of a deleted draft that can be brought back`() {
         // Arrange
@@ -279,7 +335,7 @@ class DraftFlowTest {
     private fun showApp() {
         val store = inMemoryProfileStore()
         runBlocking { store.save(INVENTED_PROFILE) }
-        val files = InvoiceFiles(InvoiceArchive(database), FakeDocuments(), OwnCopies(folder.root.resolve(OWN_COPIES_FOLDER)))
+        val files = InvoiceFiles(InvoiceArchive(database), FakeDocuments(), OwnCopies(folder.root.resolve(OWN_COPIES_FOLDER)), FakeEmailStep())
         composeRule.setContent {
             key(startCount) {
                 AbendkasseTheme {
@@ -291,6 +347,8 @@ class DraftFlowTest {
                         files = files,
                         currentDay = { today },
                         newInvoiceForm = { formOpenedAt(today.atTime(21, 0)) },
+                        isNewInvoiceRequested = isNewInvoiceRequested,
+                        onNewInvoiceOpened = { isNewInvoiceRequested = false },
                     )
                 }
             }

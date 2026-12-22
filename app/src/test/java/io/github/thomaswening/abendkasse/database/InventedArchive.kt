@@ -44,13 +44,25 @@ internal fun draftOf(eventName: String): DraftContent = DraftContent(
     isGigDatePicked = true,
     start = LocalTime.of(22, 0),
     end = null,
-    fee = DraftFeeColumns(FeeKind.HOURLY, flatText = "", rateText = "50,00", isKeepingRate = false, prefilledRateCents = 5_000),
+    fee = DraftFeeColumns(
+        kind = FeeKind.HOURLY,
+        flatText = "",
+        rateText = "50,00",
+        isKeepingRate = false,
+        prefilledRateCents = 5_000,
+        prefilledFlatCents = null,
+        isTypedBeforeVenue = false,
+    ),
     editedItemLine = null,
     editedItemLineBasis = null,
     pickedInvoiceDate = null,
     typedNumber = null,
     part = FormPart.GIG,
     confirmedNotes = emptyList(),
+    clientEmail = "",
+    prefilledEventName = null,
+    prefilledStart = null,
+    prefilledEnd = null,
 )
 
 /** An empty database in memory, gone when the test ends. */

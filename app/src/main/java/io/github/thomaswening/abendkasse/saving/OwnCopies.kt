@@ -11,6 +11,7 @@ internal const val OWN_COPIES_FOLDER = "invoices"
 /**
  * abendkasse's own copy of every PDF it generated, one file per invoice number in [directory]
  * ([REQ-019](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-019)).
+ * The email attaches it ([REQ-022](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-022)).
  * The list opens and re-sends an invoice from it ([REQ-033](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-033)).
  * It is not an archive: it is lost with the app's data
  * ([REQ-021](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-021)).

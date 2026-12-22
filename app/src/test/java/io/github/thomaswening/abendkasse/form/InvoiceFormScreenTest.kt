@@ -54,6 +54,8 @@ private const val OTHER_TIMES_LINE =
 private const val CHANGED_RATE_MESSAGE =
     "Halle Nord hat jetzt den Stundensatz 60,00 EUR. Dieser Entwurf rechnet weiter mit 50,00 EUR."
 
+private const val LAST_FEE_MESSAGE = "Zuletzt für Club Example: 250,00 EUR. Stimmt das Honorar?"
+
 private const val INVOICE_DATE_AHEAD_MESSAGE =
     "Das Rechnungsdatum liegt in der Zukunft. Du kannst die Rechnung ab dem 23.09.2026 erstellen."
 
@@ -815,14 +817,134 @@ class InvoiceFormScreenTest {
     @Test
     fun `screenshot of a venue's hourly rate changed for this gig`() {
         // Arrange
-        val form = COMPLETE_FORM
-            .afterVenuePicked(HALLE_NORD)
+        val form = COMPLETE_HOURLY_FORM
             .afterEndPicked(LocalTime.of(5, 30))
             .afterFeeTyped("60")
         showForm(form.at(FormPart.INVOICE))
 
         // Act and assert
         composeRule.onRoot().captureRoboImage("$SCREENSHOT_FOLDER/form-13-hourly-rate.png")
+    }
+
+    /** [REQ-015](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-015) */
+    @Test
+    fun `a fee typed before the venue shows what the venue got last`() {
+        // Act
+        showForm(FORM_WITH_FEE_TYPED_BEFORE_VENUE.at(FormPart.INVOICE))
+
+        // Assert
+        composeRule.onNodeWithText("300").assertExists()
+        composeRule.onNodeWithText(LAST_FEE_MESSAGE).assertExists()
+    }
+
+    /** [REQ-015](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-015) */
+    @Test
+    fun `the note on the fee goes away when the fee is typed again`() {
+        // Arrange
+        showForm(FORM_WITH_FEE_TYPED_BEFORE_VENUE.at(FormPart.INVOICE))
+
+        // Act
+        composeRule.onNodeWithText("Honorar in EUR").performTextReplacement("310")
+
+        // Assert
+        composeRule.onNodeWithText(LAST_FEE_MESSAGE).assertDoesNotExist()
+    }
+
+    /** [REQ-015](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-015), [REQ-016](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-016) */
+    @Test
+    fun `the question names the fee the venue got last`() {
+        // Arrange
+        showForm(FORM_WITH_FEE_TYPED_BEFORE_VENUE.at(FormPart.INVOICE))
+
+        // Act
+        tapGenerate()
+
+        // Assert
+        composeRule.onNodeWithText("• $LAST_FEE_MESSAGE").assertExists()
+    }
+
+    /** [REQ-015](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-015), [REQ-048](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-048) */
+    @Test
+    fun `a flat fee typed before a venue with a rate shows the venue's rate`() {
+        // Act
+        showForm(COMPLETE_FORM.afterVenuePicked(HALLE_NORD).at(FormPart.INVOICE))
+
+        // Assert
+        composeRule.onNodeWithText("Stundensatz für Halle Nord: 50,00 EUR. Stimmt das Honorar?").assertExists()
+    }
+
+    /** [REQ-015](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-015) */
+    @Test
+    fun `a pre-filled flat fee says where it comes from`() {
+        // Act
+        showForm(EMPTY_FORM.afterVenuePicked(CLUB_WITH_LAST_INVOICE).at(FormPart.INVOICE))
+
+        // Assert
+        composeRule.onNodeWithText("Wie auf der letzten Rechnung für diesen Ort.").assertExists()
+    }
+
+    /** [REQ-016](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-016), [REQ-023](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-023) */
+    @Test
+    fun `the screen for a new venue says how an email address looks`() {
+        // Arrange
+        showForm(COMPLETE_FORM_WITH_NEW_CLIENT.afterClientEmailTyped("buchhaltung@club").afterNewVenueOpened())
+
+        // Act
+        composeRule.onNodeWithText(DONE_LABEL).performScrollTo().performClick()
+
+        // Assert
+        composeRule.onNodeWithText("Eine E-Mail-Adresse sieht so aus: name@beispiel.de.").assertExists()
+    }
+
+    @Test
+    fun `screenshot of a new client's email address`() {
+        // Arrange
+        showForm(COMPLETE_FORM_WITH_NEW_CLIENT.afterClientEmailTyped("buchhaltung@example.org").afterNewVenueOpened())
+
+        // Act and assert
+        composeRule.onRoot().captureRoboImage("$SCREENSHOT_FOLDER/form-17-client-email.png")
+    }
+
+    @Test
+    fun `screenshot of an email address refused`() {
+        // Arrange
+        showForm(COMPLETE_FORM_WITH_NEW_CLIENT.afterClientEmailTyped("buchhaltung@club").afterNewVenueOpened())
+        composeRule.onNodeWithText(DONE_LABEL).performScrollTo().performClick()
+
+        // Act and assert
+        composeRule.onRoot().captureRoboImage("$SCREENSHOT_FOLDER/form-17b-client-email-refused.png")
+    }
+
+    @Test
+    fun `screenshot of a fee pre-filled from the last invoice`() {
+        // Arrange
+        showForm(FORM_WITH_KNOWN_VENUE.afterVenuePicked(CLUB_WITH_LAST_INVOICE).at(FormPart.INVOICE))
+
+        // Act and assert
+        composeRule.onRoot().captureRoboImage("$SCREENSHOT_FOLDER/form-18-prefilled-fee.png")
+    }
+
+    @Test
+    fun `screenshot of a fee typed before the venue`() {
+        // Arrange
+        showForm(FORM_WITH_FEE_TYPED_BEFORE_VENUE.at(FormPart.INVOICE))
+
+        // Act and assert
+        composeRule.onRoot().captureRoboImage("$SCREENSHOT_FOLDER/form-18b-fee-typed-before-venue.png")
+    }
+
+    @OptIn(ExperimentalRoborazziApi::class)
+    @Test
+    fun `screenshot of the question about a fee typed before the venue`() {
+        // Arrange
+        showForm(FORM_WITH_FEE_TYPED_BEFORE_VENUE.at(FormPart.INVOICE))
+
+        // Act
+        tapGenerate()
+        composeRule.waitForIdle()
+
+        // Assert
+        captureScreenRoboImage("$SCREENSHOT_FOLDER/form-18c-question-fee.png")
     }
 
     private fun tapGenerate() {

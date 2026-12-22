@@ -304,6 +304,20 @@ class InvoiceArchiveTest {
         assertEquals(INVENTED_CLIENT.name, database.clients().client(venue.clientId)?.name)
     }
 
+    /** [REQ-023](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-023) */
+    @Test
+    fun `issuing an invoice for a new client stores the client's email address`() = runTest {
+        // Arrange
+        val client = ClientOfVenue.New(INVENTED_CLIENT, email = "buchhaltung@example.com")
+        val toIssue = TO_ISSUE.copy(venue = VenueOfInvoice.New("Keller Example", "Bremen", client))
+
+        // Act
+        archive.issue(toIssue)
+
+        // Assert
+        assertEquals("buchhaltung@example.com", database.clients().all().single().email)
+    }
+
     /** [REQ-011](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-011) */
     @Test
     fun `the invoice for a new venue is linked to it`() = runTest {
