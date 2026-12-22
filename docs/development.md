@@ -142,7 +142,8 @@ erDiagram
     int editedAtMillis "orders the list"
     text venue_and_client "last details, or as typed"
     text gig "event, date, times"
-    text fee "as typed, with the rate pre-filled"
+    text fee "as typed, with the fee or rate pre-filled"
+    text prefilled "event and times from the last invoice"
     text changed_by_hand "item line, invoice date, number, else null"
     text part "screen it was left at"
     text confirmedNotes "not asked about again"
@@ -152,6 +153,7 @@ erDiagram
 The pair of year and counter is the key of `issued_numbers`, so the database itself refuses a number issued twice ([REQ-012](requirements.md#req-012)).
 
 A draft stores what the performer entered, as typed, after every entry ([REQ-051](requirements.md#req-051)).
+It also stores what abendkasse pre-filled from the venue's last invoice ([REQ-015](requirements.md#req-015)), so that a draft opened later still tells a typed value from a pre-filled one.
 It has no number: the number, the invoice date and the item line stay empty in the table until the performer changes them ([REQ-053](requirements.md#req-053)).
 It also stores the part of the form it was left at ([REQ-052](requirements.md#req-052)) and the notes the performer has confirmed ([REQ-016](requirements.md#req-016)).
 Neither counts as an edit, so a draft keeps its place in the list when only they change.
@@ -163,6 +165,7 @@ Issuing the invoice deletes its draft in the same transaction, so neither can be
 | A number is issued once, with its invoice, or not at all | `InvoiceArchiveTest` | a second invoice under `2026-002` stored | `NumberAlreadyIssued`, and the first invoice unchanged |
 | An invoice is read back as it was issued ([REQ-030](requirements.md#req-030)) | `InvoiceArchiveTest` | any field changed | the same tax case, amounts, gig and fee |
 | The invoice form lists the venue of the most recently numbered invoice first, venues without an invoice last ([REQ-014](requirements.md#req-014)) | `KnownVenuesTest` | `Bar Example` (`2025-090`) before `Club Example` (`2026-001`) | `Club Example`, then `Bar Example` |
+| A venue proposes the values of its invoice with the highest number, and no fee when that one was billed by the hour ([REQ-015](requirements.md#req-015)) | `KnownVenuesTest` | the fee of `2026-003`, issued after `2026-007` | the fee of `2026-007` |
 | A draft goes with its invoice, and only then ([REQ-051](requirements.md#req-051)) | `DraftsTest` | the draft still listed after its invoice is issued, or gone after a refused number | the draft gone with the issued invoice |
 | A form comes back from its draft as it was left ([REQ-051](requirements.md#req-051), [REQ-053](requirements.md#req-053)) | `DraftMappingTest` | any field changed | the same form at the same part; the invoice date is today if it was never changed |
 | A database of every older version still opens with its data | `AbendkasseDatabaseTest` | `Migration didn't properly handle`, `A migration from 1 to 2 was required but not found` | the invoice and the draft of the older version read back unchanged |
@@ -183,6 +186,27 @@ Issuing the invoice deletes its draft in the same transaction, so neither can be
 
 On Windows, `AbendkasseDatabaseTest` opens the older database by its full path with a driver.
 Room's test helper otherwise compares file names by `/` and fails there; on Linux both ways work.
+
+### Email and shortcut
+
+abendkasse hands a saved invoice to the email app and sends nothing itself ([REQ-022](requirements.md#req-022)).
+
+- **Which copy.** The attachment is abendkasse's own copy of the PDF, under the name proposed for the saved file.
+- **Who may read it.** A `FileProvider` shares only the folder of these copies (`app/src/main/res/xml/shared_files.xml`), one file at a time, with the app the performer picks.
+- **Which apps.** Only email apps are offered, in Android's own chooser, because abendkasse's own would have no "Always".
+
+The shortcut "Neue Rechnung" ([REQ-046](requirements.md#req-046)) is published each time abendkasse starts, not declared in the manifest.
+A declared one has to name the application ID, which differs between the test build and the release.
+
+| Rule | Test | Reported | Accepted |
+|---|---|---|---|
+| The email holds the recipient, the filled templates and the PDF ([REQ-022](requirements.md#req-022), [REQ-023](requirements.md#req-023)) | `InvoiceEmailTest`, `EmailTemplatesTest` | a missing attachment, `{Nummer}` left in the subject | "Rechnung 2026-003 – Example Night, 19.09.2026" |
+| The email opens after the invoice is saved, and only then | `SaveFlowTest` | an email after a cancelled save | one email per saved invoice |
+| The shortcut never loses an entry | `DraftFlowTest` | the invoice being written gone | it stays as a draft |
+
+On Windows, `InvoiceEmailTest` skips the test that shares a real file.
+`FileProvider` compares paths by `/` and refuses every file there.
+CI runs on Linux, where the test runs.
 
 ### Backup, export and delete
 
@@ -222,7 +246,7 @@ flowchart LR
 | An export imported into an empty app gives back the same data, and the counter continues | `StoredDataTest` | a field lost on the way, `2026-001` proposed after `2026-014` | the same export file again, `2026-015` |
 | An import is refused while data is stored, and changes nothing then | `StoredDataTest` | `Imported` with an issued number, a client or a draft stored | `DataExists`, the data as before |
 | A file that is not abendkasse's export, of a later version or damaged changes nothing | `StoredDataTest` | data stored from such a file | `NotAnExport` or `NewerVersion`, nothing stored |
-| An export of an older version is still taken over ([REQ-041](requirements.md#req-041)) | `StoredDataTest` | `NotAnExport` for a file of version 1, which has no drafts, or of version 2, whose drafts have no part | `Imported`, drafts of version 2 at part 1 |
+| An export of an older version is still taken over ([REQ-041](requirements.md#req-041)) | `StoredDataTest` | `NotAnExport` for a file of version 1, which has no drafts, of version 2, whose drafts have no part, or of version 3, whose drafts have no email address | `Imported`, drafts of version 2 at part 1 |
 | Deleting all data deletes everything, the issued numbers included, and an import works afterwards ([REQ-042](requirements.md#req-042)) | `StoredDataTest` | a row or the profile left behind, the import refused | nothing stored, `2026-001` proposed, `Imported` |
 
 **When the database's tables change**, the export file does not change by itself: its fields have their own names, mapped in `backup/ExportFile.kt`.
