@@ -1,7 +1,8 @@
 # Builds the debug APK, checks that it has no internet permission, runs the unit tests, the
 # architecture tests and the invoice PDF test, and keeps the APK, the screenshots and the PDF for the
 # pull request's demo report. On a pull request it also links the APK at the top of the description.
-# Runs on every pull request and on main. What each job checks and what to
+# Runs on every pull request and on main; the invoice PDF test skips a pull request that cannot affect
+# the PDF. What each job checks and what to
 # do when it fails: https://github.com/thomaswening/abendkasse/blob/main/docs/development.md#build-workflow
 name: build
 
@@ -38,7 +39,7 @@ jobs:
       - name: Mark the test build as building
         if: env.WRITE_STATUS == 'true'
         run: python tools/pr_build_status.py building --pr "$PR_NUMBER" --commit "$HEAD_SHA" --run-url "$RUN_URL"
-      - name: Test the test-build status script
+      - name: Test the workflow's scripts
         run: python -m unittest discover -s tools -p "test_*.py"
       - uses: actions/setup-java@v4
         with:
@@ -113,8 +114,24 @@ jobs:
           name: architecture-test-reports
           path: app/build/reports/tests/
 
+  invoice-pdf-needed:
+    name: Can this change affect the invoice PDF?
+    runs-on: ubuntu-latest
+    outputs:
+      needed: ${{ steps.changed-files.outputs.needed }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2 # the merge commit and its first parent, the base branch
+      - name: Compare the changed files with those the PDF depends on
+        id: changed-files
+        run: python tools/invoice_pdf_affected.py >> "$GITHUB_OUTPUT"
+
   invoice-pdf:
     name: Invoice PDF on an emulator
+    needs: invoice-pdf-needed
+    # Always on main, so that a change the list of paths misses is found right after its merge.
+    if: github.event_name == 'push' || needs.invoice-pdf-needed.outputs.needed == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
