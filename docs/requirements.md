@@ -1,5 +1,5 @@
 # abendkasse: Verifiable Product Requirements
-Version: 0.32 draft | 22 December 2026
+Version: 0.33 draft | 22 December 2026
 
 **Status:**
 
@@ -473,7 +473,7 @@ The invoice SHALL show only the total, not the hours or the rate.
 - **Note:** a rounding rule in the app is a later COULD ([REQ-049](#req-049)).
 
 <a id="req-016"></a>**REQ-016 — Input checks (SHALL).**
-BEFORE generating, abendkasse SHALL refuse an empty required field, a fee or hourly rate of zero or less, a gig date in the future, an invoice date in the future or before the gig date, a new client's postal code that is not five digits, and a new client's email address that cannot be one ([REQ-023](#req-023)), each with a message that names the field.
+BEFORE generating, abendkasse SHALL refuse an empty required field, a fee or hourly rate of zero or less, a gig date in the future, an invoice date in the future or before the gig date, a new client's postal code that is not five digits, and an email address that cannot be one, a new client's or the invoice's own recipient ([REQ-023](#req-023)), each with a message that names the field.
 "Weiter" ([REQ-014](#req-014)) SHALL check the fields of part 1 in the same way, except that it SHALL let a gig date in the future pass ([REQ-050](#req-050)).
 The screen for a new venue SHALL check its own fields before it returns to part 1.
 The required fields SHALL be the venue, the event name, the start and end time, the fee or hourly rate, and the invoice number; for a new venue also its city and client, and for a new client also its street, postal code and city.
@@ -614,13 +614,22 @@ abendkasse SHALL NOT send anything itself.
 <a id="req-023"></a>**REQ-023 — Client email address (SHOULD).**
 abendkasse SHOULD store an optional email address per client.
 WHEN it is set, THEN abendkasse SHOULD pre-fill it as the recipient.
+WHEN the invoice goes to a stored client, THEN the form SHALL show this recipient, or that there is none, and SHALL let the performer change, add or empty it.
+A changed recipient SHALL apply to this invoice only.
+WHEN the performer ticks to keep it, THEN abendkasse SHALL store it for the client once the invoice is saved, or remove the client's address if the recipient was emptied.
+The client's other [venues](#venue) and later invoices then use it too.
+A [draft](#invoice-draft) SHALL keep its changed recipient, even when the client's address changes meanwhile; one with no changed recipient SHALL follow the client's address.
 abendkasse SHALL refuse an address that cannot be one: without an "@", or without a dot in the part after it.
 
 - **Example:** "buchhaltung@club" is refused with "Eine E-Mail-Adresse sieht so aus: name@beispiel.de."
+- **Example:** Example Events GmbH has "buchhaltung@example.com", and the performer changes the recipient to "kasse@example.org".
+  This invoice's email goes to "kasse@example.org", and the form still names the stored address.
+  Without the tick, the next invoice proposes "buchhaltung@example.com" again; with it, "kasse@example.org".
 - **Rationale:** the recipient is then one tap less.
   Not every client gives an email address for invoices, so the field stays optional.
   A mistyped address would send the invoice nowhere, or to nobody who notices.
-- **Decided:** Thomas, 17 December 2026; 22 December 2026 (an address that cannot be one is refused, before slice 3.6).
+  Who receives one invoice is not always who receives the client's invoices in general, so a change is kept for the client only on purpose, like the hourly rate ([REQ-048](#req-048)).
+- **Decided:** Thomas, 17 December 2026; 22 December 2026 (an address that cannot be one is refused, before slice 3.6; the recipient belongs to the invoice, can be emptied and is kept for the client by a tick, before slice 3.7).
 
 ## 8. Data and privacy
 
@@ -897,3 +906,4 @@ Git has every earlier wording.
 | 0.30 | 22 Dec 2026 | Drafts and form split, after trying slice 3.3 | Every entry is kept as an [invoice draft](#invoice-draft) ([REQ-051](#req-051), new), several are listed above the invoices ([REQ-052](#req-052), new), and a draft finished later has fixed rules for number, date and rate ([REQ-053](#req-053), new; [REQ-013](#req-013), [REQ-048](#req-048)). Invoices prepared before the gig move into the first release ([REQ-050](#req-050), from later releases). The form has two parts, a new venue its own screen ([REQ-014](#req-014), [OPEN-I](#open-i)); "Weiter" checks part 1 ([REQ-016](#req-016)). One question lists all notes ([REQ-016](#req-016), [REQ-006](#req-006)). Drafts are in the backup and the export, block an import and go with all data ([REQ-025](#req-025), [REQ-041](#req-041), [REQ-042](#req-042)). Editorial: Status cut to four bullets; **WHERE** replaced by **WHEN** ([REQ-015](#req-015), [REQ-023](#req-023), [REQ-048](#req-048)); [REQ-017](#req-017) no longer calls [OPEN-G](#open-g) open. |
 | 0.31 | 22 Dec 2026 | Building slice 3.5 | The example quotes the note below the item line in its new wording, since the date and the times are now on part 1 ([REQ-006](#req-006)). No requirement changed in substance. |
 | 0.32 | 22 Dec 2026 | Before slice 3.6 | The last invoice for a venue is the one with the highest number. A rate that was not kept for the venue is not proposed. A fee typed before the venue stays, with a note that names the venue's fee ([REQ-015](#req-015)); the question about the notes lists it ([REQ-016](#req-016)). A client's email address that cannot be one is refused ([REQ-023](#req-023), [REQ-016](#req-016)). |
+| 0.33 | 22 Dec 2026 | Before slice 3.7 | The form shows the recipient of the email for a stored client and lets the performer change, add or empty it. The recipient belongs to the invoice; a tick keeps it for the client. A draft keeps its changed recipient ([REQ-023](#req-023)). The check of an email address covers it ([REQ-016](#req-016)). |
