@@ -248,8 +248,7 @@ class InvoiceArchiveTest {
     fun `an invoice keeps its client's address after the client is edited`() = runTest {
         // Arrange
         val clientId = database.clients().insert(INVENTED_CLIENT_ROW)
-        val venueId = database.venues().insert(VenueRow(name = "Club Example", city = "Hamburg", clientId = clientId, hourlyRateCents = null))
-        archive.issue(STORED_FLAT_INVOICE.forVenue(venueId))
+        archive.issue(STORED_FLAT_INVOICE.toClient(clientId))
         database.clients().update(INVENTED_CLIENT_ROW.copy(id = clientId, address = AddressColumns("Umzugsweg 9", "50668", "Köln")))
 
         // Act
@@ -263,8 +262,7 @@ class InvoiceArchiveTest {
     @Test
     fun `deleting a venue keeps its invoices`() = runTest {
         // Arrange
-        val clientId = database.clients().insert(INVENTED_CLIENT_ROW)
-        val venue = VenueRow(name = "Club Example", city = "Hamburg", clientId = clientId, hourlyRateCents = null)
+        val venue = VenueRow(name = "Club Example", city = "Hamburg")
         val venueId = database.venues().insert(venue)
         archive.issue(STORED_FLAT_INVOICE.forVenue(venueId))
         database.venues().delete(venue.copy(id = venueId))
@@ -293,7 +291,7 @@ class InvoiceArchiveTest {
     @Test
     fun `issuing an invoice for a new venue stores the venue and its new client`() = runTest {
         // Arrange
-        val toIssue = TO_ISSUE.copy(venue = VenueOfInvoice.New("Keller Example", "Bremen", ClientOfVenue.New(INVENTED_CLIENT)))
+        val toIssue = TO_ISSUE.copy(venue = VenueOfInvoice.New("Keller Example", "Bremen"))
 
         // Act
         archive.issue(toIssue)
@@ -301,15 +299,14 @@ class InvoiceArchiveTest {
         // Assert
         val venue = database.venues().all().single()
         assertEquals(listOf("Keller Example", "Bremen"), listOf(venue.name, venue.city))
-        assertEquals(INVENTED_CLIENT.name, database.clients().client(venue.clientId)?.name)
+        assertEquals(INVENTED_CLIENT.name, database.clients().all().single().name)
     }
 
     /** [REQ-023](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-023) */
     @Test
     fun `issuing an invoice for a new client stores the client's email address`() = runTest {
         // Arrange
-        val client = ClientOfVenue.New(INVENTED_CLIENT, email = "buchhaltung@example.com")
-        val toIssue = TO_ISSUE.copy(venue = VenueOfInvoice.New("Keller Example", "Bremen", client))
+        val toIssue = TO_ISSUE.copy(client = ClientOfInvoice.New(INVENTED_CLIENT, email = "buchhaltung@example.com"))
 
         // Act
         archive.issue(toIssue)
@@ -322,7 +319,7 @@ class InvoiceArchiveTest {
     @Test
     fun `the invoice for a new venue is linked to it`() = runTest {
         // Arrange
-        val toIssue = TO_ISSUE.copy(venue = VenueOfInvoice.New("Keller Example", "Bremen", ClientOfVenue.New(INVENTED_CLIENT)))
+        val toIssue = TO_ISSUE.copy(venue = VenueOfInvoice.New("Keller Example", "Bremen"))
 
         // Act
         archive.issue(toIssue)
@@ -332,39 +329,12 @@ class InvoiceArchiveTest {
         assertEquals(venueId, archive.invoice(InvoiceNumber(2026, 2))?.venueId)
     }
 
-    /** [REQ-048](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-048) */
-    @Test
-    fun `a rate kept for a known venue is stored with the venue`() = runTest {
-        // Arrange
-        val venueId = storedVenue()
-        val toIssue = TO_ISSUE.copy(venue = VenueOfInvoice.Known(venueId, keptRateCents = 6_000))
-
-        // Act
-        archive.issue(toIssue)
-
-        // Assert
-        assertEquals(6_000L, database.venues().venue(venueId)?.hourlyRateCents)
-    }
-
-    /** [REQ-048](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-048) */
-    @Test
-    fun `a known venue keeps its rate when none is kept with the invoice`() = runTest {
-        // Arrange
-        val venueId = storedVenue(hourlyRateCents = 5_000)
-
-        // Act
-        archive.issue(TO_ISSUE.copy(venue = VenueOfInvoice.Known(venueId)))
-
-        // Assert
-        assertEquals(5_000L, database.venues().venue(venueId)?.hourlyRateCents)
-    }
-
     /** [REQ-012](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-012) */
     @Test
     fun `an invoice refused for its number stores no new venue`() = runTest {
         // Arrange
         archive.issue(STORED_FLAT_INVOICE)
-        val toIssue = TO_ISSUE.copy(venue = VenueOfInvoice.New("Keller Example", "Bremen", ClientOfVenue.New(INVENTED_CLIENT)))
+        val toIssue = TO_ISSUE.copy(venue = VenueOfInvoice.New("Keller Example", "Bremen"))
 
         // Act
         val result = archive.issue(toIssue)
@@ -405,7 +375,20 @@ class InvoiceArchiveTest {
 
     /** [REQ-011](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-011), [REQ-023](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-023) */
     @Test
-    fun `an invoice leaves a known client as it was`() = runTest {
+    fun `an invoice leaves a stored client as it was`() = runTest {
+        // Arrange
+        val clientId = database.clients().insert(INVENTED_CLIENT_ROW)
+
+        // Act
+        archive.issue(TO_ISSUE.copy(client = ClientOfInvoice.Known(clientId)))
+
+        // Assert
+        assertEquals(INVENTED_CLIENT_ROW, database.clients().all().single().copy(id = 0))
+    }
+
+    /** [REQ-011](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-011), [REQ-015](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-015) */
+    @Test
+    fun `a stored venue can be invoiced to a new client, which the invoice is linked to`() = runTest {
         // Arrange
         val venueId = storedVenue()
 
@@ -413,19 +396,45 @@ class InvoiceArchiveTest {
         archive.issue(TO_ISSUE.copy(venue = VenueOfInvoice.Known(venueId)))
 
         // Assert
-        assertEquals(INVENTED_CLIENT_ROW, database.clients().all().single().copy(id = 0))
+        val stored = archive.invoice(InvoiceNumber(2026, 2))
+        assertEquals(venueId, stored?.venueId)
+        assertEquals(database.clients().all().single().id, stored?.clientId)
     }
 
-    private suspend fun storedVenue(hourlyRateCents: Long? = null): Long {
-        val clientId = database.clients().insert(INVENTED_CLIENT_ROW)
-        return database.venues().insert(VenueRow(name = "Club Example", city = "Hamburg", clientId = clientId, hourlyRateCents = hourlyRateCents))
+    /** [REQ-011](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-011) */
+    @Test
+    fun `a stored venue keeps its name and city when it is invoiced to another client`() = runTest {
+        // Arrange
+        val venueId = storedVenue()
+
+        // Act
+        archive.issue(TO_ISSUE.copy(venue = VenueOfInvoice.Known(venueId)))
+
+        // Assert
+        assertEquals(listOf(VenueRow(venueId, "Club Example", "Hamburg")), database.venues().all())
     }
+
+    /** [REQ-011](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-011), [REQ-012](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-012) */
+    @Test
+    fun `an invoice refused for its number stores no new client`() = runTest {
+        // Arrange
+        archive.issue(STORED_FLAT_INVOICE)
+
+        // Act
+        archive.issue(TO_ISSUE)
+
+        // Assert
+        assertEquals(emptyList<ClientRow>(), database.clients().all())
+    }
+
+    private suspend fun storedVenue(): Long = database.venues().insert(VenueRow(name = "Club Example", city = "Hamburg"))
 }
 
-/** [STORED_FLAT_INVOICE] as the form hands it over, for a venue each test sets. */
+/** [STORED_FLAT_INVOICE] as the form hands it over, for a new venue and a new client. */
 private val TO_ISSUE = InvoiceToIssue(
     invoice = STORED_FLAT_INVOICE.invoice,
     gig = STORED_FLAT_INVOICE.gig,
     fee = STORED_FLAT_INVOICE.fee,
-    venue = VenueOfInvoice.Known(id = 0),
+    venue = VenueOfInvoice.New("Club Example", "Hamburg"),
+    client = ClientOfInvoice.New(INVENTED_CLIENT),
 )

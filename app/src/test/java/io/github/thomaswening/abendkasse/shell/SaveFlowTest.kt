@@ -20,12 +20,15 @@ import io.github.thomaswening.abendkasse.database.KnownVenues
 import io.github.thomaswening.abendkasse.database.INVENTED_CLIENT_ROW
 import io.github.thomaswening.abendkasse.database.VenueRow
 import io.github.thomaswening.abendkasse.database.emptyDatabase
-import io.github.thomaswening.abendkasse.form.CLUB_WITH_EMAIL
+import io.github.thomaswening.abendkasse.form.CLUB_EXAMPLE
 import io.github.thomaswening.abendkasse.form.COMPLETE_FORM
 import io.github.thomaswening.abendkasse.database.FormPart
 import io.github.thomaswening.abendkasse.form.COMPLETE_FORM_WITH_NEW_CLIENT
+import io.github.thomaswening.abendkasse.form.COMPLETE_FORM_WITH_OTHER_CLIENT
+import io.github.thomaswening.abendkasse.form.EXAMPLE_EVENTS_WITH_EMAIL
 import io.github.thomaswening.abendkasse.form.FORM_WITH_EVERY_NOTE
 import io.github.thomaswening.abendkasse.form.InvoiceFormState
+import io.github.thomaswening.abendkasse.form.REMEMBERED_WITH_EMAIL
 import io.github.thomaswening.abendkasse.form.TODAY
 import io.github.thomaswening.abendkasse.invoice.INVENTED_PROFILE
 import io.github.thomaswening.abendkasse.profile.Profile
@@ -64,8 +67,11 @@ private val CHOSEN_PLACE: Uri = Uri.parse("content://invented.documents/Rechnung
 /** A form for a new venue whose new client has an email address. */
 private val FORM_WITH_CLIENT_EMAIL = COMPLETE_FORM_WITH_NEW_CLIENT.afterClientEmailTyped("kasse@example.org")
 
-/** A form for a known venue whose client has an email address. */
-private val FORM_FOR_CLUB = COMPLETE_FORM.afterVenuePicked(CLUB_WITH_EMAIL)
+/** A form for a stored venue whose last client has an email address. */
+private val FORM_FOR_CLUB = COMPLETE_FORM.afterVenuePicked(CLUB_EXAMPLE, REMEMBERED_WITH_EMAIL)
+
+/** [FORM_FOR_CLUB] going to a new client this time. */
+private val FORM_FOR_CLUB_WITH_OTHER_CLIENT = COMPLETE_FORM_WITH_OTHER_CLIENT.afterClientEmailTyped("kasse@example.org")
 
 /** The invented profile with the preview switched off. */
 private val PROFILE_WITHOUT_PREVIEW: Profile =
@@ -376,7 +382,7 @@ class SaveFlowTest {
 
     /** [REQ-023](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-023) */
     @Test
-    fun `an invoice for a known venue goes to its client's address`() {
+    fun `an invoice for a stored venue goes to the address of the client filled in`() {
         // Arrange
         storeClub()
         openForm(PROFILE_WITHOUT_PREVIEW, FORM_FOR_CLUB)
@@ -387,6 +393,57 @@ class SaveFlowTest {
         // Assert
         waitForSavedInvoice()
         assertEquals("buchhaltung@example.com", emailStep.opened.single().recipient)
+    }
+
+    /** [REQ-011](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-011), [REQ-023](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-023) */
+    @Test
+    fun `an invoice for a stored venue to a new client stores that client and leaves the other one as it was`() {
+        // Arrange
+        storeClub()
+        val before = storedClients()
+        openForm(PROFILE_WITHOUT_PREVIEW, FORM_FOR_CLUB_WITH_OTHER_CLIENT)
+
+        // Act
+        tapGenerate()
+
+        // Assert
+        waitForSavedInvoice()
+        assertEquals(before, storedClients().filter { client -> client.name != "Keller Kultur e. V." })
+        assertEquals(2, storedClients().size)
+        assertEquals("kasse@example.org", emailStep.opened.single().recipient)
+    }
+
+    /** [REQ-011](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-011), [REQ-019](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-019) */
+    @Test
+    fun `a cancelled save for a stored venue stores no new client`() {
+        // Arrange
+        saveDialog.answer = null
+        storeClub()
+        openForm(PROFILE_WITHOUT_PREVIEW, FORM_FOR_CLUB_WITH_OTHER_CLIENT)
+
+        // Act
+        tapGenerate()
+
+        // Assert
+        waitForSaveDialog()
+        assertEquals(listOf(INVENTED_CLIENT_ROW.name), storedClients().map { client -> client.name })
+    }
+
+    /** [REQ-015](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-015) */
+    @Test
+    fun `the client of a saved invoice is filled in for the next one`() {
+        // Arrange
+        storeClub()
+        openForm(PROFILE_WITHOUT_PREVIEW, FORM_FOR_CLUB_WITH_OTHER_CLIENT)
+        tapGenerate()
+        waitForSavedInvoice()
+
+        // Act
+        val last = runBlocking { KnownVenues(database).pastInvoices() }.first()
+
+        // Assert
+        assertEquals(CLUB_EXAMPLE.id, last.venueId)
+        assertEquals("Keller Kultur e. V.", storedClients().single { client -> client.id == last.clientId }.name)
     }
 
     @Test
@@ -439,9 +496,8 @@ class SaveFlowTest {
 
     /** Stores the venue and the client of [FORM_FOR_CLUB] under the ids the form knows them by. */
     private fun storeClub() = runBlocking {
-        val clientId = database.clients().insert(INVENTED_CLIENT_ROW.copy(id = CLUB_WITH_EMAIL.client.id))
-        val club = VenueRow(CLUB_WITH_EMAIL.id, CLUB_WITH_EMAIL.name, CLUB_WITH_EMAIL.city, clientId, hourlyRateCents = null)
-        database.venues().insert(club)
+        database.clients().insert(INVENTED_CLIENT_ROW.copy(id = EXAMPLE_EVENTS_WITH_EMAIL.id))
+        database.venues().insert(VenueRow(CLUB_EXAMPLE.id, CLUB_EXAMPLE.name, CLUB_EXAMPLE.city))
     }
 
     private fun storedClients(): List<ClientRow> = runBlocking { database.clients().all() }

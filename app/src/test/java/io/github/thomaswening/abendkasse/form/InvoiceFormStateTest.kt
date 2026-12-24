@@ -68,20 +68,20 @@ class InvoiceFormStateTest {
     @Test
     fun `an empty venue field offers every known venue in the order given`() {
         // Act
-        val suggestions = EMPTY_FORM.venueSuggestions(KNOWN_VENUES)
+        val suggestions = EMPTY_FORM.venueSuggestions(REMEMBERED)
 
         // Assert
-        assertEquals(KNOWN_VENUES, suggestions)
+        assertEquals(listOf(BAR_EXAMPLE, CLUB_EXAMPLE, HALLE_NORD), suggestions)
     }
 
     /** [REQ-014](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-014) */
     @Test
     fun `typing narrows the venues to those whose name or city matches`() {
         // Arrange
-        val form = EMPTY_FORM.afterVenueTyped("hamb", KNOWN_VENUES)
+        val form = EMPTY_FORM.afterVenueTyped("hamb", REMEMBERED)
 
         // Act
-        val suggestions = form.venueSuggestions(KNOWN_VENUES)
+        val suggestions = form.venueSuggestions(REMEMBERED)
 
         // Assert
         assertEquals(listOf(CLUB_EXAMPLE, HALLE_NORD), suggestions)
@@ -89,19 +89,9 @@ class InvoiceFormStateTest {
 
     /** [REQ-011](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-011) */
     @Test
-    fun `a picked venue brings its client`() {
-        // Act
-        val form = EMPTY_FORM.afterVenuePicked(HALLE_NORD)
-
-        // Assert
-        assertEquals(VenueChoice.Known(HALLE_NORD), form.venue)
-    }
-
-    /** [REQ-011](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-011) */
-    @Test
     fun `typing a known venue's full name picks it`() {
         // Act
-        val form = EMPTY_FORM.afterVenueTyped("club example ", KNOWN_VENUES)
+        val form = EMPTY_FORM.afterVenueTyped("club example ", REMEMBERED)
 
         // Assert
         assertEquals(VenueChoice.Known(CLUB_EXAMPLE), form.venue)
@@ -111,7 +101,7 @@ class InvoiceFormStateTest {
     @Test
     fun `typing an unknown name makes a new venue`() {
         // Act
-        val form = EMPTY_FORM.afterVenueTyped("Keller Example", KNOWN_VENUES)
+        val form = EMPTY_FORM.afterVenueTyped("Keller Example", REMEMBERED)
 
         // Assert
         assertEquals(VenueChoice.New(name = "Keller Example"), form.venue)
@@ -119,25 +109,26 @@ class InvoiceFormStateTest {
 
     /** [REQ-011](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-011) */
     @Test
-    fun `changing a picked venue's name makes a new venue without its client`() {
+    fun `changing a picked venue's name makes a new venue without the client`() {
         // Arrange
-        val form = EMPTY_FORM.afterVenuePicked(CLUB_EXAMPLE)
+        val form = EMPTY_FORM.afterVenuePicked(CLUB_EXAMPLE, REMEMBERED)
 
         // Act
-        val changed = form.afterVenueTyped("Club Example 2", KNOWN_VENUES)
+        val changed = form.afterVenueTyped("Club Example 2", REMEMBERED)
 
         // Assert
         assertEquals(VenueChoice.New(name = "Club Example 2"), changed.venue)
+        assertEquals(ClientChoice.New(), changed.client)
     }
 
     /** [REQ-011](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-011) */
     @Test
     fun `a new venue keeps its city while its name is typed on`() {
         // Arrange
-        val form = EMPTY_FORM.afterVenueTyped("Keller", KNOWN_VENUES).afterVenueCityTyped("Bremen")
+        val form = EMPTY_FORM.afterVenueTyped("Keller", REMEMBERED).afterVenueCityTyped("Bremen")
 
         // Act
-        val typedOn = form.afterVenueTyped("Keller Example", KNOWN_VENUES)
+        val typedOn = form.afterVenueTyped("Keller Example", REMEMBERED)
 
         // Assert
         assertEquals(VenueChoice.New(name = "Keller Example", city = "Bremen"), typedOn.venue)
@@ -147,20 +138,20 @@ class InvoiceFormStateTest {
     @Test
     fun `a new venue can take a known client`() {
         // Arrange
-        val form = EMPTY_FORM.afterVenueTyped("Keller Example", KNOWN_VENUES)
+        val form = EMPTY_FORM.afterVenueTyped("Keller Example", REMEMBERED)
 
         // Act
-        val withClient = form.afterClientPicked(NORD_BOOKING)
+        val withClient = form.afterClientPicked(NORD_BOOKING, REMEMBERED)
 
         // Assert
-        assertEquals(VenueChoice.New(name = "Keller Example", client = ClientChoice.Known(NORD_BOOKING)), withClient.venue)
+        assertEquals(ClientChoice.Known(NORD_BOOKING), withClient.client)
     }
 
     /** [REQ-011](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-011) */
     @Test
     fun `a new venue can take a new client with name and address`() {
         // Arrange
-        val form = EMPTY_FORM.afterVenueTyped("Keller Example", KNOWN_VENUES).afterClientTyped("Keller Kultur e. V.", KNOWN_CLIENTS)
+        val form = EMPTY_FORM.afterVenueTyped("Keller Example", REMEMBERED).afterClientTyped("Keller Kultur e. V.", REMEMBERED)
 
         // Act
         val withAddress = form
@@ -170,17 +161,17 @@ class InvoiceFormStateTest {
 
         // Assert
         val expected = ClientChoice.New(name = "Keller Kultur e. V.", street = "Kellerweg 1", postalCode = "28195", city = "Bremen")
-        assertEquals(VenueChoice.New(name = "Keller Example", client = expected), withAddress.venue)
+        assertEquals(expected, withAddress.client)
     }
 
     /** [REQ-011](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-011) */
     @Test
     fun `typing narrows the clients of a new venue`() {
         // Arrange
-        val form = EMPTY_FORM.afterVenueTyped("Keller Example", KNOWN_VENUES).afterClientTyped("nord", KNOWN_CLIENTS)
+        val form = EMPTY_FORM.afterVenueTyped("Keller Example", REMEMBERED).afterClientTyped("nord", REMEMBERED)
 
         // Act
-        val suggestions = form.clientSuggestions(KNOWN_CLIENTS)
+        val suggestions = form.clientSuggestions(REMEMBERED)
 
         // Assert
         assertEquals(listOf(NORD_BOOKING), suggestions)
@@ -191,7 +182,7 @@ class InvoiceFormStateTest {
     fun `the item line is built from the template and the gig data`() {
         // Arrange
         val form = EMPTY_FORM
-            .afterVenuePicked(CLUB_EXAMPLE)
+            .afterVenuePicked(CLUB_EXAMPLE, REMEMBERED)
             .afterEventNameTyped("Example Night")
             .afterGigDatePicked(TODAY.minusDays(1))
             .afterStartPicked(START)
@@ -323,65 +314,15 @@ class InvoiceFormStateTest {
 
     /** [REQ-048](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-048) */
     @Test
-    fun `picking a venue with an hourly rate pre-fills the rate`() {
-        // Act
-        val form = EMPTY_FORM.afterVenuePicked(HALLE_NORD)
-
-        // Assert
-        assertEquals(FeeInput(kind = FeeKind.HOURLY, rateText = "50,00", prefilledRateCents = 5_000), form.fee)
-    }
-
-    /** [REQ-048](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-048) */
-    @Test
     fun `the calculated fee is the rate times the gig's length to the minute`() {
         // Arrange
-        val form = EMPTY_FORM.afterVenuePicked(HALLE_NORD).afterStartPicked(LocalTime.of(23, 0)).afterEndPicked(LocalTime.of(5, 30))
+        val form = EMPTY_FORM.afterVenuePicked(HALLE_NORD, REMEMBERED).afterStartPicked(LocalTime.of(23, 0)).afterEndPicked(LocalTime.of(5, 30))
 
         // Act
         val cents = form.calculatedFeeCents
 
         // Assert
         assertEquals(32_500L, cents)
-    }
-
-    /** [REQ-048](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-048) */
-    @Test
-    fun `the venue's own rate offers no box to keep it`() {
-        // Act
-        val form = EMPTY_FORM.afterVenuePicked(HALLE_NORD)
-
-        // Assert
-        assertFalse(form.offersKeepingRate)
-    }
-
-    /** [REQ-048](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-048) */
-    @Test
-    fun `a changed rate offers the box to keep it`() {
-        // Act
-        val form = EMPTY_FORM.afterVenuePicked(HALLE_NORD).afterFeeTyped("60")
-
-        // Assert
-        assertTrue(form.offersKeepingRate)
-    }
-
-    /** [REQ-048](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-048) */
-    @Test
-    fun `a rate for a venue that keeps none offers the box to keep it`() {
-        // Act
-        val form = EMPTY_FORM.afterVenuePicked(CLUB_EXAMPLE).afterFeeKindChosen(FeeKind.HOURLY).afterFeeTyped("40")
-
-        // Assert
-        assertTrue(form.offersKeepingRate)
-    }
-
-    /** [REQ-048](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-048) */
-    @Test
-    fun `a flat fee offers no box to keep a rate`() {
-        // Act
-        val form = EMPTY_FORM.afterVenuePicked(HALLE_NORD).afterFeeTyped("60").afterFeeKindChosen(FeeKind.FLAT)
-
-        // Assert
-        assertFalse(form.offersKeepingRate)
     }
 
     /** [REQ-038](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-038) */
@@ -418,7 +359,7 @@ class InvoiceFormStateTest {
     @Test
     fun `picking a venue fills in the empty fields from its last invoice`() {
         // Act
-        val form = EMPTY_FORM.afterVenuePicked(CLUB_WITH_LAST_INVOICE)
+        val form = EMPTY_FORM.afterVenuePicked(CLUB_EXAMPLE, REMEMBERED_WITH_EVERY_SWITCH)
 
         // Assert
         assertEquals("Example Night", form.eventName)
@@ -434,7 +375,7 @@ class InvoiceFormStateTest {
         val entered = EMPTY_FORM.afterEventNameTyped("Winter Night").afterStartPicked(LocalTime.of(20, 0)).afterEndPicked(LocalTime.of(22, 0))
 
         // Act
-        val form = entered.afterVenuePicked(CLUB_WITH_LAST_INVOICE)
+        val form = entered.afterVenuePicked(CLUB_EXAMPLE, REMEMBERED_WITH_EVERY_SWITCH)
 
         // Assert
         assertEquals("Winter Night", form.eventName)
@@ -446,61 +387,47 @@ class InvoiceFormStateTest {
     @Test
     fun `values that were only pre-filled go when another venue without an invoice is picked`() {
         // Arrange
-        val prefilled = EMPTY_FORM.afterVenuePicked(CLUB_WITH_LAST_INVOICE)
+        val prefilled = EMPTY_FORM.afterVenuePicked(CLUB_EXAMPLE, REMEMBERED_WITH_EVERY_SWITCH)
 
         // Act
-        val form = prefilled.afterVenuePicked(BAR_EXAMPLE)
+        val form = prefilled.afterVenuePicked(BAR_EXAMPLE, REMEMBERED)
 
         // Assert
-        assertEquals(EMPTY_FORM.afterVenuePicked(BAR_EXAMPLE), form)
+        assertEquals(EMPTY_FORM.afterVenuePicked(BAR_EXAMPLE, REMEMBERED), form)
     }
 
     /** [REQ-015](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-015) */
     @Test
     fun `values that were only pre-filled go when the venue becomes a new one`() {
         // Arrange
-        val prefilled = EMPTY_FORM.afterVenuePicked(CLUB_WITH_LAST_INVOICE)
+        val prefilled = EMPTY_FORM.afterVenuePicked(CLUB_EXAMPLE, REMEMBERED_WITH_EVERY_SWITCH)
 
         // Act
-        val form = prefilled.afterVenueTyped("Club Exampl", KNOWN_VENUES)
+        val form = prefilled.afterVenueTyped("Club Exampl", REMEMBERED)
 
         // Assert
-        assertEquals(EMPTY_FORM.afterVenueTyped("Club Exampl", KNOWN_VENUES), form)
+        assertEquals(EMPTY_FORM.afterVenueTyped("Club Exampl", REMEMBERED_WITH_EVERY_SWITCH), form)
     }
 
     /** [REQ-015](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-015) */
     @Test
     fun `picking the same venue again does not question the fee typed for it`() {
         // Arrange
-        val form = EMPTY_FORM.afterVenuePicked(CLUB_WITH_LAST_INVOICE).afterFeeTyped("300")
+        val form = EMPTY_FORM.afterVenuePicked(CLUB_EXAMPLE, REMEMBERED_WITH_EVERY_SWITCH).afterFeeTyped("300")
 
         // Act
-        val pickedAgain = form.afterVenuePicked(CLUB_WITH_LAST_INVOICE)
+        val pickedAgain = form.afterVenuePicked(CLUB_EXAMPLE, REMEMBERED_WITH_EVERY_SWITCH)
 
         // Assert
         assertEquals("300", pickedAgain.fee.shownText)
-        assertNull(pickedAgain.fee.differingProposal)
-    }
-
-    /** [REQ-048](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-048) */
-    @Test
-    fun `a rate ticked to be kept for one venue is not kept for another`() {
-        // Arrange
-        val ticked = EMPTY_FORM.afterVenuePicked(HALLE_NORD).afterFeeTyped("60").afterKeepingRateChosen(true)
-
-        // Act
-        val form = ticked.afterVenuePicked(CLUB_EXAMPLE)
-
-        // Assert
-        assertEquals("60", form.fee.shownText)
-        assertFalse(form.fee.isKeepingRate)
+        assertNull(pickedAgain.fee.differingSuggestion)
     }
 
     /** [REQ-023](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-023) */
     @Test
-    fun `the email goes to a known venue's client`() {
+    fun `the email goes to the client filled in for a stored venue`() {
         // Act
-        val form = EMPTY_FORM.afterVenuePicked(CLUB_WITH_EMAIL)
+        val form = EMPTY_FORM.afterVenuePicked(CLUB_EXAMPLE, REMEMBERED_WITH_EMAIL)
 
         // Assert
         assertEquals("buchhaltung@example.com", form.recipient)
@@ -520,9 +447,146 @@ class InvoiceFormStateTest {
     @Test
     fun `the email for a new venue goes to the known client picked for it`() {
         // Act
-        val form = EMPTY_FORM.afterVenueTyped("Keller Example", KNOWN_VENUES).afterClientPicked(EXAMPLE_EVENTS_WITH_EMAIL)
+        val form = EMPTY_FORM.afterVenueTyped("Keller Example", REMEMBERED).afterClientPicked(EXAMPLE_EVENTS_WITH_EMAIL, REMEMBERED)
 
         // Assert
         assertEquals("buchhaltung@example.com", form.recipient)
+    }
+
+    /** [REQ-011](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-011), [REQ-015](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-015) */
+    @Test
+    fun `picking a venue fills in the client of its last invoice`() {
+        // Act
+        val form = EMPTY_FORM.afterVenuePicked(HALLE_NORD, REMEMBERED)
+
+        // Assert
+        assertEquals(ClientChoice.Known(NORD_BOOKING), form.client)
+    }
+
+    /** [REQ-015](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-015) */
+    @Test
+    fun `a venue without an invoice leaves the client empty`() {
+        // Act
+        val form = EMPTY_FORM.afterVenuePicked(BAR_EXAMPLE, REMEMBERED)
+
+        // Assert
+        assertEquals(ClientChoice.New(), form.client)
+    }
+
+    /** [REQ-015](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-015) */
+    @Test
+    fun `the client filled in follows the next venue`() {
+        // Arrange
+        val form = EMPTY_FORM.afterVenuePicked(CLUB_EXAMPLE, REMEMBERED)
+
+        // Act
+        val moved = form.afterVenuePicked(HALLE_NORD, REMEMBERED)
+
+        // Assert
+        assertEquals(ClientChoice.Known(NORD_BOOKING), moved.client)
+    }
+
+    /** [REQ-015](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-015) */
+    @Test
+    fun `a client the performer picked stays when the venue changes`() {
+        // Arrange
+        val form = EMPTY_FORM.afterVenuePicked(CLUB_EXAMPLE, REMEMBERED).afterClientPicked(NORD_BOOKING, REMEMBERED)
+
+        // Act
+        val moved = form.afterVenuePicked(BAR_EXAMPLE, REMEMBERED)
+
+        // Assert
+        assertEquals(ClientChoice.Known(NORD_BOOKING), moved.client)
+    }
+
+    /** [REQ-011](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-011) */
+    @Test
+    fun `a stored venue can take a new client`() {
+        // Arrange
+        val form = EMPTY_FORM.afterVenuePicked(CLUB_EXAMPLE, REMEMBERED)
+
+        // Act
+        val changed = form.afterClientTyped("Keller Kultur e. V.", REMEMBERED)
+
+        // Assert
+        assertEquals(VenueChoice.Known(CLUB_EXAMPLE), changed.venue)
+        assertEquals(ClientChoice.New(name = "Keller Kultur e. V."), changed.client)
+    }
+
+    /** [REQ-011](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-011) */
+    @Test
+    fun `typing a stored client's full name picks it`() {
+        // Act
+        val form = EMPTY_FORM.afterVenuePicked(CLUB_EXAMPLE, REMEMBERED).afterClientTyped("nord booking ug ", REMEMBERED)
+
+        // Assert
+        assertEquals(ClientChoice.Known(NORD_BOOKING), form.client)
+    }
+
+    /** [REQ-015](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-015), [REQ-048](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-048) */
+    @Test
+    fun `changing the client changes the suggested fee and its kind`() {
+        // Arrange
+        val form = EMPTY_FORM.afterVenuePicked(CLUB_EXAMPLE, REMEMBERED)
+
+        // Act
+        val changed = form.afterClientPicked(NORD_BOOKING, REMEMBERED)
+
+        // Assert
+        assertEquals(FeeKind.HOURLY, changed.fee.kind)
+        assertEquals("50,00", changed.fee.shownText)
+    }
+
+    /** [REQ-015](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-015) */
+    @Test
+    fun `a new client has no suggested fee`() {
+        // Arrange
+        val form = EMPTY_FORM.afterVenuePicked(CLUB_EXAMPLE, REMEMBERED)
+
+        // Act
+        val changed = form.afterClientTyped("Keller Kultur e. V.", REMEMBERED)
+
+        // Assert
+        assertEquals(FeeInput(), changed.fee)
+    }
+
+    /** [REQ-015](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-015) */
+    @Test
+    fun `a fee the performer typed stays when the client changes`() {
+        // Arrange
+        val form = EMPTY_FORM.afterVenuePicked(CLUB_EXAMPLE, REMEMBERED).afterFeeTyped("300")
+
+        // Act
+        val changed = form.afterClientPicked(NORD_BOOKING, REMEMBERED)
+
+        // Assert
+        assertEquals(FeeKind.FLAT, changed.fee.kind)
+        assertEquals("300", changed.fee.shownText)
+    }
+
+    /** [REQ-023](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-023) */
+    @Test
+    fun `the email follows the chosen client`() {
+        // Arrange
+        val form = EMPTY_FORM.afterVenuePicked(HALLE_NORD, REMEMBERED_WITH_EMAIL)
+
+        // Act
+        val changed = form.afterClientPicked(EXAMPLE_EVENTS_WITH_EMAIL, REMEMBERED_WITH_EMAIL)
+
+        // Assert
+        assertEquals("buchhaltung@example.com", changed.recipient)
+    }
+
+    /** [REQ-011](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-011), [REQ-014](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-014) */
+    @Test
+    fun `the client list starts with the clients already invoiced for the venue`() {
+        // Arrange
+        val form = EMPTY_FORM.afterVenuePicked(HALLE_NORD, REMEMBERED)
+
+        // Act
+        val suggestions = form.clientSuggestions(REMEMBERED)
+
+        // Assert
+        assertEquals(listOf(NORD_BOOKING, EXAMPLE_EVENTS), suggestions)
     }
 }

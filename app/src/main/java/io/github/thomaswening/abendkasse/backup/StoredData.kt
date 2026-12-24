@@ -84,7 +84,7 @@ internal class StoredData(private val database: AbendkasseDatabase, private val 
         } catch (problem: IllegalArgumentException) {
             ImportResult.NotAnExport
         } catch (problem: SQLException) {
-            // A venue without its client, or an invoice without its issued number: the file was changed by hand.
+            // An invoice without its client or its issued number: the file was changed by hand.
             ImportResult.NotAnExport
         }
     }
@@ -111,8 +111,8 @@ internal class StoredData(private val database: AbendkasseDatabase, private val 
             database.clients().insertAll(file.clients.map { client -> client.toRow() })
             database.venues().insertAll(file.venues.map { venue -> venue.toRow() })
             database.invoices().insertNumbers(file.issuedNumbers.map(::issuedNumberRowOf))
-            database.invoices().insertInvoices(file.invoices.map { invoice -> invoice.toRow() })
-            database.drafts().insertAll(file.drafts.map { draft -> draft.toRow(file.clients) })
+            database.invoices().insertInvoices(file.invoices.map { invoice -> invoice.toRow(file) })
+            database.drafts().insertAll(file.drafts.map { draft -> draft.toRow(file) })
             profileStore.replaceWith(importedProfile(file.profile))
         }
     }

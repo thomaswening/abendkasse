@@ -121,7 +121,7 @@ Each invoice keeps its own copy of the [performer](glossary.md#performer) and th
 
 ```mermaid
 erDiagram
-  clients ||--o{ venues : "has"
+  clients |o--o{ invoices : "goes to (cleared when the client is deleted)"
   venues |o--o{ invoices : "written for (cleared when the venue is deleted)"
   venues |o--o{ drafts : "picked in (cleared when the venue is deleted)"
   clients |o--o{ drafts : "picked in (cleared when the client is deleted)"
@@ -145,8 +145,8 @@ erDiagram
     int editedAtMillis "orders the list"
     text venue_and_client "last details, or as typed"
     text gig "event, date, times"
-    text fee "as typed, with the fee or rate pre-filled"
-    text prefilled "event and times from the last invoice"
+    text fee "as typed, with the suggested one and its gig"
+    text prefilled "client, event, times and fee from the last invoice"
     text changed_by_hand "item line, invoice date, number, else null"
     text clientEmail "the client's address, or as typed for a new one"
     text part "screen it was left at"
@@ -154,10 +154,16 @@ erDiagram
   }
 ```
 
+A venue and a client are not linked to each other: only an invoice says who paid for a gig at a venue ([REQ-011](requirements.md#req-011)).
+The form finds the client and the fee of the last time in the invoices ([REQ-015](requirements.md#req-015)); no table stores a default.
+Version 7 introduced the link from an invoice to its client.
+Its migration links each older invoice to the stored client with the name and address on the invoice, otherwise to the client its venue had until then ([REQ-041](requirements.md#req-041)).
+The import does the same for an older export file.
+
 The pair of year and counter is the key of `issued_numbers`, so the database itself refuses a number issued twice ([REQ-012](requirements.md#req-012)).
 
 A draft stores what the performer entered, as typed, after every entry ([REQ-051](requirements.md#req-051)).
-It also stores what abendkasse pre-filled from the venue's last invoice ([REQ-015](requirements.md#req-015)), so that a draft opened later still tells a typed value from a pre-filled one.
+It also stores what abendkasse pre-filled from the last invoice, and which gig the fee is from ([REQ-015](requirements.md#req-015)), so that a draft opened later still tells a typed value from a pre-filled one.
 It stores the email address typed for a new client, or the last one of a stored client ([REQ-023](requirements.md#req-023)).
 A new venue and a new client are stored only when the invoice is issued, in the same transaction, so a cancelled save stores nothing.
 Issuing never changes a stored client ([REQ-011](requirements.md#req-011)).
@@ -172,16 +178,17 @@ Issuing the invoice deletes its draft in the same transaction, so neither can be
 | A number is issued once, with its invoice, or not at all | `InvoiceArchiveTest` | a second invoice under `2026-002` stored | `NumberAlreadyIssued`, and the first invoice unchanged |
 | An invoice is read back as it was issued ([REQ-030](requirements.md#req-030)) | `InvoiceArchiveTest` | any field changed | the same tax case, amounts, gig and fee |
 | The invoice form lists the venue of the most recently numbered invoice first, venues without an invoice last ([REQ-014](requirements.md#req-014)) | `KnownVenuesTest` | `Bar Example` (`2025-090`) before `Club Example` (`2026-001`) | `Club Example`, then `Bar Example` |
-| A venue proposes the values of its invoice with the highest number, and no fee when that one was billed by the hour ([REQ-015](requirements.md#req-015)) | `KnownVenuesTest` | the fee of `2026-003`, issued after `2026-007` | the fee of `2026-007` |
+| The past invoices come with the highest number first, each with its venue, client and fee ([REQ-015](requirements.md#req-015)) | `KnownVenuesTest` | `2026-003`, issued after `2026-007`, as the first | `2026-007`, then `2026-003` |
+| The form suggests the client of the venue's last invoice, and the fee of the client's last one, at this venue if there is one ([REQ-015](requirements.md#req-015)) | `RememberedTest`, `LastTimeTest` | the fee of another client at the same venue | the client's own fee, with the gig it is from |
 | A draft goes with its invoice, and only then ([REQ-051](requirements.md#req-051)) | `DraftsTest` | the draft still listed after its invoice is issued, or gone after a refused number | the draft gone with the issued invoice |
 | An invoice leaves a stored client as it was; a new client is stored only with its invoice ([REQ-011](requirements.md#req-011)) | `InvoiceArchiveTest`, `SaveFlowTest` | the client's address changed by an invoice, or a new client stored after a cancelled save | the new client with its address once the invoice is issued |
 | A form comes back from its draft as it was left ([REQ-051](requirements.md#req-051), [REQ-053](requirements.md#req-053)) | `DraftMappingTest` | any field changed | the same form at the same part; the invoice date is today if it was never changed |
-| A database of every older version still opens with its data | `AbendkasseDatabaseTest` | `Migration didn't properly handle`, `A migration from 1 to 2 was required but not found` | the invoice and the draft of the older version read back unchanged |
+| A database of every older version still opens with its data | `AbendkasseDatabaseTest` | `Migration didn't properly handle`, `A migration from 1 to 2 was required but not found` | the invoice and the draft of the older version read back unchanged, each invoice linked to its client |
 
 **When a change to the tables is needed:**
 
 1. Raise `version` in `AbendkasseDatabase` and add a migration from the old version to `MIGRATIONS`.
-   Android before version 14 cannot drop a column: copy the table without it, as `DROP_OWN_RECIPIENT` does.
+   Android before version 14 cannot drop a column: copy the table without it, as `LINK_CLIENT_TO_INVOICES` does.
 2. Build once: Room writes the new version's tables to `app/schemas/` as `<version>.json`. Commit the file. Never change an older one.
 3. Add a test to `AbendkasseDatabaseTest` with rows as the old version wrote them, and check that the current version reads them back.
 
@@ -257,7 +264,7 @@ flowchart LR
 | An export imported into an empty app gives back the same data, and the counter continues | `StoredDataTest` | a field lost on the way, `2026-001` proposed after `2026-014` | the same export file again, `2026-015` |
 | An import is refused while data is stored, and changes nothing then | `StoredDataTest` | `Imported` with an issued number, a client or a draft stored | `DataExists`, the data as before |
 | A file that is not abendkasse's export, of a later version or damaged changes nothing | `StoredDataTest` | data stored from such a file | `NotAnExport` or `NewerVersion`, nothing stored |
-| An export of an older version is still taken over ([REQ-041](requirements.md#req-041)) | `StoredDataTest` | `NotAnExport` for a file of version 1, which has no drafts, of version 2, whose drafts have no part, of version 3, whose drafts have no email address, or of version 5, whose drafts can have a recipient of their own | `Imported`, drafts of version 2 at part 1, drafts of version 5 with the stored client's address |
+| An export of an older version is still taken over ([REQ-041](requirements.md#req-041)) | `StoredDataTest` | `NotAnExport` for a file of version 1, which has no drafts, of version 2, whose drafts have no part, of version 3, whose drafts have no email address, of version 5, whose drafts can have a recipient of their own, or of version 6, whose venues name a client and a rate | `Imported`, drafts of version 2 at part 1, drafts of version 5 with the stored client's address, every invoice linked to its client |
 | Deleting all data deletes everything, the issued numbers included, and an import works afterwards ([REQ-042](requirements.md#req-042)) | `StoredDataTest` | a row or the profile left behind, the import refused | nothing stored, `2026-001` proposed, `Imported` |
 
 **When the database's tables change**, the export file does not change by itself: its fields have their own names, mapped in `backup/ExportFile.kt`.

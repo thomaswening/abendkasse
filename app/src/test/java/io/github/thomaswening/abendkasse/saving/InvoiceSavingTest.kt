@@ -1,7 +1,7 @@
 package io.github.thomaswening.abendkasse.saving
 
 import android.net.Uri
-import io.github.thomaswening.abendkasse.database.ClientOfVenue
+import io.github.thomaswening.abendkasse.database.ClientOfInvoice
 import io.github.thomaswening.abendkasse.database.InvoiceArchive
 import io.github.thomaswening.abendkasse.database.InvoiceToIssue
 import io.github.thomaswening.abendkasse.database.IssueResult
@@ -29,11 +29,8 @@ private val TO_ISSUE = InvoiceToIssue(
     invoice = STORED_FLAT_INVOICE.invoice,
     gig = STORED_FLAT_INVOICE.gig,
     fee = STORED_FLAT_INVOICE.fee,
-    venue = VenueOfInvoice.New(
-        name = "Club Example",
-        city = "Hamburg",
-        client = ClientOfVenue.New(STORED_FLAT_INVOICE.invoice.client),
-    ),
+    venue = VenueOfInvoice.New(name = "Club Example", city = "Hamburg"),
+    client = ClientOfInvoice.New(STORED_FLAT_INVOICE.invoice.client),
 )
 
 /** Tests of saving a new invoice ([REQ-019](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-019)). */

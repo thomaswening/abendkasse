@@ -20,14 +20,14 @@ internal class FieldRequesters {
 
 /**
  * What each field of the form needs: the [state], its [problems] and [notes] to show, and where changes go.
- * [needsVenueDetails] says whether the city or the client of a new venue is still missing or refused
+ * [needsDetails] says whether the city or the client of a new venue, or the address of a new client, is still missing or refused
  * ([REQ-014](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-014)).
  */
 internal class FieldContext(
     val state: InvoiceFormState,
     private val problems: Map<FormField, FormProblem>,
     private val notes: Map<FormField, FormNote>,
-    val needsVenueDetails: Boolean,
+    val needsDetails: Boolean,
     private val issuedNumbers: IssuedNumbers,
     private val requesters: FieldRequesters,
     val onChange: (InvoiceFormState) -> Unit,
@@ -75,8 +75,7 @@ internal class FieldContext(
     fun noteFor(field: FormField): String? = when (notes[field]) {
         FormNote.NO_HOUSE_NUMBER -> stringResource(R.string.form_note_no_house_number)
         FormNote.LONG_GIG -> state.gigLength?.let { length -> stringResource(R.string.form_note_long_gig, lengthText(length)) }
-        FormNote.FEE_DIFFERS_FROM_PROPOSAL -> differingProposalText()
-        FormNote.CHANGED_RATE -> changedRateText()
+        FormNote.FEE_DIFFERS_FROM_PROPOSAL -> differingFeeText()
         FormNote.ITEM_LINE_OMITS_GIG_DATA -> stringResource(R.string.form_item_line_omits_gig_data)
         FormNote.GIG_AHEAD -> gigAheadText()
         FormNote.INVOICE_DATE_AHEAD -> stringResource(R.string.form_invoice_date_ahead, formatGermanDate(state.invoiceDate))
@@ -96,18 +95,16 @@ internal class FieldContext(
         else -> noteFor(field)
     }
 
+    /** `Zuletzt 250,00 EUR (31.12.2026, Silvesterparty). Stimmt das Honorar?`, without the brackets if the gig is not known. */
     @Composable
-    private fun differingProposalText(): String? = when (val proposal = state.fee.differingProposal) {
-        is Fee.Flat -> stringResource(R.string.form_note_last_flat_fee, state.venue.name, formatEuro(proposal.cents))
-        is Fee.Hourly -> stringResource(R.string.form_note_venue_rate, state.venue.name, formatEuro(proposal.rateCents))
-        null -> null
-    }
-
-    @Composable
-    private fun changedRateText(): String? {
-        val venueRateCents = state.changedVenueRateCents ?: return null
-        val draftRateCents = state.fee.cents ?: return null
-        return stringResource(R.string.form_rate_changed, state.venue.name, formatEuro(venueRateCents), formatEuro(draftRateCents))
+    private fun differingFeeText(): String? {
+        val suggestion = state.fee.differingSuggestion ?: return null
+        val amount = when (val fee = suggestion.fee) {
+            is Fee.Flat -> formatEuro(fee.cents)
+            is Fee.Hourly -> stringResource(R.string.form_rate_per_hour, formatEuro(fee.rateCents))
+        }
+        val source = suggestion.source ?: return stringResource(R.string.form_note_last_fee, amount)
+        return stringResource(R.string.form_note_last_fee_with_gig, amount, source.text())
     }
 
     @Composable
@@ -130,3 +127,6 @@ internal class FieldContext(
         FormField.GIG_DATE, FormField.INVOICE_DATE, FormField.ITEM_LINE, FormField.CLIENT_EMAIL -> error("$field is never missing.")
     }
 }
+
+/** `31.12.2026, Silvesterparty`, followed by the venue if it was another one. */
+internal fun FeeSource.text(): String = listOfNotNull(formatGermanDate(gigDate), eventName, otherVenueName).joinToString()

@@ -37,9 +37,12 @@ internal const val EXPORT_FORMAT = "abendkasse-export"
  * ([REQ-025](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-025)),
  * version 3 the part of the form each draft was left in and its confirmed notes, version 4 the client's email address
  * and the pre-filled values of each draft, version 5 whether that address was entered for this invoice alone.
- * Version 6 no longer has that.
+ * Version 6 no longer has that. Version 7 names the client of each invoice, no longer the client and the rate of each venue.
  */
-internal const val EXPORT_VERSION = 6
+internal const val EXPORT_VERSION = 7
+
+/** The first version whose invoices name their client. In an older one, each venue does. */
+private const val FIRST_VERSION_WITH_LINKED_CLIENTS = 7
 
 /*
  * The export file: one JSON file of everything Android's backup keeps
@@ -79,16 +82,18 @@ internal data class ExportedAddress(val street: String, val postalCode: String, 
 @Serializable
 internal data class ExportedClient(val id: Long, val name: String, val address: ExportedAddress, val email: String)
 
+/** Only a file before version 7 has [clientId] and [hourlyRateCents], which are read and never written. */
+@OptIn(ExperimentalSerializationApi::class)
 @Serializable
 internal data class ExportedVenue(
     val id: Long,
     val name: String,
     val city: String,
-    val clientId: Long,
-    val hourlyRateCents: Long?,
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val clientId: Long? = null,
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val hourlyRateCents: Long? = null,
 )
 
-/** An issued invoice's data, without its PDF ([REQ-025](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-025)). */
+/** An issued invoice's data, without its PDF. A file before version 7 has no [clientId] ([REQ-025](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-025)). */
 @Serializable
 internal data class ExportedInvoice(
     val number: String,
@@ -101,6 +106,7 @@ internal data class ExportedInvoice(
     val fee: ExportedFee,
     val itemDescription: String,
     val amounts: ExportedAmounts,
+    val clientId: Long? = null,
 )
 
 @Serializable
@@ -144,7 +150,7 @@ internal data class ExportedAmounts(val taxCase: TaxCase, val netCents: Long, va
  * ([REQ-025](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-025)).
  * What the performer has not entered or not changed yet is empty or null, as in [DraftContent]. A file of version 2
  * has no [part] and no [confirmedNotes], one of version 3 no [clientEmail] and nothing pre-filled but a venue's rate.
- * Only one of version 5 has [isOwnRecipient] and [isKeepingRecipient], which are read and never written.
+ * One before version 7 has no [prefilledClientId]. Only one of version 5 has [isOwnRecipient] and [isKeepingRecipient], which are read and never written.
  */
 @OptIn(ExperimentalSerializationApi::class)
 @Serializable
@@ -171,19 +177,27 @@ internal data class ExportedDraft(
     val prefilledEventName: String? = null,
     val prefilledStart: String? = null,
     val prefilledEnd: String? = null,
+    val prefilledClientId: Long? = null,
     @EncodeDefault(EncodeDefault.Mode.NEVER) val isOwnRecipient: Boolean = false,
     @EncodeDefault(EncodeDefault.Mode.NEVER) val isKeepingRecipient: Boolean = false,
 )
 
-/** The fee of a draft, its amounts as typed ([REQ-053](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-053)). */
+/**
+ * The fee of a draft, its amounts as typed. Only a file before version 7 has [isKeepingRate], which is read and never
+ * written ([REQ-053](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-053)).
+ */
+@OptIn(ExperimentalSerializationApi::class)
 @Serializable
 internal data class ExportedDraftFee(
     val kind: FeeKind,
     val flatText: String,
     val rateText: String,
-    val isKeepingRate: Boolean,
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val isKeepingRate: Boolean = false,
     val prefilledRateCents: Long?,
     val prefilledFlatCents: Long? = null,
+    val prefilledGigDate: String? = null,
+    val prefilledEventName: String? = null,
+    val prefilledVenueName: String? = null,
     val isTypedBeforeVenue: Boolean = false,
 )
 
@@ -205,9 +219,9 @@ internal fun ClientRow.exported() = ExportedClient(id, name, address.exported(),
 
 internal fun ExportedClient.toRow() = ClientRow(id, name, address.toColumns(), email)
 
-internal fun VenueRow.exported() = ExportedVenue(id, name, city, clientId, hourlyRateCents)
+internal fun VenueRow.exported() = ExportedVenue(id, name, city)
 
-internal fun ExportedVenue.toRow() = VenueRow(id, name, city, clientId, hourlyRateCents)
+internal fun ExportedVenue.toRow() = VenueRow(id, name, city)
 
 internal fun IssuedNumberRow.exported(): String = InvoiceNumber(year, sequence).toString()
 
@@ -233,10 +247,14 @@ internal fun InvoiceRow.exported() = ExportedInvoice(
     fee = ExportedFee(fee.kind, fee.cents),
     itemDescription = itemDescription,
     amounts = with(amounts) { ExportedAmounts(taxCase, netCents, vatRatePercent, vatCents) },
+    clientId = clientId,
 )
 
-/** Throws [IllegalArgumentException] if the number is not of the form `YYYY-NNN`, or a date or time is not ISO text. */
-internal fun ExportedInvoice.toRow(): InvoiceRow {
+/**
+ * The invoice as a row, linked to its client in [file].
+ * Throws [IllegalArgumentException] if the number is not of the form `YYYY-NNN`, or a date or time is not ISO text.
+ */
+internal fun ExportedInvoice.toRow(file: ExportFile): InvoiceRow {
     val numberRow = issuedNumberRowOf(number)
     return InvoiceRow(
         numberYear = numberRow.year,
@@ -244,6 +262,7 @@ internal fun ExportedInvoice.toRow(): InvoiceRow {
         invoiceDate = dateOf(invoiceDate),
         serviceDate = dateOf(serviceDate),
         venueId = venueId,
+        clientId = if (file.version < FIRST_VERSION_WITH_LINKED_CLIENTS) clientIn(file) else clientId,
         performer = with(performer) {
             PerformerColumns(
                 name, stageName, address.toColumns(), email, phone, taxIdentifierKind, taxIdentifier, accountHolder,
@@ -256,6 +275,18 @@ internal fun ExportedInvoice.toRow(): InvoiceRow {
         itemDescription = itemDescription,
         amounts = with(amounts) { AmountColumns(taxCase, netCents, vatRatePercent, vatCents) },
     )
+}
+
+/**
+ * The client of this invoice in a [file] before version 7: the one with the invoice's name and address, the venue's own
+ * if several have them, or else the venue's. The database's migration to version 7 links the invoices the same way.
+ */
+private fun ExportedInvoice.clientIn(file: ExportFile): Long? {
+    val clientOfVenue = file.venues.firstOrNull { venue -> venue.id == venueId }?.clientId
+    val matching = file.clients
+        .filter { stored -> stored.name == client.name && stored.address == client.address }
+        .map { stored -> stored.id }
+    return if (clientOfVenue in matching) clientOfVenue else matching.minOrNull() ?: clientOfVenue
 }
 
 internal fun DraftRow.exported() = with(content) {
@@ -272,7 +303,17 @@ internal fun DraftRow.exported() = with(content) {
         start = start?.toString(),
         end = end?.toString(),
         fee = with(fee) {
-            ExportedDraftFee(kind, flatText, rateText, isKeepingRate, prefilledRateCents, prefilledFlatCents, isTypedBeforeVenue)
+            ExportedDraftFee(
+                kind = kind,
+                flatText = flatText,
+                rateText = rateText,
+                prefilledRateCents = prefilledRateCents,
+                prefilledFlatCents = prefilledFlatCents,
+                prefilledGigDate = prefilledGigDate?.toString(),
+                prefilledEventName = prefilledEventName,
+                prefilledVenueName = prefilledVenueName,
+                isTypedBeforeVenue = isTypedBeforeVenue,
+            )
         },
         editedItemLine = editedItemLine,
         editedItemLineBasis = editedItemLineBasis,
@@ -284,15 +325,17 @@ internal fun DraftRow.exported() = with(content) {
         prefilledEventName = prefilledEventName,
         prefilledStart = prefilledStart?.toString(),
         prefilledEnd = prefilledEnd?.toString(),
+        prefilledClientId = prefilledClientId,
     )
 }
 
 /**
- * The draft as a row. One with a recipient of its own goes to the address its client has in [clients], the file's
+ * The draft as a row of the version now. One with a recipient of its own goes to the address its client has in [file].
+ * In one before version 7, the form filled in the client of a known venue
  * ([REQ-023](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-023)).
  * Throws [IllegalArgumentException] if a date, a time or the moment of the last edit is not ISO text.
  */
-internal fun ExportedDraft.toRow(clients: List<ExportedClient>) = DraftRow(
+internal fun ExportedDraft.toRow(file: ExportFile) = DraftRow(
     editedAtMillis = momentOf(editedAt).toEpochMilli(),
     content = DraftContent(
         venueId = venueId,
@@ -306,7 +349,17 @@ internal fun ExportedDraft.toRow(clients: List<ExportedClient>) = DraftRow(
         start = start?.let(::timeOf),
         end = end?.let(::timeOf),
         fee = with(fee) {
-            DraftFeeColumns(kind, flatText, rateText, isKeepingRate, prefilledRateCents, prefilledFlatCents, isTypedBeforeVenue)
+            DraftFeeColumns(
+                kind = kind,
+                flatText = flatText,
+                rateText = rateText,
+                prefilledRateCents = prefilledRateCents,
+                prefilledFlatCents = prefilledFlatCents,
+                prefilledGigDate = prefilledGigDate?.let(::dateOf),
+                prefilledEventName = prefilledEventName,
+                prefilledVenueName = prefilledVenueName,
+                isTypedBeforeVenue = isTypedBeforeVenue,
+            )
         },
         editedItemLine = editedItemLine,
         editedItemLineBasis = editedItemLineBasis,
@@ -314,10 +367,12 @@ internal fun ExportedDraft.toRow(clients: List<ExportedClient>) = DraftRow(
         typedNumber = typedNumber,
         part = part,
         confirmedNotes = confirmedNotes,
-        clientEmail = storedClientEmail(clients) ?: clientEmail,
+        clientEmail = storedClientEmail(file.clients) ?: clientEmail,
         prefilledEventName = prefilledEventName,
         prefilledStart = prefilledStart?.let(::timeOf),
         prefilledEnd = prefilledEnd?.let(::timeOf),
+        prefilledClientId =
+            if (file.version < FIRST_VERSION_WITH_LINKED_CLIENTS) clientId.takeIf { venueId != null } else prefilledClientId,
     ),
 )
 

@@ -5,6 +5,7 @@ import io.github.thomaswening.abendkasse.database.Drafts
 import io.github.thomaswening.abendkasse.database.INVENTED_CLIENT_ROW
 import io.github.thomaswening.abendkasse.database.FormPart
 import io.github.thomaswening.abendkasse.database.InvoiceArchive
+import io.github.thomaswening.abendkasse.database.KnownVenues
 import io.github.thomaswening.abendkasse.database.STORED_FLAT_INVOICE
 import io.github.thomaswening.abendkasse.database.STORED_HOURLY_INVOICE
 import io.github.thomaswening.abendkasse.database.StoredInvoice
@@ -12,6 +13,7 @@ import io.github.thomaswening.abendkasse.database.VenueRow
 import io.github.thomaswening.abendkasse.database.draftOf
 import io.github.thomaswening.abendkasse.database.emptyDatabase
 import io.github.thomaswening.abendkasse.database.forVenue
+import io.github.thomaswening.abendkasse.database.toClient
 import io.github.thomaswening.abendkasse.database.numbered
 import io.github.thomaswening.abendkasse.invoice.INVENTED_PERFORMER
 import io.github.thomaswening.abendkasse.invoice.INVENTED_PROFILE
@@ -46,9 +48,6 @@ private const val SAMPLE_FOLDER = "build/outputs/export-sample"
 
 /** The invented performer under another name, as a profile typed in the setup of a new phone. */
 private val PROFILE_TYPED_ON_NEW_PHONE = INVENTED_PROFILE.copy(performer = INVENTED_PERFORMER.copy(name = "Kim Neu"))
-
-/** The hourly rate the performer keeps for the invented venue (REQ-048). */
-private const val VENUE_HOURLY_RATE_CENTS = 6_000L
 
 /** When the invented drafts were edited last. */
 private val DRAFTS_EDITED_AT: Instant = Instant.parse("2026-12-18T21:30:00Z")
@@ -488,6 +487,87 @@ class StoredDataTest {
         assertEquals(ImportResult.Imported, result)
     }
 
+    /** [REQ-041](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-041), [REQ-011](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-011) */
+    @Test
+    fun `an export of version 6 is taken over with every invoice linked to its client`() = runTest {
+        // Arrange
+        oldPhone.fillWithInventedData()
+        val exported = oldPhone.storedData.export(EXPORT_DAY)
+
+        // Act
+        val result = newPhone.storedData.import(asVersion6(exported), replacesProfile = false)
+
+        // Assert
+        assertEquals(ImportResult.Imported, result)
+        assertEquals(exported, newPhone.storedData.export(EXPORT_DAY))
+    }
+
+    /** [REQ-041](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-041), [REQ-011](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-011) */
+    @Test
+    fun `an invoice of version 6 that shows no stored client's address is linked to its venue's client`() = runTest {
+        // Arrange
+        oldPhone.fillWithInventedData()
+        val moved = changed(asVersion6(oldPhone.storedData.export(EXPORT_DAY))) { file ->
+            file.copy(clients = file.clients.map { client -> client.copy(name = "Beispiel Nachfolge GmbH") })
+        }
+
+        // Act
+        newPhone.storedData.import(moved, replacesProfile = false)
+
+        // Assert
+        val clientId = newPhone.database.clients().all().single().id
+        assertEquals(listOf(clientId, clientId), KnownVenues(newPhone.database).pastInvoices().map { past -> past.clientId })
+    }
+
+    /** [REQ-041](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-041), [REQ-011](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-011) */
+    @Test
+    fun `an export of version 1 is taken over with every invoice linked to its client`() = runTest {
+        // Arrange
+        oldPhone.fillWithInventedData()
+
+        // Act
+        newPhone.storedData.import(asVersion1(oldPhone.storedData.export(EXPORT_DAY)), replacesProfile = false)
+
+        // Assert
+        assertEquals(KnownVenues(oldPhone.database).pastInvoices(), KnownVenues(newPhone.database).pastInvoices())
+    }
+
+    /** [REQ-025](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-025) */
+    @Test
+    fun `an export names no client and no rate of a venue any more`() = runTest {
+        // Arrange
+        oldPhone.fillWithInventedData()
+
+        // Act
+        val exported = oldPhone.storedData.export(EXPORT_DAY)
+
+        // Assert
+        val venue = Json.parseToJsonElement(exported).jsonObject.getValue("venues").jsonArray.single().jsonObject
+        assertEquals(setOf("id", "name", "city"), venue.keys)
+    }
+
+    /** [REQ-025](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-025), [REQ-015](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-015) */
+    @Test
+    fun `an export brings back which gig a draft's fee is suggested from`() = runTest {
+        // Arrange
+        val draft = draftOf("Winter Night")
+        val left = draft.copy(
+            fee = draft.fee.copy(
+                prefilledGigDate = LocalDate.of(2026, 9, 19),
+                prefilledEventName = "Example Night",
+                prefilledVenueName = "Bar Muster",
+            ),
+        )
+        oldPhone.profileStore.save(INVENTED_PROFILE)
+        Drafts(oldPhone.database).keep(null, left)
+
+        // Act
+        newPhone.storedData.import(oldPhone.storedData.export(EXPORT_DAY), replacesProfile = false)
+
+        // Assert
+        assertEquals(listOf(left), newPhone.database.drafts().all().map { row -> row.content })
+    }
+
     /**
      * Writes the export of the invented data to the build folder, for the demo report. It compares nothing.
      * [REQ-025](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-025)
@@ -514,22 +594,45 @@ private fun parsedExport(text: String): ExportFile = Json.decodeFromString(Expor
 private fun changed(text: String, change: (ExportFile) -> ExportFile): String =
     Json.encodeToString(ExportFile.serializer(), change(parsedExport(text)))
 
-/** The export file [text] as version 1 wrote it, before there were drafts. */
-private fun asVersion1(text: String): String {
+/**
+ * The export file [text] as version 6 wrote it: its venue names the client and a rate, its invoices name no client, and
+ * a draft says whether its rate is kept, not which gig a suggested fee is from.
+ */
+private fun asVersion6(text: String): String {
     val file = Json.parseToJsonElement(text).jsonObject
-    return JsonObject(file - "drafts" + ("version" to JsonPrimitive(1))).toString()
+    val client = file.getValue("clients").jsonArray.first().jsonObject.getValue("id")
+    val venues = file.getValue("venues").jsonArray
+        .map { venue -> JsonObject(venue.jsonObject + ("clientId" to client) + ("hourlyRateCents" to JsonPrimitive(6_000))) }
+    val invoices = file.getValue("invoices").jsonArray.map { invoice -> JsonObject(invoice.jsonObject - "clientId") }
+    val drafts = file.getValue("drafts").jsonArray.map { draft -> asVersion6(draft.jsonObject) }
+    val changed = mapOf("venues" to JsonArray(venues), "invoices" to JsonArray(invoices), "drafts" to JsonArray(drafts))
+    return JsonObject(file + changed + ("version" to JsonPrimitive(6))).toString()
 }
 
-/** The export file [text] as version 2 wrote it, when the form had one screen. */
-private fun asVersion2(text: String): String {
-    val file = Json.parseToJsonElement(text).jsonObject
-    val drafts = file.getValue("drafts").jsonArray.map { draft -> JsonObject(asVersion3(draft.jsonObject) - "part" - "confirmedNotes") }
-    return JsonObject(file + ("drafts" to JsonArray(drafts)) + ("version" to JsonPrimitive(2))).toString()
+private fun asVersion6(draft: JsonObject): JsonObject {
+    val fee = draft.getValue("fee").jsonObject - "prefilledGigDate" - "prefilledEventName" - "prefilledVenueName"
+    return JsonObject(draft - "prefilledClientId" + ("fee" to JsonObject(fee + ("isKeepingRate" to JsonPrimitive(true)))))
 }
+
+/** The export file [text] as version 5 wrote it, with an address of its own, ticked to be kept, in every draft. */
+private fun asVersion5WithOwnRecipients(text: String): String {
+    val file = Json.parseToJsonElement(asVersion6(text)).jsonObject
+    val ownRecipient = mapOf(
+        "clientEmail" to JsonPrimitive("kasse@example.org"),
+        "isOwnRecipient" to JsonPrimitive(true),
+        "isKeepingRecipient" to JsonPrimitive(true),
+    )
+    val drafts = file.getValue("drafts").jsonArray.map { draft -> JsonObject(draft.jsonObject + ownRecipient) }
+    return JsonObject(file + ("drafts" to JsonArray(drafts)) + ("version" to JsonPrimitive(5))).toString()
+}
+
+/** The export file [text] as version 4 wrote it, whose drafts are laid out as those of version 6. */
+private fun asVersion4(text: String): String =
+    JsonObject(Json.parseToJsonElement(asVersion6(text)).jsonObject + ("version" to JsonPrimitive(4))).toString()
 
 /** The export file [text] as version 3 wrote it, before a draft had an email address and pre-filled values. */
 private fun asVersion3(text: String): String {
-    val file = Json.parseToJsonElement(text).jsonObject
+    val file = Json.parseToJsonElement(asVersion6(text)).jsonObject
     val drafts = file.getValue("drafts").jsonArray.map { draft -> asVersion3(draft.jsonObject) }
     return JsonObject(file + ("drafts" to JsonArray(drafts)) + ("version" to JsonPrimitive(3))).toString()
 }
@@ -539,20 +642,17 @@ private fun asVersion3(draft: JsonObject): JsonObject {
     return JsonObject(draft - "clientEmail" - "prefilledEventName" - "prefilledStart" - "prefilledEnd" + ("fee" to fee))
 }
 
-/** The export file [text] as version 4 wrote it, whose drafts are laid out as today's. */
-private fun asVersion4(text: String): String =
-    JsonObject(Json.parseToJsonElement(text).jsonObject + ("version" to JsonPrimitive(4))).toString()
+/** The export file [text] as version 2 wrote it, when the form had one screen. */
+private fun asVersion2(text: String): String {
+    val file = Json.parseToJsonElement(asVersion3(text)).jsonObject
+    val drafts = file.getValue("drafts").jsonArray.map { draft -> JsonObject(draft.jsonObject - "part" - "confirmedNotes") }
+    return JsonObject(file + ("drafts" to JsonArray(drafts)) + ("version" to JsonPrimitive(2))).toString()
+}
 
-/** The export file [text] as version 5 wrote it, with an address of its own, ticked to be kept, in every draft. */
-private fun asVersion5WithOwnRecipients(text: String): String {
-    val file = Json.parseToJsonElement(text).jsonObject
-    val ownRecipient = mapOf(
-        "clientEmail" to JsonPrimitive("kasse@example.org"),
-        "isOwnRecipient" to JsonPrimitive(true),
-        "isKeepingRecipient" to JsonPrimitive(true),
-    )
-    val drafts = file.getValue("drafts").jsonArray.map { draft -> JsonObject(draft.jsonObject + ownRecipient) }
-    return JsonObject(file + ("drafts" to JsonArray(drafts)) + ("version" to JsonPrimitive(5))).toString()
+/** The export file [text] as version 1 wrote it, before there were drafts. */
+private fun asVersion1(text: String): String {
+    val file = Json.parseToJsonElement(asVersion6(text)).jsonObject
+    return JsonObject(file - "drafts" + ("version" to JsonPrimitive(1))).toString()
 }
 
 /** [this] invoice under [number], keeping its own invoice date, which lies in 2026 like the number. */
@@ -564,18 +664,16 @@ private class Phone {
     val profileStore: ProfileStore = inMemoryProfileStore()
     val storedData = StoredData(database, profileStore)
 
-    /** The invented profile, client and venue with its hourly rate, and the invoices `2026-001` and `2026-014` and two drafts written for the venue. */
+    /** The invented profile, client and venue, and the invoices `2026-001` and `2026-014` and two drafts written for the venue. */
     suspend fun fillWithInventedData() {
         profileStore.save(INVENTED_PROFILE)
         val clientId = database.clients().insert(INVENTED_CLIENT_ROW)
-        val venueId = database.venues().insert(
-            VenueRow(name = "Club Example", city = "Hamburg", clientId = clientId, hourlyRateCents = VENUE_HOURLY_RATE_CENTS),
-        )
+        val venueId = database.venues().insert(VenueRow(name = "Club Example", city = "Hamburg"))
         val archive = InvoiceArchive(database)
-        archive.issue(STORED_FLAT_INVOICE.withNumber("2026-001").forVenue(venueId))
-        archive.issue(STORED_HOURLY_INVOICE.withNumber("2026-014").forVenue(venueId))
+        archive.issue(STORED_FLAT_INVOICE.withNumber("2026-001").forVenue(venueId).toClient(clientId))
+        archive.issue(STORED_HOURLY_INVOICE.withNumber("2026-014").forVenue(venueId).toClient(clientId))
         val drafts = Drafts(database, now = { DRAFTS_EDITED_AT })
-        drafts.keep(null, draftOf("Winter Night").copy(venueId = venueId, venueName = "Club Example", clientId = clientId))
+        drafts.keep(null, draftOf("Winter Night").copy(venueId = venueId, venueName = "Club Example", clientId = clientId, prefilledClientId = clientId))
         drafts.keep(null, draftOf("").copy(venueName = "Bar Muster", start = null, typedNumber = "2026-020"))
     }
 }

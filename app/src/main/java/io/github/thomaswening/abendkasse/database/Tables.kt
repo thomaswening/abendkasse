@@ -13,7 +13,7 @@ import java.time.LocalDate
 import java.time.LocalTime
 
 /*
- * The tables of abendkasse's database, version 5
+ * The tables of abendkasse's database, version 7
  * ([ADR-0002](https://github.com/thomaswening/abendkasse/blob/main/docs/adr/0002-native-android-app-structure-and-build.md), point 3).
  * A change to any of them needs a new database version and a migration in AbendkasseDatabase.
  */
@@ -28,23 +28,15 @@ internal data class ClientRow(
 )
 
 /**
- * A [venue](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#venue), which belongs to one
- * client ([REQ-011](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-011)).
- * A client with venues cannot be deleted: what then happens to its venues is decided with
- * [REQ-042](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-042)'s screens.
+ * A [venue](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#venue). It holds neither a client
+ * nor a fee: both are facts of the invoices written for it
+ * ([REQ-011](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-011), [REQ-015](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-015)).
  */
-@Entity(
-    tableName = "venues",
-    foreignKeys = [ForeignKey(entity = ClientRow::class, parentColumns = ["id"], childColumns = ["clientId"])],
-    indices = [Index("clientId")],
-)
+@Entity(tableName = "venues")
 internal data class VenueRow(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val name: String,
     val city: String,
-    val clientId: Long,
-    /** The venue's own hourly rate, if the performer kept one for it ([REQ-048](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-048)). */
-    val hourlyRateCents: Long?,
 )
 
 /**
@@ -65,7 +57,8 @@ internal data class IssuedNumberRow(
  * client leaves it as it was
  * ([REQ-010](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-010),
  * [REQ-011](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-011)).
- * Deleting its venue keeps it and only forgets the link
+ * [clientId] links the client it went to, so that the next invoice can suggest it.
+ * Deleting its venue or its client keeps it and only forgets the link
  * ([REQ-042](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-042)).
  * The gig and the fee are kept apart from the item text, so that the invoice can be corrected
  * ([REQ-039](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-039)) and pre-fill the
@@ -86,8 +79,14 @@ internal data class IssuedNumberRow(
             childColumns = ["venueId"],
             onDelete = ForeignKey.SET_NULL,
         ),
+        ForeignKey(
+            entity = ClientRow::class,
+            parentColumns = ["id"],
+            childColumns = ["clientId"],
+            onDelete = ForeignKey.SET_NULL,
+        ),
     ],
-    indices = [Index("venueId")],
+    indices = [Index("venueId"), Index("clientId")],
 )
 internal data class InvoiceRow(
     val numberYear: Int,
@@ -95,6 +94,7 @@ internal data class InvoiceRow(
     val invoiceDate: LocalDate,
     val serviceDate: LocalDate,
     val venueId: Long?,
+    val clientId: Long?,
     @Embedded(prefix = "performer_") val performer: PerformerColumns,
     @Embedded(prefix = "client_") val client: ClientColumns,
     @Embedded(prefix = "gig_") val gig: GigColumns,
@@ -147,7 +147,7 @@ internal data class DraftRow(
  * [clientEmail] is the client's last email address, or what was typed for a new one
  * ([REQ-023](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-023)). [prefilledEventName],
  * [prefilledStart] and [prefilledEnd] are what the venue's last invoice proposed, or null, so that a value the performer
- * typed is told from one that was only pre-filled ([REQ-015](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-015)).
+ * typed is told from one that was only pre-filled. [prefilledClientId] is the client of that invoice, for the same reason ([REQ-015](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-015)).
  */
 internal data class DraftContent(
     val venueId: Long?,
@@ -171,11 +171,12 @@ internal data class DraftContent(
     val prefilledEventName: String?,
     val prefilledStart: LocalTime?,
     val prefilledEnd: LocalTime?,
+    val prefilledClientId: Long?,
 )
 
 /**
  * The screens of the invoice form ([REQ-014](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-014)): part 1 with the gig,
- * the screen for the city and client of a new venue, and part 2 with the invoice. The database and the export file
+ * the screen for the details of a new venue or a new client, and part 2 with the invoice. The database and the export file
  * hold these names.
  */
 internal enum class FormPart {
@@ -185,18 +186,21 @@ internal enum class FormPart {
 }
 
 /**
- * The fee of a draft: the flat fee and the hourly rate as typed, and the venue's rate that was pre-filled, or null
- * ([REQ-053](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-053)). [prefilledFlatCents] is the flat fee of the
- * venue's last invoice that was pre-filled, or null. [isTypedBeforeVenue] is true while the fee was typed before the
- * venue was picked, which proposed another one ([REQ-015](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-015)).
+ * The fee of a draft: the flat fee and the hourly rate as typed, and the one that was pre-filled from an earlier invoice
+ * ([REQ-015](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-015)): [prefilledRateCents] or [prefilledFlatCents], the other
+ * one null. [prefilledGigDate], [prefilledEventName] and, for a gig at another venue, [prefilledVenueName] say which
+ * invoice that was. A draft written before database version 7 does not know it. [isTypedBeforeVenue] is true while the
+ * fee was typed before the venue or the client was chosen, which proposed another one.
  */
 internal data class DraftFeeColumns(
     val kind: FeeKind,
     val flatText: String,
     val rateText: String,
-    val isKeepingRate: Boolean,
     val prefilledRateCents: Long?,
     val prefilledFlatCents: Long?,
+    val prefilledGigDate: LocalDate?,
+    val prefilledEventName: String?,
+    val prefilledVenueName: String?,
     @ColumnInfo(defaultValue = "0") val isTypedBeforeVenue: Boolean,
 )
 

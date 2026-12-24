@@ -28,14 +28,12 @@ import io.github.thomaswening.abendkasse.backup.StoredData
 import io.github.thomaswening.abendkasse.database.Drafts
 import io.github.thomaswening.abendkasse.database.InvoiceArchive
 import io.github.thomaswening.abendkasse.database.InvoiceToIssue
-import io.github.thomaswening.abendkasse.database.KnownClient
-import io.github.thomaswening.abendkasse.database.KnownVenue
 import io.github.thomaswening.abendkasse.database.KnownVenues
 import io.github.thomaswening.abendkasse.database.ListedInvoice
 import io.github.thomaswening.abendkasse.form.InvoiceFormScreen
 import io.github.thomaswening.abendkasse.form.InvoiceFormState
 import io.github.thomaswening.abendkasse.form.OpenDraft
-import io.github.thomaswening.abendkasse.form.prefilling
+import io.github.thomaswening.abendkasse.form.Remembered
 import io.github.thomaswening.abendkasse.form.toForm
 import io.github.thomaswening.abendkasse.form.toInvoiceToIssue
 import io.github.thomaswening.abendkasse.invoice.IssuedNumbers
@@ -113,8 +111,8 @@ internal class InvoiceFiles(
     val emailStep: EmailStep,
 )
 
-/** What the invoice form offers to pick from, and the numbers it checks against. */
-private data class FormData(val venues: List<KnownVenue>, val clients: List<KnownClient>, val issuedNumbers: IssuedNumbers)
+/** What the invoice form offers and suggests, and the numbers it checks against. */
+private data class FormData(val remembered: Remembered, val issuedNumbers: IssuedNumbers)
 
 /**
  * The app's screens. On first start, while [store] has no profile, the setup is shown; once it has saved one,
@@ -247,7 +245,9 @@ private fun ProfileScreens(
     val openNewInvoice = {
         destination = Destination.NewInvoice(newInvoiceForm(profile.itemLineTemplate), OpenDraft(drafts), isReopened = false)
     }
-    val readVenues = suspend { knownVenues.mostRecentFirst().map { venue -> venue.prefilling(profile.switches) } }
+    val readRemembered = suspend {
+        Remembered(knownVenues.mostRecentFirst(), knownVenues.clients(), knownVenues.pastInvoices(), profile.switches)
+    }
     // The shortcut waits for the save dialog to close, and for changes to the settings or the profile to be saved or
     // discarded. An invoice being written stays behind as a draft.
     val canOpenNewInvoice = waitingForDialog == null && when (val shown = destination) {
@@ -276,7 +276,7 @@ private fun ProfileScreens(
             onOpenDraft = { listed ->
                 transfer.scope.launch {
                     val content = drafts.content(listed.id) ?: return@launch
-                    val form = content.toForm(profile.itemLineTemplate, readVenues(), knownVenues.clients(), currentDay())
+                    val form = content.toForm(profile.itemLineTemplate, readRemembered(), currentDay())
                     destination = Destination.NewInvoice(form, OpenDraft(drafts, listed.id, opened = form), isReopened = true)
                 }
             },
@@ -322,7 +322,7 @@ private fun ProfileScreens(
         }
         is Destination.NewInvoice -> {
             val formData by produceState<FormData?>(null, knownVenues, archive) {
-                value = FormData(readVenues(), knownVenues.clients(), archive.issuedNumbers())
+                value = FormData(readRemembered(), archive.issuedNumbers())
             }
             // Shown once the numbers are read, so that the proposed number is never one already issued.
             val data = formData ?: return
@@ -331,8 +331,7 @@ private fun ProfileScreens(
             key(shown.draft) {
                 InvoiceFormScreen(
                     state = form,
-                    knownVenues = data.venues,
-                    knownClients = data.clients,
+                    remembered = data.remembered,
                     issuedNumbers = data.issuedNumbers,
                     today = today,
                     onChange = { changed ->

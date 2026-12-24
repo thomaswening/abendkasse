@@ -56,8 +56,9 @@ internal fun InvoicePart(fields: FieldContext, onGenerate: () -> Unit) {
 }
 
 /**
- * The fee: a flat fee or an hourly rate, the fee calculated from the rate, and the box that keeps a changed rate for
- * the venue ([REQ-048](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-048)).
+ * The fee: a flat fee or an hourly rate, and below it the fee calculated from the rate
+ * ([REQ-048](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-048)) and the gig a suggested fee comes from
+ * ([REQ-015](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-015)).
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -81,18 +82,18 @@ private fun FeeFields(fields: FieldContext) {
         onEdit = { text -> onChange(state.afterFeeTyped(text)) },
         keyboardType = KeyboardType.Decimal,
         error = fields.messageFor(FormField.FEE),
-        hint = when {
-            isHourly -> calculatedFeeText(state)
-            state.fee.isLastFlatFee -> stringResource(R.string.form_fee_from_last_invoice)
-            else -> null
-        },
+        hint = listOfNotNull(if (isHourly) calculatedFeeText(state) else null, sourceText(state.fee))
+            .joinToString("\n")
+            .ifEmpty { null },
         modifier = fields.placeOf(FormField.FEE),
     )
-    FeeNote(fields)
-    if (state.offersKeepingRate) {
-        KeepRateBox(state, onChange)
-    }
+    fields.noteFor(FormField.FEE)?.let { note -> TextBelow(note, MaterialTheme.colorScheme.onSurfaceVariant) }
 }
+
+/** `Wie am 31.12.2026, Silvesterparty` while the fee is the suggested one, because a wrong suggestion looks plausible. */
+@Composable
+private fun sourceText(fee: FeeInput): String? =
+    fee.shownSource?.let { source -> stringResource(R.string.form_fee_source, source.text()) }
 
 /** `Honorar: 325,00 EUR für 6 Std. 30 Min.`, or that the fee follows from the times while one is missing. */
 @Composable
@@ -112,34 +113,6 @@ internal fun lengthText(length: Duration): String {
     } else {
         stringResource(R.string.form_length_hours_minutes, hours, minutes)
     }
-}
-
-/**
- * Says that the venue proposes another fee than the one typed before it was picked
- * ([REQ-015](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-015)), or that its rate has
- * changed while the draft is still charged at its own rate, and offers to take over the new one
- * ([REQ-053](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-053)).
- */
-@Composable
-private fun FeeNote(fields: FieldContext) {
-    val state = fields.state
-    TextBelow(fields.noteFor(FormField.FEE) ?: return, MaterialTheme.colorScheme.onSurfaceVariant)
-    val venueRateCents = state.changedVenueRateCents ?: return
-    TextButton(onClick = { fields.onChange(state.afterVenueRateTakenOver()) }) {
-        Text(stringResource(R.string.form_rate_take_over, formatEuro(venueRateCents)))
-    }
-}
-
-/** The box that keeps the typed rate for the venue, unticked at first. */
-@Composable
-private fun KeepRateBox(state: InvoiceFormState, onChange: (InvoiceFormState) -> Unit) {
-    val venueName = state.venue.name.trim()
-    val label = if (venueName.isEmpty()) {
-        stringResource(R.string.form_keep_rate_unnamed_venue)
-    } else {
-        stringResource(R.string.form_keep_rate, venueName)
-    }
-    KeepBox(label, isKeeping = state.fee.isKeepingRate, onChoose = { isKeeping -> onChange(state.afterKeepingRateChosen(isKeeping)) })
 }
 
 /**

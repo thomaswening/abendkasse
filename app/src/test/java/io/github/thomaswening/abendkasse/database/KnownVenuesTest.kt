@@ -5,14 +5,14 @@ import io.github.thomaswening.abendkasse.invoice.INVENTED_CLIENT
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import java.time.LocalDate
 import java.time.LocalTime
 
 /**
- * Tests of the venues and clients the invoice form offers, on a database in memory
+ * Tests of the venues, clients and past invoices the invoice form reads, on a database in memory
  * ([REQ-014](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-014),
  * [REQ-011](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-011)).
  */
@@ -30,9 +30,8 @@ class KnownVenuesTest {
     @Test
     fun `the venue of the most recent invoice comes first`() = runTest {
         // Arrange
-        val clientId = database.clients().insert(INVENTED_CLIENT_ROW)
-        val olderVenueId = storeVenue("Bar Example", clientId)
-        val newerVenueId = storeVenue("Club Example", clientId)
+        val olderVenueId = storeVenue("Bar Example")
+        val newerVenueId = storeVenue("Club Example")
         archive.issue(STORED_FLAT_INVOICE.numbered("2026-001").forVenue(newerVenueId))
         archive.issue(STORED_FLAT_INVOICE.numbered("2026-002").forVenue(olderVenueId))
 
@@ -47,9 +46,8 @@ class KnownVenuesTest {
     @Test
     fun `an invoice of a later year counts as more recent than a higher number of an earlier year`() = runTest {
         // Arrange
-        val clientId = database.clients().insert(INVENTED_CLIENT_ROW)
-        val venueOf2025 = storeVenue("Bar Example", clientId)
-        val venueOf2026 = storeVenue("Club Example", clientId)
+        val venueOf2025 = storeVenue("Bar Example")
+        val venueOf2026 = storeVenue("Club Example")
         archive.issue(STORED_FLAT_INVOICE.numbered("2025-090").forVenue(venueOf2025))
         archive.issue(STORED_FLAT_INVOICE.numbered("2026-001").forVenue(venueOf2026))
 
@@ -64,9 +62,8 @@ class KnownVenuesTest {
     @Test
     fun `a venue without an invoice comes after the invoiced ones`() = runTest {
         // Arrange
-        val clientId = database.clients().insert(INVENTED_CLIENT_ROW)
-        val invoicedVenueId = storeVenue("Bar Example", clientId)
-        storeVenue("Halle Example", clientId)
+        val invoicedVenueId = storeVenue("Bar Example")
+        storeVenue("Halle Example")
         archive.issue(STORED_FLAT_INVOICE.numbered("2026-001").forVenue(invoicedVenueId))
 
         // Act
@@ -74,20 +71,6 @@ class KnownVenuesTest {
 
         // Assert
         assertEquals(listOf("Bar Example", "Halle Example"), venues.map { venue -> venue.name })
-    }
-
-    /** [REQ-011](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-011) */
-    @Test
-    fun `a known venue comes with its client's name, address and email address`() = runTest {
-        // Arrange
-        val clientId = database.clients().insert(INVENTED_CLIENT_ROW)
-        storeVenue("Club Example", clientId)
-
-        // Act
-        val venue = knownVenues.mostRecentFirst().single()
-
-        // Assert
-        assertEquals(KnownClient(clientId, INVENTED_CLIENT, email = "buchhaltung@example.com"), venue.client)
     }
 
     /** [REQ-011](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-011) */
@@ -104,80 +87,84 @@ class KnownVenuesTest {
         assertEquals(listOf("beispiel Bar GmbH", "Zentrale Beispiel KG"), clients.map { known -> known.client.name })
     }
 
-    /** [REQ-048](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-048) */
+    /** [REQ-011](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-011) */
     @Test
-    fun `a known venue comes with the hourly rate it keeps`() = runTest {
+    fun `a client comes with its name, address and email address`() = runTest {
         // Arrange
         val clientId = database.clients().insert(INVENTED_CLIENT_ROW)
-        database.venues().insert(VenueRow(name = "Halle Example", city = "Hamburg", clientId = clientId, hourlyRateCents = 5_000))
 
         // Act
-        val venue = knownVenues.mostRecentFirst().single()
+        val client = knownVenues.clients().single()
 
         // Assert
-        assertEquals(5_000L, venue.hourlyRateCents)
+        assertEquals(KnownClient(clientId, INVENTED_CLIENT, email = "buchhaltung@example.com"), client)
     }
 
     /** [REQ-015](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-015) */
     @Test
-    fun `a known venue comes with the event name, the times and the flat fee of its last invoice`() = runTest {
+    fun `a past invoice comes with its venue, client, gig and flat fee`() = runTest {
         // Arrange
-        val venueId = storeVenue("Club Example", database.clients().insert(INVENTED_CLIENT_ROW))
-        archive.issue(STORED_FLAT_INVOICE.numbered("2026-001").forVenue(venueId))
+        val venueId = storeVenue("Club Example")
+        val clientId = database.clients().insert(INVENTED_CLIENT_ROW)
+        archive.issue(STORED_FLAT_INVOICE.forVenue(venueId).toClient(clientId))
 
         // Act
-        val venue = knownVenues.mostRecentFirst().single()
+        val past = knownVenues.pastInvoices().single()
 
         // Assert
-        val expected = LastInvoice("Example Night", start = LocalTime.of(23, 0), end = LocalTime.of(1, 0), flatFeeCents = 25_000)
-        assertEquals(expected, venue.lastInvoice)
-    }
-
-    /** [REQ-015](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-015) */
-    @Test
-    fun `the last invoice is the one with the highest number, whichever was issued last`() = runTest {
-        // Arrange
-        val venueId = storeVenue("Club Example", database.clients().insert(INVENTED_CLIENT_ROW))
-        archive.issue(STORED_FLAT_INVOICE.copy(fee = Fee.Flat(cents = 40_000)).numbered("2026-007").forVenue(venueId))
-        archive.issue(STORED_FLAT_INVOICE.numbered("2026-003").forVenue(venueId))
-
-        // Act
-        val venue = knownVenues.mostRecentFirst().single()
-
-        // Assert
-        assertEquals(40_000L, venue.lastInvoice?.flatFeeCents)
+        val expected = PastInvoice(
+            venueId = venueId,
+            clientId = clientId,
+            venueName = "Club Example",
+            eventName = "Example Night",
+            gigDate = LocalDate.of(2026, 9, 19),
+            start = LocalTime.of(23, 0),
+            end = LocalTime.of(1, 0),
+            fee = Fee.Flat(cents = 25_000),
+        )
+        assertEquals(expected, past)
     }
 
     /** [REQ-015](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-015), [REQ-048](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-048) */
     @Test
-    fun `an invoice charged by the hour proposes no fee, not even an earlier flat one`() = runTest {
+    fun `a past invoice charged by the hour comes with its rate`() = runTest {
         // Arrange
-        val venueId = storeVenue("Club Example", database.clients().insert(INVENTED_CLIENT_ROW))
-        archive.issue(STORED_FLAT_INVOICE.numbered("2026-001").forVenue(venueId))
-        archive.issue(STORED_HOURLY_INVOICE.numbered("2026-002").forVenue(venueId))
+        archive.issue(STORED_HOURLY_INVOICE)
 
         // Act
-        val venue = knownVenues.mostRecentFirst().single()
+        val past = knownVenues.pastInvoices().single()
 
         // Assert
-        assertNull(venue.lastInvoice?.flatFeeCents)
-        assertEquals("Example Warehouse Rave", venue.lastInvoice?.eventName)
+        assertEquals(STORED_HOURLY_INVOICE.fee, past.fee)
     }
 
     /** [REQ-015](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-015) */
     @Test
-    fun `a draft is no last invoice`() = runTest {
+    fun `the past invoice with the highest number comes first, whichever was issued last`() = runTest {
         // Arrange
-        val venueId = storeVenue("Club Example", database.clients().insert(INVENTED_CLIENT_ROW))
-        Drafts(database).keep(null, draftOf("Winter Night").copy(venueId = venueId))
+        archive.issue(STORED_FLAT_INVOICE.numbered("2026-003"))
+        archive.issue(STORED_FLAT_INVOICE.copy(fee = Fee.Flat(cents = 40_000)).numbered("2026-007"))
+        archive.issue(STORED_FLAT_INVOICE.copy(fee = Fee.Flat(cents = 10_000)).numbered("2025-090"))
 
         // Act
-        val venue = knownVenues.mostRecentFirst().single()
+        val fees = knownVenues.pastInvoices().map { past -> past.fee }
 
         // Assert
-        assertNull(venue.lastInvoice)
+        assertEquals(listOf(Fee.Flat(40_000), Fee.Flat(25_000), Fee.Flat(10_000)), fees)
     }
 
-    private suspend fun storeVenue(name: String, clientId: Long): Long =
-        database.venues().insert(VenueRow(name = name, city = "Hamburg", clientId = clientId, hourlyRateCents = null))
+    /** [REQ-015](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-015) */
+    @Test
+    fun `a draft is no past invoice`() = runTest {
+        // Arrange
+        Drafts(database).keep(null, draftOf("Winter Night").copy(venueId = storeVenue("Club Example")))
+
+        // Act
+        val past = knownVenues.pastInvoices()
+
+        // Assert
+        assertEquals(emptyList<PastInvoice>(), past)
+    }
+
+    private suspend fun storeVenue(name: String): Long = database.venues().insert(VenueRow(name = name, city = "Hamburg"))
 }
