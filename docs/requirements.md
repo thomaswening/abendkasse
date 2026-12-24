@@ -1,5 +1,5 @@
 # abendkasse: Verifiable Product Requirements
-Version: 0.36 draft | 24 December 2026
+Version: 0.37 draft | 24 December 2026
 
 **Status:**
 
@@ -646,10 +646,20 @@ Invoice drafts SHALL be listed apart from them ([REQ-052](#req-052)).
 WHEN the performer taps an invoice in the list, THEN abendkasse SHALL open its PDF from abendkasse's own copy ([REQ-019](#req-019)).
 From there, the performer SHALL be able to send the invoice again, save it again and export it as a Word document ([REQ-043](#req-043)).
 Every invoice SHALL also be correctable from there ([REQ-039](#req-039)).
+Sending again SHALL open the email of [REQ-022](#req-022), to the client's address as it is stored at that moment ([REQ-023](#req-023)).
+Saving again SHALL open Android's save dialog and SHALL NOT use a number.
+IF abendkasse's own copy is missing, THEN abendkasse SHALL create the PDF again from the stored invoice, keep it as its copy and say so above the page.
+It SHALL also say that the PDF the performer saved or sent is the one that counts.
 
+- **Example:** after a change of phone, Android's backup brings back the list but not the PDFs ([REQ-025](#req-025)).
+  The performer taps `2026-014`.
+  It opens with the line "Die PDF-Kopie fehlte. abendkasse hat sie aus den gespeicherten Daten neu erstellt. Maßgeblich bleibt die PDF, die du gespeichert oder gesendet hast."
+  The next time, it opens without that line.
 - **Rationale:** a list entry that can be seen is expected to open.
   Looking at the invoice also comes before re-sending it or exporting it as Word.
-- **Decided:** Thomas, 17 December 2026 (a simple list in the first release; search later, [REQ-045](#req-045)); opening an invoice by tapping it, after trying the click dummy; 24 December 2026 (every invoice can be corrected).
+- **Rationale:** the stored invoice holds everything the PDF shows, so a new one has the same number, date, addresses and amount.
+  A later version of abendkasse may draw it differently or word a fixed text differently, so the performer is told.
+- **Decided:** Thomas, 17 December 2026 (a simple list in the first release; search later, [REQ-045](#req-045)); opening an invoice by tapping it, after trying the click dummy; 24 December 2026 (every invoice can be corrected; a missing copy is created again and said so, before slice 4.2).
 
 ## 7. Sending
 
@@ -744,7 +754,7 @@ It SHALL disappear at once, without a question.
 abendkasse SHALL offer "Rückgängig" in a message for a few seconds, which SHALL bring it back unchanged, with its link to its invoices and drafts.
 Invoices already issued SHALL be kept in the list, because the law requires keeping them ([REQ-021](#req-021)).
 The performer SHALL be able to delete all of abendkasse's data on the phone.
-Deleting all data SHALL also delete the record of issued numbers and the [invoice drafts](#invoice-draft).
+Deleting all data SHALL also delete the record of issued numbers, the [invoice drafts](#invoice-draft) and abendkasse's own copies of the PDFs ([REQ-019](#req-019)).
 WHEN the performer deletes all data, THEN abendkasse SHALL ask first.
 The question SHALL name the consequence: the counter starts again at `001` and can propose a number a client already has ([REQ-012](#req-012)).
 It SHALL also say how to set the counter by hand: type the right number on the next invoice, and abendkasse counts on from it ([REQ-038](#req-038)).
@@ -970,3 +980,4 @@ Git has every earlier wording.
 | 0.34 | 22 Dec 2026 | After trying slice 3.7 | An invoice uses venues and clients and creates new ones, but never changes stored ones; lasting changes belong in their own editors ([REQ-011](#req-011)). The changed recipient and its tick are gone: the form only shows the recipient, for new venues too ([REQ-023](#req-023), [REQ-016](#req-016)). |
 | 0.35 | 22 Dec 2026 | Before slice 3.9 | Nobody owns the client or the fee of a gig: a venue has no client and no rate of its own. The client comes from the last invoice for the venue and can be changed on part 1; the fee comes from the last invoice for the client, with a line that names the gig it is from ([REQ-011](#req-011), [REQ-014](#req-014), [REQ-015](#req-015)). Gone: the box to keep a rate ([REQ-048](#req-048)) and the note on a changed rate in a draft ([REQ-053](#req-053), [REQ-016](#req-016)). The recipient follows the chosen client ([REQ-023](#req-023)). Older data is linked by name and address ([REQ-041](#req-041)). |
 | 0.36 | 24 Dec 2026 | Before slice 4.1 | The client editor also opens from an invoice. Name and city identify a venue, so several can share a name ([REQ-011](#req-011), [REQ-014](#req-014)). The editors make the checks of the form ([REQ-016](#req-016)). A venue or client is deleted from its list, with "Rückgängig" ([REQ-042](#req-042)). Any invoice can be corrected and takes the client as stored now ([REQ-039](#req-039), [REQ-033](#req-033)). |
+| 0.37 | 24 Dec 2026 | Slice 4.2 | A missing copy of the PDF is created again from the stored invoice, and the screen says so; what sending and saving again do ([REQ-033](#req-033)). Deleting all data names the PDF copies, which the app had left behind ([REQ-042](#req-042)). |

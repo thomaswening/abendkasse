@@ -16,11 +16,16 @@ import androidx.compose.ui.res.stringResource
 import io.github.thomaswening.abendkasse.R
 
 /** Android's usual top bar: the back arrow, the [title] and the [actions] at the right edge. */
+@Composable
+internal fun ScreenBar(@StringRes title: Int, onBack: () -> Unit, actions: @Composable RowScope.() -> Unit = {}) =
+    ScreenBar(stringResource(title), onBack, actions)
+
+/** The same bar for a [title] that names one thing, such as an invoice by its number. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun ScreenBar(@StringRes title: Int, onBack: () -> Unit, actions: @Composable RowScope.() -> Unit = {}) {
+internal fun ScreenBar(title: String, onBack: () -> Unit, actions: @Composable RowScope.() -> Unit = {}) {
     TopAppBar(
-        title = { Text(stringResource(title)) },
+        title = { Text(title) },
         navigationIcon = {
             IconButton(onClick = onBack) {
                 Icon(

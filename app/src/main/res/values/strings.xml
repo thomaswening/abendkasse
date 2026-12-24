@@ -259,4 +259,14 @@
     <string name="retention_title">Rechnungen aufbewahren</string>
     <string name="retention_text">Rechnungen musst du acht Jahre lang aufbewahren (§\u00A014b UStG). Dein Archiv sind die PDFs, die du speicherst, etwa in Google Drive. Die Kopie in abendkasse ist kein Archiv: Sie geht verloren, wenn du die App deinstallierst oder ihre Daten löschst.</string>
     <string name="retention_confirm">Verstanden</string>
+
+    <!-- An opened invoice (REQ-033) -->
+    <string name="opened_title">Rechnung %1$s</string>
+    <string name="opened_send">Erneut senden</string>
+    <string name="opened_save">Erneut speichern</string>
+    <!-- Agreed with Thomas, 24 December 2026. -->
+    <string name="opened_redrawn">Die PDF-Kopie fehlte. abendkasse hat sie aus den gespeicherten Daten neu erstellt. Maßgeblich bleibt die PDF, die du gespeichert oder gesendet hast.</string>
+    <string name="opened_no_email_app">Für den Versand fehlt eine E-Mail-App.</string>
+    <string name="opened_not_attached">Die PDF konnte nicht an die E-Mail angehängt werden. Vielleicht ist der Speicher des Handys voll.</string>
+    <string name="opened_not_written">Die Datei konnte nicht gespeichert werden. Bitte versuche es an einem anderen Ort.</string>
 </resources>

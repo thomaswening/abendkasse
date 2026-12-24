@@ -105,6 +105,20 @@ class StartScreenTest {
 
     /** [REQ-033](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-033) */
     @Test
+    fun `tapping an invoice opens that one`() {
+        // Arrange
+        val opened = mutableListOf<ListedInvoice>()
+        showStartScreen(invoices = LISTED_INVOICES, onOpenInvoice = { invoice -> opened += invoice })
+
+        // Act
+        composeRule.onNodeWithText("Bar Example").performClick()
+
+        // Assert
+        assertEquals(listOf("2026-002"), opened.map { invoice -> invoice.number.toString() })
+    }
+
+    /** [REQ-033](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-033) */
+    @Test
     fun `with invoices the note that there are none is gone`() {
         // Act
         showStartScreen(invoices = LISTED_INVOICES)
@@ -269,6 +283,7 @@ class StartScreenTest {
         drafts: List<ListedDraft> = emptyList(),
         onOpenDraft: (ListedDraft) -> Unit = {},
         onDeleteDraft: (ListedDraft) -> Unit = {},
+        onOpenInvoice: (ListedInvoice) -> Unit = {},
     ) {
         composeRule.setContent {
             AbendkasseTheme {
@@ -279,6 +294,7 @@ class StartScreenTest {
                     drafts = drafts,
                     onOpenDraft = onOpenDraft,
                     onDeleteDraft = onDeleteDraft,
+                    onOpenInvoice = onOpenInvoice,
                 )
             }
         }

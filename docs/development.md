@@ -211,6 +211,8 @@ Room's test helper otherwise compares file names by `/` and fails there; on Linu
 abendkasse hands a saved invoice to the email app and sends nothing itself ([REQ-022](requirements.md#req-022)).
 
 - **Which copy.** The attachment is abendkasse's own copy of the PDF, under the name proposed for the saved file.
+- **Sending again.** An invoice opened from the list is sent the same way ([REQ-033](requirements.md#req-033)).
+  A missing or damaged copy is drawn again from the stored invoice when the invoice is opened, so the email never lacks its attachment.
 - **Who may read it.** A `FileProvider` shares only the folder of these copies (`app/src/main/res/xml/shared_files.xml`), one file at a time, with the app the performer picks.
 - **Which apps.** Only email apps are offered, in Android's own chooser, because abendkasse's own would have no "Always".
   The request names no file type: with `application/pdf`, Android 16 found no email app although Gmail was installed.
@@ -223,6 +225,8 @@ A declared one has to name the application ID, which differs between the test bu
 |---|---|---|---|
 | The email holds the recipient, the filled templates and the PDF ([REQ-022](requirements.md#req-022), [REQ-023](requirements.md#req-023)) | `InvoiceEmailTest`, `EmailTemplatesTest` | a missing attachment, `{Nummer}` left in the subject | "Rechnung 2026-003 – Example Night, 19.09.2026" |
 | The email opens after the invoice is saved, and only then | `SaveFlowTest` | an email after a cancelled save | one email per saved invoice |
+| An invoice opens from its own copy; a missing or damaged one is drawn again and kept, and the screen says so ([REQ-033](requirements.md#req-033)) | `InvoiceOpeningTest`, `OpenedInvoiceScreenTest` | an invoice that does not open, or a new PDF without the note | the kept PDF without a note; a new one with it |
+| Sending or saving again uses no number and changes nothing stored | `OpenedInvoiceFlowTest` | a second invoice in the list | the same list, the email to the client's present address |
 | The shortcut never loses an entry | `DraftFlowTest` | the invoice being written gone | it stays as a draft |
 
 On Windows, `InvoiceEmailTest` skips the test that shares a real file.
@@ -268,6 +272,7 @@ flowchart LR
 | An import is refused while data is stored, and changes nothing then | `StoredDataTest` | `Imported` with an issued number, a client or a draft stored | `DataExists`, the data as before |
 | A file that is not abendkasse's export, of a later version or damaged changes nothing | `StoredDataTest` | data stored from such a file | `NotAnExport` or `NewerVersion`, nothing stored |
 | An export of an older version is still taken over ([REQ-041](requirements.md#req-041)) | `StoredDataTest` | `NotAnExport` for a file of version 1, which has no drafts, of version 2, whose drafts have no part, of version 3, whose drafts have no email address, of version 5, whose drafts can have a recipient of their own, or of version 6, whose venues name a client and a rate | `Imported`, drafts of version 2 at part 1, drafts of version 5 with the stored client's address, every invoice linked to its client |
+| No PDF copy outlives its invoice: deleting all data and an import clear them, a refused import does not ([REQ-042](requirements.md#req-042)) | `StoredDataTest` | an old copy that opens for an imported invoice with the same number | no copy left; the copies as before after a refused import |
 | Deleting all data deletes everything, the issued numbers included, and an import works afterwards ([REQ-042](requirements.md#req-042)) | `StoredDataTest` | a row or the profile left behind, the import refused | nothing stored, `2026-001` proposed, `Imported` |
 
 **When the database's tables change**, the export file does not change by itself: its fields have their own names, mapped in `backup/ExportFile.kt`.

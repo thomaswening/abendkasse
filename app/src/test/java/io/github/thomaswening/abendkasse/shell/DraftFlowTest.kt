@@ -341,7 +341,7 @@ class DraftFlowTest {
                 AbendkasseTheme {
                     AbendkasseApp(
                         store = store,
-                        storedData = StoredData(database, store),
+                        storedData = StoredData(database, store, files.ownCopies),
                         knownVenues = KnownVenues(database),
                         drafts = drafts,
                         files = files,
