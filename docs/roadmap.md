@@ -1,5 +1,5 @@
 # abendkasse: Implementation Roadmap
-Draft | 24 December 2026 | Based on [requirements](requirements.md) v0.35
+Draft | 24 December 2026 | Based on [requirements](requirements.md) v0.36
 
 This roadmap says in which order the [first release](glossary.md#first-release) is built.
 Each phase is split into slices.
@@ -20,7 +20,7 @@ How the app is built is decided in [ADR-0002](adr/0002-native-android-app-struct
 ## Where the project stands
 
 Updated after each completed slice, in that slice's own pull request.
-As of 22 December 2026:
+As of 24 December 2026:
 
 | Phase | State | Finished |
 |---|---|---|
@@ -28,17 +28,17 @@ As of 22 December 2026:
 | [1: Invoice PDF](#phase-1-invoice-pdf) | done | 17 December 2026 |
 | [2: Profile and stored data](#phase-2-profile-and-stored-data) | done | 19 December 2026 |
 | [3: Invoice flow](#phase-3-invoice-flow) | done | 22 December 2026 |
-| [4: List, correction and Word export](#phase-4-list-correction-and-word-export) | not started | |
+| [4: List, correction and Word export](#phase-4-list-correction-and-word-export) | in progress: slice 4.1 of 4 done | |
 | [5: Signed release](#phase-5-signed-release) | not started | |
 
-Next: slice 4.1, the editors for [venues](glossary.md#venue) and [clients](glossary.md#client) ([REQ-011](requirements.md#req-011), [REQ-042](requirements.md#req-042)).
+Next: slice 4.2, opening an invoice from the list ([REQ-033](requirements.md#req-033)).
 
 ```mermaid
 flowchart LR
   p0["Phase 0<br/>done"] --> p1["Phase 1<br/>done"]
   p1 --> p2["Phase 2<br/>done"]
   p2 --> p3["Phase 3<br/>done"]
-  p3 --> p4["Phase 4<br/>not started"]
+  p3 --> p4["Phase 4<br/>in progress"]
   p4 --> p5["Phase 5<br/>not started"]
   classDef done fill:#2e7d32,color:#fff
   class p0,p1,p2,p3 done
@@ -194,32 +194,41 @@ Slice 3.9 builds that, and the editors of slice 4.1 get smaller by it.
 
 What happens to an invoice after it is sent, and the upkeep of venues and clients.
 The editors for venues and clients come first (decided by Thomas, 22 December 2026).
-Since slice 3.8, an invoice no longer changes a stored client, so until the editors exist a wrong address or email cannot be corrected at all.
+Since slice 3.8, an invoice no longer changes a stored client, so until slice 4.1 a wrong address or email could not be corrected at all.
 
-Since slice 3.9, a venue is only a name and a city, so the editors hold nothing about fees or who pays.
+Since slice 3.9, a [venue](glossary.md#venue) is only a name and a city, so the editors hold nothing about fees or who pays.
 
-They also have to settle one gap: two venues with the same name in different cities, such as "Stadthalle" in Kiel and in Lübeck, cannot both be stored.
-Typing the name picks the stored venue, because it matches the name alone.
+They also settle one gap: two venues with the same name in different cities, such as "Stadthalle" in Kiel and in Lübeck, can both be stored.
 
 Event names stay plain text in the invoice and are not stored as things of their own (decided by Thomas, 22 December 2026).
 
-**Before slice 4.1, Thomas and Claude talk through real cases** (decided by Thomas, 22 December 2026).
+**Before slice 4.1, Thomas and Claude talked through real cases** (decided by Thomas, 22 December 2026; done 24 December 2026).
 This is a short round, because the real gigs behind slice 3.9 already settled what a venue holds.
-Each case is followed through all four slices.
-What it changes goes into the requirements before slice 4.1 is built, with invented names only.
+Each case was followed through all four slices.
+What it changed is in the requirements since version 0.36.
 
-| Ask Thomas for a real case of | It tests |
+| Case | What came out of it |
 |---|---|
-| a wrong address or email noticed after the invoice was sent | the editors (4.1), sending again (4.2) and the correction (4.3) |
-| a wrong fee noticed after a later invoice was already written | whether correcting only the latest invoice is enough (4.3, [REQ-039](requirements.md#req-039)) |
-| an invoice that had to be changed in Word | what the Word export is needed for (4.4, [REQ-043](requirements.md#req-043)) |
+| a wrong address or email noticed after the invoice was sent | the [client](glossary.md#client) editor also opens from an invoice (4.1); a correction takes the client as stored now (4.3) |
+| a wrong fee noticed after a later invoice was already written | correcting only the latest invoice is not enough: any invoice can be corrected (4.3, [REQ-039](requirements.md#req-039)) |
+| an invoice that had to be changed in Word | the Word export stays (4.4, [REQ-043](requirements.md#req-043)); travel and hotel costs are the likely reason, see below |
 
 | Slice | Delivers | Requirements | What Thomas sees |
 |---|---|---|---|
-| 4.1 Venues and clients | Editing a venue (name, city) and a client (name, address, email) in editors of their own. Two venues with the same name in different cities. Deleting either while their invoices stay in the list and open drafts keep their last details. | [REQ-011](requirements.md#req-011) (editing), [REQ-042](requirements.md#req-042) (deleting), [REQ-053](requirements.md#req-053) (edited or deleted venue) | Screenshots of the edit screens; the list after deleting a venue |
+| 4.1 Venues and clients | Editing a venue (name, city) and a client (name, address, email) in editors of their own; the client's also opens from an invoice. Two venues with the same name in different cities. Deleting either while their invoices stay in the list and open drafts keep their last details. | [REQ-011](requirements.md#req-011) (editing), [REQ-042](requirements.md#req-042) (deleting), [REQ-053](requirements.md#req-053) (edited or deleted venue) | Screenshots of the edit screens; the list after deleting a venue |
 | 4.2 Opening an invoice | Tapping an entry opens its PDF from abendkasse's own copy, with "send again" and "save again" below it. | [REQ-033](requirements.md#req-033) | Screenshots of an opened invoice and its actions |
-| 4.3 Correcting the latest invoice | Correct and regenerate the most recent invoice, under the same number by default or under the next one. | [REQ-039](requirements.md#req-039) | The PDF before and after a correction; the list in both cases |
+| 4.3 Correcting an invoice | Correct and regenerate any invoice, under the same number by default or under the next one. The client's stored address can be changed on the way. | [REQ-039](requirements.md#req-039) | The PDF before and after a correction; the list in both cases |
 | 4.4 Word export | The `.docx` filled from the template, saved through the save dialog. | [REQ-043](requirements.md#req-043) | The Word file next to the PDF of the same invented invoice; the try-it path to open it in Word on the laptop |
+
+Slice 4.3 has two questions to settle first:
+
+- **Wording of a correction.** Must a corrected invoice say that it replaces the first one?
+  Claude checks the law, Thomas decides the wording.
+- **Its date.** The click dummy of 24 December 2026 proposes the day of the correction as the invoice date.
+
+**Before phase 5, travel and hotel costs are looked at again** (Thomas, 24 December 2026).
+They have not come up on an invoice yet, but probably will.
+Until then, they need the Word export or a later release ([REQ-036](requirements.md#req-036)).
 
 - Requirements: [REQ-011](requirements.md#req-011), [REQ-033](requirements.md#req-033), [REQ-039](requirements.md#req-039), [REQ-042](requirements.md#req-042), [REQ-043](requirements.md#req-043), [REQ-053](requirements.md#req-053)
 - Resolves: nothing

@@ -1,5 +1,6 @@
 package io.github.thomaswening.abendkasse.form
 
+import io.github.thomaswening.abendkasse.database.FormPart
 import io.github.thomaswening.abendkasse.invoice.ItemLineTemplate
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -125,7 +126,7 @@ class InvoiceFormStateTest {
     @Test
     fun `a new venue keeps its city while its name is typed on`() {
         // Arrange
-        val form = EMPTY_FORM.afterVenueTyped("Keller", REMEMBERED).afterVenueCityTyped("Bremen")
+        val form = EMPTY_FORM.afterVenueTyped("Keller", REMEMBERED).afterVenueCityTyped("Bremen", REMEMBERED)
 
         // Act
         val typedOn = form.afterVenueTyped("Keller Example", REMEMBERED)
@@ -588,5 +589,93 @@ class InvoiceFormStateTest {
 
         // Assert
         assertEquals(listOf(NORD_BOOKING, EXAMPLE_EVENTS), suggestions)
+    }
+
+    /** [REQ-014](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-014) */
+    @Test
+    fun `typing a name several venues have picks none of them`() {
+        // Act
+        val form = EMPTY_FORM.afterVenueTyped("stadthalle ", REMEMBERED_WITH_TWO_STADTHALLEN)
+
+        // Assert
+        assertEquals(VenueChoice.New(name = "stadthalle ", clash = VenueClash.SEVERAL_HAVE_THE_NAME), form.venue)
+    }
+
+    /** [REQ-011](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-011), [REQ-014](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-014) */
+    @Test
+    fun `a new venue of a stored name starts without a city, at the screen for its details`() {
+        // Arrange
+        val form = EMPTY_FORM.afterVenueTyped("Stadthalle", REMEMBERED_WITH_ONE_STADTHALLE)
+
+        // Act
+        val started = form.afterNamesakeStarted(REMEMBERED_WITH_ONE_STADTHALLE)
+
+        // Assert
+        assertEquals(VenueChoice.New(name = "Stadthalle"), started.venue)
+        assertEquals(FormPart.NEW_VENUE, started.part)
+    }
+
+    /** [REQ-014](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-014) */
+    @Test
+    fun `only the name of a stored venue offers another one of that name`() {
+        // Act
+        val names = listOf("Stadthalle", "Stadt", "")
+        val offered = names.filter { name ->
+            EMPTY_FORM.afterVenueTyped(name, REMEMBERED_WITH_ONE_STADTHALLE).isVenueNameStored(REMEMBERED_WITH_ONE_STADTHALLE)
+        }
+
+        // Assert
+        assertEquals(listOf("Stadthalle"), offered)
+    }
+
+    /** [REQ-011](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-011) */
+    @Test
+    fun `a new venue with the name and city of a stored one says so`() {
+        // Arrange
+        val form = EMPTY_FORM.afterVenueTyped("Stadthalle", REMEMBERED_WITH_ONE_STADTHALLE).afterNamesakeStarted(REMEMBERED_WITH_ONE_STADTHALLE)
+
+        // Act
+        val typed = form.afterVenueCityTyped(" kiel", REMEMBERED_WITH_ONE_STADTHALLE)
+
+        // Assert
+        assertEquals(VenueClash.NAME_AND_CITY_STORED, (typed.venue as VenueChoice.New).clash)
+    }
+
+    /** [REQ-011](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-011) */
+    @Test
+    fun `the district tells a new venue from the stored one`() {
+        // Arrange
+        val form = EMPTY_FORM.afterVenueTyped("Stadthalle", REMEMBERED_WITH_ONE_STADTHALLE)
+            .afterNamesakeStarted(REMEMBERED_WITH_ONE_STADTHALLE)
+            .afterVenueCityTyped("Kiel", REMEMBERED_WITH_ONE_STADTHALLE)
+
+        // Act
+        val typed = form.afterVenueCityTyped("Kiel-Süd", REMEMBERED_WITH_ONE_STADTHALLE)
+
+        // Assert
+        assertEquals(VenueChoice.New(name = "Stadthalle", city = "Kiel-Süd"), typed.venue)
+    }
+
+    /** [REQ-011](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-011) */
+    @Test
+    fun `a client changed in its editor shows its new details and leaves the fee`() {
+        // Arrange
+        val form = COMPLETE_FORM.afterFeeTyped("300")
+
+        // Act
+        val changed = form.afterClientEdited(EXAMPLE_EVENTS_WITH_EMAIL)
+
+        // Assert
+        assertEquals(form.copy(client = ClientChoice.Known(EXAMPLE_EVENTS_WITH_EMAIL)), changed)
+    }
+
+    /** [REQ-011](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-011) */
+    @Test
+    fun `another client changed in its editor leaves the form as it was`() {
+        // Act
+        val form = COMPLETE_FORM.afterClientEdited(NORD_BOOKING)
+
+        // Assert
+        assertEquals(COMPLETE_FORM, form)
     }
 }

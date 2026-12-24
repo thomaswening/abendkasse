@@ -2,7 +2,10 @@ package io.github.thomaswening.abendkasse.form
 
 import io.github.thomaswening.abendkasse.database.Drafts
 import io.github.thomaswening.abendkasse.database.FormPart
+import io.github.thomaswening.abendkasse.database.INVENTED_CLIENT_ROW
+import io.github.thomaswening.abendkasse.database.KnownClient
 import io.github.thomaswening.abendkasse.database.emptyDatabase
+import io.github.thomaswening.abendkasse.invoice.INVENTED_CLIENT
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.After
@@ -124,5 +127,23 @@ class OpenDraftTest {
     }
 
     /** The event names of the stored drafts, in the order of the list. */
+    /** [REQ-011](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-011), [REQ-052](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-052) */
+    @Test
+    fun `a client changed in its editor leaves the draft at its place in the list`() = runTest {
+        // Arrange
+        val clientId = database.clients().insert(INVENTED_CLIENT_ROW)
+        val client = KnownClient(clientId, INVENTED_CLIENT)
+        val form = EMPTY_FORM.afterEventNameTyped("Winter Night").afterClientPicked(client, REMEMBERED)
+        val draft = OpenDraft(drafts)
+        draft.keep(form)
+        OpenDraft(drafts).keep(EMPTY_FORM.afterEventNameTyped("Summer Night"))
+
+        // Act
+        draft.keep(form.afterClientEdited(client.copy(email = "kasse@example.org")))
+
+        // Assert
+        assertEquals(listOf("Summer Night", "Winter Night"), eventNames())
+    }
+
     private suspend fun eventNames(): List<String> = drafts.listed.first().map { draft -> draft.eventName }
 }

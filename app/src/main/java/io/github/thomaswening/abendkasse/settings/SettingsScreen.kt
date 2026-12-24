@@ -14,14 +14,9 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
@@ -31,7 +26,6 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -43,6 +37,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import io.github.thomaswening.abendkasse.R
+import io.github.thomaswening.abendkasse.components.DiscardDialog
+import io.github.thomaswening.abendkasse.components.ScreenBar
 import io.github.thomaswening.abendkasse.invoice.Gig
 import io.github.thomaswening.abendkasse.invoice.ItemLineTemplate
 import io.github.thomaswening.abendkasse.invoice.Performer
@@ -94,7 +90,7 @@ internal class DataActions(
 }
 
 /**
- * The settings: a way into the profile's details, the switches, the item line's template, the email templates,
+ * The settings: a way into the profile's details and to the stored venues and clients, the switches, the item line's template, the email templates,
  * the file-name scheme and the stored data. The [draft] is checked while the performer types; "Speichern" calls
  * [onSave] only when it has no problems. Leaving by the back arrow or Android's back calls [onBack], after asking
  * first when [hasUnsavedChanges]. Every change goes to [onChange]. [performer] gives the example file name its
@@ -107,6 +103,8 @@ internal fun SettingsScreen(
     onChange: (SettingsDraft) -> Unit,
     onSave: () -> Unit,
     onEditProfile: () -> Unit,
+    onOpenVenues: () -> Unit,
+    onOpenClients: () -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
     hasUnsavedChanges: Boolean = false,
@@ -119,7 +117,7 @@ internal fun SettingsScreen(
     val leave = { if (hasUnsavedChanges) isAskingToDiscard = true else onBack() }
     BackHandler(onBack = leave)
     if (isAskingToDiscard) {
-        DiscardDialog(onDiscard = onBack, onKeep = { isAskingToDiscard = false })
+        DiscardDialog(R.string.settings_discard_text, onDiscard = onBack, onKeep = { isAskingToDiscard = false })
     }
     if (isAskingToDeleteAll) {
         DeleteAllDialog(
@@ -132,7 +130,11 @@ internal fun SettingsScreen(
     }
     Scaffold(
         modifier = modifier.imePadding(),
-        topBar = { SettingsBar(canSave = problems.isEmpty(), onSave = onSave, onBack = leave) },
+        topBar = {
+            ScreenBar(R.string.settings_title, leave) {
+                TextButton(onClick = onSave, enabled = problems.isEmpty()) { Text(stringResource(R.string.settings_save)) }
+            }
+        },
         snackbarHost = { SnackbarHost(snackbarHostState) },
     ) { contentPadding ->
         Column(
@@ -144,6 +146,10 @@ internal fun SettingsScreen(
         ) {
             SectionHeading(R.string.settings_profile_heading)
             TextButton(onClick = onEditProfile) { Text(stringResource(R.string.settings_edit_profile)) }
+            HorizontalDivider()
+            SectionHeading(R.string.settings_stored_heading)
+            TextButton(onClick = onOpenVenues) { Text(stringResource(R.string.venues_title)) }
+            TextButton(onClick = onOpenClients) { Text(stringResource(R.string.clients_title)) }
             HorizontalDivider()
             SwitchesSection(draft.switches, onChange = { switches -> onChange(draft.copy(switches = switches)) })
             HorizontalDivider()
@@ -179,38 +185,6 @@ internal fun SettingsScreen(
             DataSection(dataActions, onDeleteAll = { isAskingToDeleteAll = true })
         }
     }
-}
-
-/** Android's usual top bar: the back arrow, the title and "Speichern" at the right edge. */
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun SettingsBar(canSave: Boolean, onSave: () -> Unit, onBack: () -> Unit) {
-    TopAppBar(
-        title = { Text(stringResource(R.string.settings_title)) },
-        navigationIcon = {
-            IconButton(onClick = onBack) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                    contentDescription = stringResource(R.string.settings_back),
-                )
-            }
-        },
-        actions = {
-            TextButton(onClick = onSave, enabled = canSave) { Text(stringResource(R.string.settings_save)) }
-        },
-    )
-}
-
-/** Asks before leaving the settings with changes that were not saved. */
-@Composable
-private fun DiscardDialog(onDiscard: () -> Unit, onKeep: () -> Unit) {
-    AlertDialog(
-        onDismissRequest = onKeep,
-        title = { Text(stringResource(R.string.settings_discard_title)) },
-        text = { Text(stringResource(R.string.settings_discard_text)) },
-        confirmButton = { TextButton(onClick = onDiscard) { Text(stringResource(R.string.settings_discard_confirm)) } },
-        dismissButton = { TextButton(onClick = onKeep) { Text(stringResource(R.string.settings_discard_cancel)) } },
-    )
 }
 
 @Composable

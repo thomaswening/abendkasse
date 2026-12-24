@@ -280,6 +280,8 @@ class SettingsScreenTest {
                     onChange = {},
                     onSave = {},
                     onEditProfile = {},
+                    onOpenVenues = {},
+                    onOpenClients = {},
                     onBack = onBack,
                     hasUnsavedChanges = hasUnsavedChanges,
                     dataActions = DataActions(onExport = {}, onImport = {}, onDeleteAll = onDeleteAll),

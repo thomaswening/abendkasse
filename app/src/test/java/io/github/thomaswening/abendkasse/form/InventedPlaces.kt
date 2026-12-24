@@ -34,6 +34,10 @@ internal val CLUB_EXAMPLE = KnownVenue(id = 1, name = "Club Example", city = "Ha
 internal val BAR_EXAMPLE = KnownVenue(id = 2, name = "Bar Example", city = "Köln")
 internal val HALLE_NORD = KnownVenue(id = 3, name = "Halle Nord", city = "Hamburg")
 
+/** Two venues of the same name, which only the city tells apart. */
+internal val STADTHALLE_KIEL = KnownVenue(id = 4, name = "Stadthalle", city = "Kiel")
+internal val STADTHALLE_LUEBECK = KnownVenue(id = 5, name = "Stadthalle", city = "Lübeck")
+
 /** An invoice for a night at [CLUB_EXAMPLE] from 23:00 to 04:00, over a flat fee of 250,00 EUR. */
 internal val CLUB_NIGHT = PastInvoice(
     venueId = CLUB_EXAMPLE.id,
@@ -73,6 +77,12 @@ internal val REMEMBERED_WITH_EVERY_SWITCH =
 /** [REMEMBERED], where the client of [CLUB_NIGHT] has an email address. */
 internal val REMEMBERED_WITH_EMAIL = REMEMBERED.copy(clients = listOf(EXAMPLE_EVENTS_WITH_EMAIL, NORD_BOOKING))
 
+/** [REMEMBERED] with [STADTHALLE_KIEL] stored. */
+internal val REMEMBERED_WITH_ONE_STADTHALLE = REMEMBERED.copy(venues = REMEMBERED.venues + STADTHALLE_KIEL)
+
+/** [REMEMBERED] with both venues called "Stadthalle" stored. */
+internal val REMEMBERED_WITH_TWO_STADTHALLEN = REMEMBERED.copy(venues = REMEMBERED.venues + STADTHALLE_KIEL + STADTHALLE_LUEBECK)
+
 /** The day of the invented invoices. */
 internal val TODAY: LocalDate = LocalDate.of(2026, 9, 20)
 
@@ -110,7 +120,7 @@ internal val COMPLETE_FORM_WITH_OTHER_CLIENT = COMPLETE_FORM
 /** [COMPLETE_FORM] with a new venue whose new client has a full address. */
 internal val COMPLETE_FORM_WITH_NEW_CLIENT = COMPLETE_FORM
     .afterVenueTyped("Keller Example", REMEMBERED)
-    .afterVenueCityTyped("Bremen")
+    .afterVenueCityTyped("Bremen", REMEMBERED)
     .afterClientTyped("Keller Kultur e. V.", REMEMBERED)
     .afterClientAddressTyped(ClientAddressField.STREET, "Kellerweg 1")
     .afterClientAddressTyped(ClientAddressField.POSTAL_CODE, "28195")

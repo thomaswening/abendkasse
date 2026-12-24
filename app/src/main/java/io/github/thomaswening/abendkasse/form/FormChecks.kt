@@ -41,6 +41,12 @@ internal enum class FormProblem {
     /** A required field is empty. */
     MISSING,
 
+    /** Several stored venues have this name; the performer has to say which one is meant ([REQ-014](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-014)). */
+    SEVERAL_HAVE_THE_NAME,
+
+    /** A stored venue has the same name and city ([REQ-011](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-011)). */
+    ALREADY_STORED,
+
     /** The fee or rate is not an amount in euro. */
     NOT_AN_AMOUNT,
 
@@ -146,7 +152,7 @@ private fun InvoiceFormState.subjectOf(note: FormNote): String = when (note) {
     FormNote.GIG_AHEAD, FormNote.INVOICE_DATE_AHEAD, FormNote.INVOICE_DATE_FOLLOWS_TODAY -> error("$note is not asked about.")
 }
 
-private fun lacksHouseNumber(street: String): Boolean = street.isNotBlank() && street.none(Char::isDigit)
+internal fun lacksHouseNumber(street: String): Boolean = street.isNotBlank() && street.none(Char::isDigit)
 
 /**
  * Every problem of the form as it is, one per field, in the order of [FormField]
@@ -161,15 +167,16 @@ internal fun InvoiceFormState.problems(issued: IssuedNumbers, today: LocalDate):
 
 /**
  * The problems the form shows below their fields. A field with the wrong content is named at once; an empty field
- * only after the first tap of the button of its part, so that a fresh form is not all red, and so is an email address,
- * which cannot be one until it is typed to its end. A gig or an invoice
+ * only after the first tap of the button of its part, so that a fresh form is not all red. The same holds for an email
+ * address, a venue's name and its city, which may not be typed to their end yet. A gig or an invoice
  * date in the future is refused only after the first tap of the button that generates: until then its [FormNote] says from when on the invoice can be generated
  * ([REQ-050](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-050)).
  */
 internal fun InvoiceFormState.shownProblems(issued: IssuedNumbers, today: LocalDate): Map<FormField, FormProblem> {
     return problems(issued, today).filter { (field, problem) ->
         when (problem) {
-            FormProblem.MISSING, FormProblem.NOT_AN_EMAIL_ADDRESS -> partOf(field) in checkedParts
+            FormProblem.MISSING, FormProblem.NOT_AN_EMAIL_ADDRESS, FormProblem.SEVERAL_HAVE_THE_NAME, FormProblem.ALREADY_STORED ->
+                partOf(field) in checkedParts
             FormProblem.IN_FUTURE -> isGenerateTapped
             else -> true
         }
@@ -206,7 +213,8 @@ internal fun InvoiceFormState.afterDetailsDone(issued: IssuedNumbers, today: Loc
 
 private fun InvoiceFormState.problemWith(field: FormField, issued: IssuedNumbers, today: LocalDate): FormProblem? = when (field) {
     FormField.VENUE -> missingIf(venue.name.isBlank())
-    FormField.VENUE_CITY -> missingIf(venue.name.isNotBlank() && venue is VenueChoice.New && venue.city.isBlank())
+        ?: FormProblem.SEVERAL_HAVE_THE_NAME.takeIf { hasClash(VenueClash.SEVERAL_HAVE_THE_NAME) }
+    FormField.VENUE_CITY -> venueCityProblem()
     FormField.CLIENT -> missingIf(venue.name.isNotBlank() && client.name.isBlank())
     FormField.CLIENT_STREET -> missingIf(newClient()?.street?.isBlank() == true)
     FormField.CLIENT_POSTAL_CODE -> newClient()?.postalCode?.let(::postalCodeProblem)
@@ -222,10 +230,19 @@ private fun InvoiceFormState.problemWith(field: FormField, issued: IssuedNumbers
     FormField.NUMBER -> numberProblem(issued)
 }
 
+private fun InvoiceFormState.hasClash(clash: VenueClash): Boolean = (venue as? VenueChoice.New)?.clash == clash
+
+private fun InvoiceFormState.venueCityProblem(): FormProblem? = when {
+    venue is VenueChoice.Known || venue.name.isBlank() -> null
+    venue.city.isBlank() -> FormProblem.MISSING
+    hasClash(VenueClash.NAME_AND_CITY_STORED) -> FormProblem.ALREADY_STORED
+    else -> null
+}
+
 private fun missingIf(isMissing: Boolean): FormProblem? = FormProblem.MISSING.takeIf { isMissing }
 
 /** Five digits, as the setup asks of the performer's ([REQ-046](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-046)). */
-private fun postalCodeProblem(postalCode: String): FormProblem? = when {
+internal fun postalCodeProblem(postalCode: String): FormProblem? = when {
     postalCode.isBlank() -> FormProblem.MISSING
     !isValidPostalCode(postalCode) -> FormProblem.NOT_FIVE_DIGITS
     else -> null
@@ -238,7 +255,7 @@ private fun postalCodeProblem(postalCode: String): FormProblem? = when {
 private val EMAIL_ADDRESS_FORM = Regex("""[^\s@,;<>]+@[^\s@,;<>.]+(\.[^\s@,;<>.]+)+""")
 
 /** An empty address is no problem: not every client gives one ([REQ-023](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-023)). */
-private fun emailProblem(email: String): FormProblem? =
+internal fun emailProblem(email: String): FormProblem? =
     FormProblem.NOT_AN_EMAIL_ADDRESS.takeIf { email.isNotBlank() && !EMAIL_ADDRESS_FORM.matches(email.trim()) }
 
 /**

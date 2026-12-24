@@ -1,5 +1,7 @@
 package io.github.thomaswening.abendkasse.form
 
+import io.github.thomaswening.abendkasse.database.AddressColumns
+import io.github.thomaswening.abendkasse.database.ClientColumns
 import io.github.thomaswening.abendkasse.database.DraftContent
 import io.github.thomaswening.abendkasse.database.DraftRow
 import io.github.thomaswening.abendkasse.database.Drafts
@@ -59,5 +61,14 @@ internal class OpenDraft(private val drafts: Drafts, id: Long? = null, opened: I
     }
 }
 
-/** What the performer entered, whichever part of the form is open and whichever notes are confirmed. */
-private fun DraftContent.entries(): DraftContent = copy(part = FormPart.GIG, confirmedNotes = emptyList())
+/**
+ * What the performer entered, whichever part of the form is open and whichever notes are confirmed. The details of a
+ * stored venue or client are no entry: they can change in its own editor.
+ */
+private fun DraftContent.entries(): DraftContent {
+    val entered = copy(part = FormPart.GIG, confirmedNotes = emptyList())
+    val withoutVenue = if (venueId == null) entered else entered.copy(venueName = "", venueCity = "")
+    return if (clientId == null) withoutVenue else withoutVenue.copy(client = NO_CLIENT_DETAILS, clientEmail = "")
+}
+
+private val NO_CLIENT_DETAILS = ClientColumns("", AddressColumns("", "", ""))

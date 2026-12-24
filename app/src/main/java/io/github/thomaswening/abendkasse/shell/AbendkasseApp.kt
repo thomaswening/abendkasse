@@ -24,7 +24,14 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.withResumed
 import io.github.thomaswening.abendkasse.R
+import io.github.thomaswening.abendkasse.addressbook.ClientEdit
+import io.github.thomaswening.abendkasse.addressbook.ClientEditorScreen
+import io.github.thomaswening.abendkasse.addressbook.ClientsScreen
+import io.github.thomaswening.abendkasse.addressbook.VenueEdit
+import io.github.thomaswening.abendkasse.addressbook.VenueEditorScreen
+import io.github.thomaswening.abendkasse.addressbook.VenuesScreen
 import io.github.thomaswening.abendkasse.backup.StoredData
+import io.github.thomaswening.abendkasse.components.showClosable
 import io.github.thomaswening.abendkasse.database.Drafts
 import io.github.thomaswening.abendkasse.database.InvoiceArchive
 import io.github.thomaswening.abendkasse.database.InvoiceToIssue
@@ -76,6 +83,18 @@ private sealed interface Destination {
     /** The profile's details, opened from the settings, which keep their unsaved [settings]. */
     data class EditProfile(val settings: Settings) : Destination
 
+    /** The stored venues, opened from the settings, which keep their unsaved [settings] ([REQ-011](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-011)). */
+    data class Venues(val settings: Settings) : Destination
+
+    /** The stored clients, as [Venues]. */
+    data class Clients(val settings: Settings) : Destination
+
+    /** The editor of one venue from the list [venues]. */
+    data class EditVenue(val edit: VenueEdit, val venues: Venues) : Destination
+
+    /** The editor of one client, opened from [origin]: the list of clients or an invoice. */
+    data class EditClient(val edit: ClientEdit, val origin: Destination) : Destination
+
     /**
      * The invoice form, as the performer filled it in so far, and the [draft] that keeps it. [isReopened] tells a
      * draft from the start screen from a new invoice.
@@ -84,6 +103,26 @@ private sealed interface Destination {
 
     /** The preview of the invoice [save] is about to save, with its first [page] as a picture. */
     class Preview(val save: PendingSave, val page: ImageBitmap) : Destination
+
+    /** Whether leaving this screen would lose a change to [profile], a venue or a client. */
+    fun hasUnsavedChanges(profile: Profile): Boolean = when (this) {
+        // An invoice being written is always kept as a draft.
+        Start, is NewInvoice, is Preview -> false
+        is Settings -> draft != SettingsDraft.of(profile)
+        is EditProfile -> true
+        is Venues -> settings.hasUnsavedChanges(profile)
+        is Clients -> settings.hasUnsavedChanges(profile)
+        is EditVenue -> edit.isChanged || venues.hasUnsavedChanges(profile)
+        is EditClient -> edit.isChanged || origin.hasUnsavedChanges(profile)
+    }
+
+    /** The draft of the invoice being written, or null if none is. */
+    fun openDraft(): OpenDraft? = when (this) {
+        is NewInvoice -> draft
+        is Preview -> save.form.draft
+        is EditClient -> origin.openDraft()
+        Start, is Settings, is EditProfile, is Venues, is Clients, is EditVenue -> null
+    }
 }
 
 /**
@@ -199,9 +238,17 @@ private fun ProfileScreens(
         notWritten = stringResource(R.string.save_not_written),
         numberIssued = stringResource(R.string.save_number_issued),
     )
-    val show = { message: String -> transfer.scope.launch { transfer.snackbarHostState.showSnackbar(message) } }
+    val show = { message: String -> transfer.scope.launch { transfer.snackbarHostState.showClosable(message) } }
     val listedDrafts by remember(drafts) { drafts.listed }.collectAsState(initial = null)
-    val draftActions = rememberDraftActions(drafts, transfer.snackbarHostState, transfer.scope)
+    val undoLabel = stringResource(R.string.undo)
+    val undoOffers = remember(transfer.snackbarHostState, transfer.scope, undoLabel) {
+        UndoOffers(transfer.snackbarHostState, transfer.scope, undoLabel)
+    }
+    val draftActions = rememberDraftActions(drafts, transfer.snackbarHostState, transfer.scope, undoOffers)
+    val deletedMessage = stringResource(R.string.stored_deleted)
+    val savedMessage = stringResource(R.string.editor_saved)
+    val listedVenues by remember(knownVenues) { knownVenues.listedVenues }.collectAsState(initial = null)
+    val listedClients by remember(knownVenues) { knownVenues.listedClients }.collectAsState(initial = null)
     var today by remember { mutableStateOf(currentDay()) }
     // The app may have waited in the background for days: a draft's invoice date is the day the performer returns.
     LifecycleResumeEffect(currentDay) {
@@ -248,20 +295,12 @@ private fun ProfileScreens(
     val readRemembered = suspend {
         Remembered(knownVenues.mostRecentFirst(), knownVenues.clients(), knownVenues.pastInvoices(), profile.switches)
     }
-    // The shortcut waits for the save dialog to close, and for changes to the settings or the profile to be saved or
-    // discarded. An invoice being written stays behind as a draft.
-    val canOpenNewInvoice = waitingForDialog == null && when (val shown = destination) {
-        Destination.Start, is Destination.NewInvoice, is Destination.Preview -> true
-        is Destination.Settings -> shown.draft == SettingsDraft.of(profile)
-        is Destination.EditProfile -> false
-    }
+    // The shortcut waits for the save dialog to close, and for changes to the settings, the profile, a venue or a
+    // client to be saved or discarded. An invoice being written stays behind as a draft.
+    val canOpenNewInvoice = waitingForDialog == null && !destination.hasUnsavedChanges(profile)
     LaunchedEffect(isNewInvoiceRequested, canOpenNewInvoice) {
         if (!isNewInvoiceRequested || !canOpenNewInvoice) return@LaunchedEffect
-        when (val shown = destination) {
-            is Destination.NewInvoice -> draftActions.leave(shown.draft)
-            is Destination.Preview -> draftActions.leave(shown.save.form.draft)
-            else -> Unit
-        }
+        destination.openDraft()?.let(draftActions::leave)
         openNewInvoice()
         onNewInvoiceOpened()
     }
@@ -290,7 +329,7 @@ private fun ProfileScreens(
             snackbarHostState = transfer.snackbarHostState,
             scope = transfer.scope,
             onImported = { destination = Destination.Start },
-            onReplacingData = draftActions::withdrawUndo,
+            onReplacingData = undoOffers::withdraw,
         ) { dataActions ->
             SettingsScreen(
                 draft = shown.draft,
@@ -301,9 +340,11 @@ private fun ProfileScreens(
                     destination = Destination.Start
                 },
                 onEditProfile = { destination = Destination.EditProfile(shown) },
+                onOpenVenues = { destination = Destination.Venues(shown) },
+                onOpenClients = { destination = Destination.Clients(shown) },
                 onBack = { destination = Destination.Start },
                 modifier = modifier,
-                hasUnsavedChanges = shown.draft != SettingsDraft.of(profile),
+                hasUnsavedChanges = shown.hasUnsavedChanges(profile),
                 dataActions = dataActions,
                 snackbarHostState = transfer.snackbarHostState,
             )
@@ -320,6 +361,69 @@ private fun ProfileScreens(
                 modifier = modifier,
             )
         }
+        is Destination.Venues -> VenuesScreen(
+            venues = listedVenues,
+            onOpen = { venue -> destination = Destination.EditVenue(VenueEdit(venue), shown) },
+            onDelete = { venue ->
+                undoOffers.offer(
+                    delete = { knownVenues.delete(venue) },
+                    message = { deleted -> deletedMessage.format(deleted.venue.name) },
+                    restore = { deleted -> knownVenues.restore(deleted) },
+                )
+            },
+            onBack = { destination = shown.settings },
+            modifier = modifier,
+            snackbarHostState = transfer.snackbarHostState,
+        )
+        is Destination.Clients -> ClientsScreen(
+            clients = listedClients,
+            onOpen = { client -> destination = Destination.EditClient(ClientEdit(client), shown) },
+            onDelete = { client ->
+                undoOffers.offer(
+                    delete = { knownVenues.delete(client) },
+                    message = { deleted -> deletedMessage.format(deleted.client.name) },
+                    restore = { deleted -> knownVenues.restore(deleted) },
+                )
+            },
+            onBack = { destination = shown.settings },
+            modifier = modifier,
+            snackbarHostState = transfer.snackbarHostState,
+        )
+        is Destination.EditVenue -> VenueEditorScreen(
+            edit = shown.edit,
+            stored = listedVenues.orEmpty(),
+            onChange = { changed -> destination = shown.copy(edit = changed) },
+            onSave = { venue ->
+                transfer.scope.launch {
+                    knownVenues.update(venue)
+                    destination = shown.venues
+                    show(savedMessage)
+                }
+            },
+            onBack = { destination = shown.venues },
+            modifier = modifier,
+            snackbarHostState = transfer.snackbarHostState,
+        )
+        is Destination.EditClient -> ClientEditorScreen(
+            edit = shown.edit,
+            isFromInvoice = shown.origin is Destination.NewInvoice,
+            onChange = { changed -> destination = shown.copy(edit = changed) },
+            onSave = { saved ->
+                transfer.scope.launch {
+                    knownVenues.update(saved)
+                    val origin = shown.origin
+                    destination = if (origin is Destination.NewInvoice) {
+                        origin.copy(form = origin.form.afterClientEdited(saved))
+                    } else {
+                        origin
+                    }
+                    show(savedMessage)
+                }
+            },
+            onBack = { destination = shown.origin },
+            modifier = modifier,
+            snackbarHostState = transfer.snackbarHostState,
+        )
         is Destination.NewInvoice -> {
             val formData by produceState<FormData?>(null, knownVenues, archive) {
                 value = FormData(readRemembered(), archive.issuedNumbers())
@@ -354,6 +458,7 @@ private fun ProfileScreens(
                         destination = Destination.Start
                         draftActions.leave(shown.draft)
                     },
+                    onEditClient = { client -> destination = Destination.EditClient(ClientEdit(client), shown) },
                     modifier = modifier,
                     title = if (shown.isReopened) R.string.form_title_draft else R.string.form_title,
                     onDelete = {

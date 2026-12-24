@@ -747,4 +747,31 @@ class FormChecksTest {
         // Assert
         assertEquals(setOf(FormField.FEE), asked)
     }
+
+    /** [REQ-014](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-014), [REQ-016](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-016) */
+    @Test
+    fun `a name several venues have asks which one is meant`() {
+        // Arrange
+        val form = COMPLETE_FORM.afterVenueTyped("Stadthalle", REMEMBERED_WITH_TWO_STADTHALLEN)
+
+        // Act
+        val problem = form.problems(ISSUED_NUMBERS, TODAY)[FormField.VENUE]
+
+        // Assert
+        assertEquals(FormProblem.SEVERAL_HAVE_THE_NAME, problem)
+    }
+
+    /** [REQ-011](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-011), [REQ-016](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-016) */
+    @Test
+    fun `a new venue with the name and city of a stored one is refused at its city`() {
+        // Arrange
+        val form = COMPLETE_FORM_WITH_NEW_CLIENT.afterVenueTyped("Stadthalle", REMEMBERED_WITH_ONE_STADTHALLE)
+            .afterNamesakeStarted(REMEMBERED_WITH_ONE_STADTHALLE)
+
+        // Act
+        val problem = form.afterVenueCityTyped("Kiel", REMEMBERED_WITH_ONE_STADTHALLE).problems(ISSUED_NUMBERS, TODAY)[FormField.VENUE_CITY]
+
+        // Assert
+        assertEquals(FormProblem.ALREADY_STORED, problem)
+    }
 }

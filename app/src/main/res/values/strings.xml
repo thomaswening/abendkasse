@@ -21,7 +21,6 @@
     <string name="draft_kept">Als Entwurf gespeichert</string>
     <string name="draft_deleted">Entwurf gelöscht</string>
     <string name="draft_deleted_named">Entwurf gelöscht: %1$s</string>
-    <string name="draft_undo">Rückgängig</string>
 
     <!-- Setup of the profile on first start (REQ-046), also used to edit the profile -->
     <string name="setup_title">Dein Profil</string>
@@ -70,17 +69,40 @@
     <string name="setup_missing_iban">Bitte gib deine IBAN ein.</string>
     <string name="setup_invalid_iban">Diese IBAN stimmt nicht. Bitte prüfe sie auf Tippfehler.</string>
 
+    <!-- Shared by several screens -->
+    <string name="screen_back">Zurück</string>
+    <string name="discard_title">Änderungen verwerfen?</string>
+    <string name="discard_confirm">Verwerfen</string>
+    <string name="discard_cancel">Weiter bearbeiten</string>
+    <string name="undo">Rückgängig</string>
+
+    <!-- The stored venues and clients and their editors (REQ-011, REQ-042) -->
+    <string name="venues_title">Veranstaltungsorte</string>
+    <string name="venues_empty">Noch keine Veranstaltungsorte. abendkasse merkt sich jeden mit seiner ersten Rechnung.</string>
+    <string name="venue_title">Veranstaltungsort</string>
+    <string name="venue_name">Name</string>
+    <string name="venue_city">Stadt</string>
+    <string name="venue_already_stored">„%1$s“ in %2$s gibt es schon. Ergänze den Stadtteil, zum Beispiel %2$s-Süd.</string>
+    <string name="clients_title">Rechnungsadressen</string>
+    <string name="clients_empty">Noch keine Rechnungsadressen. abendkasse merkt sich jede mit ihrer ersten Rechnung.</string>
+    <string name="client_title">Rechnungsadresse</string>
+    <string name="client_name">Firma oder Name</string>
+    <string name="stored_delete">Löschen: %1$s, %2$s</string>
+    <string name="stored_deleted">Gelöscht: %1$s</string>
+    <string name="editor_save">Speichern</string>
+    <string name="editor_saved">Gespeichert</string>
+    <string name="editor_note">Gilt für jede neue Rechnung. Andere Rechnungen, die du schon erstellt hast, bleiben, wie sie sind.</string>
+    <string name="editor_note_from_invoice">Gilt für diese und jede weitere Rechnung. Andere Rechnungen, die du schon erstellt hast, bleiben, wie sie sind.</string>
+    <string name="editor_discard_text">Deine Änderungen sind noch nicht gespeichert.</string>
+
     <!-- Settings (REQ-006, REQ-015, REQ-020, REQ-022, REQ-047) -->
     <string name="settings_title">Einstellungen</string>
-    <string name="settings_back">Zurück</string>
     <string name="settings_save">Speichern</string>
     <string name="settings_saved">Gespeichert</string>
-    <string name="settings_discard_title">Änderungen verwerfen?</string>
     <string name="settings_discard_text">Deine Änderungen an den Einstellungen sind noch nicht gespeichert.</string>
-    <string name="settings_discard_confirm">Verwerfen</string>
-    <string name="settings_discard_cancel">Weiter bearbeiten</string>
     <string name="settings_profile_heading">Profil</string>
     <string name="settings_edit_profile">Name, Anschrift, Steuernummer und Bankverbindung ändern</string>
+    <string name="settings_stored_heading">Gespeichert</string>
     <string name="settings_switches_heading">Ablauf</string>
     <string name="settings_switch_preview">Vorschau vor dem Speichern zeigen</string>
     <string name="settings_prefill_intro">Aus der letzten Rechnung übernehmen:</string>
@@ -137,6 +159,10 @@
     <string name="form_new_venue_incomplete">Neuer Ort: Stadt und Rechnungsadresse fehlen noch.</string>
     <string name="form_new_venue_enter">Stadt und Rechnungsadresse eingeben</string>
     <string name="form_new_venue_change">Stadt und Rechnungsadresse ändern</string>
+    <string name="form_new_namesake">„%1$s“ neu anlegen</string>
+    <string name="form_new_namesake_detail">Ein anderer Ort mit gleichem Namen</string>
+    <string name="form_several_venues_have_the_name">Diesen Namen gibt es mehrmals. Bitte wähle den Ort aus der Liste.</string>
+    <string name="form_edit_client">Gespeicherte Anschrift oder E-Mail ändern</string>
     <string name="form_new_venue_title">Neuer Veranstaltungsort</string>
     <string name="form_new_venue_intro">abendkasse merkt sich zu „%1$s“ die Stadt und an wen die Rechnung geht.</string>
     <string name="form_new_venue_done">Übernehmen</string>
