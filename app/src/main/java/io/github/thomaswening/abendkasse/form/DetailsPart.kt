@@ -6,22 +6,25 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import io.github.thomaswening.abendkasse.R
+import io.github.thomaswening.abendkasse.database.KnownClient
 
 /**
  * The screen that asks for the details of a new venue, its city and its client, or for those of a new client of a stored
  * venue ([REQ-011](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-011),
- * [REQ-014](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-014)). [onDone] is its button.
+ * [REQ-014](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-014)). [onEditClient] opens the
+ * editor of a stored client, [onDone] is the screen's button.
  */
 @Composable
-internal fun DetailsPart(fields: FieldContext, remembered: Remembered, onDone: () -> Unit) {
+internal fun DetailsPart(fields: FieldContext, remembered: Remembered, onEditClient: (KnownClient) -> Unit, onDone: () -> Unit) {
     val state = fields.state
     if (state.venue is VenueChoice.New) {
-        NewVenueFields(fields, remembered)
+        NewVenueFields(fields, remembered, onEditClient)
     } else {
         Text(stringResource(R.string.form_new_client_intro, state.client.name.trim()), style = MaterialTheme.typography.bodyMedium)
     }
@@ -34,21 +37,32 @@ internal fun DetailsPart(fields: FieldContext, remembered: Remembered, onDone: (
     }
 }
 
-/** The city of a new venue and its client, known or new; a known one's address and email are only shown. */
+/** The city of a new venue and its client, known or new; a known one is changed in its own editor. */
 @Composable
-private fun NewVenueFields(fields: FieldContext, remembered: Remembered) {
+private fun NewVenueFields(fields: FieldContext, remembered: Remembered, onEditClient: (KnownClient) -> Unit) {
     val state = fields.state
     Text(text = stringResource(R.string.form_new_venue_intro, state.venue.name.trim()), style = MaterialTheme.typography.bodyMedium)
     FormTextField(
         label = R.string.form_venue_city,
         text = state.venue.city,
-        onEdit = { text -> fields.onChange(state.afterVenueCityTyped(text)) },
+        onEdit = { text -> fields.onChange(state.afterVenueCityTyped(text, remembered)) },
         error = fields.messageFor(FormField.VENUE_CITY),
         modifier = fields.placeOf(FormField.VENUE_CITY),
     )
     val isKnownClient = state.client is ClientChoice.Known
     ClientSuggestionField(fields, remembered, supportingText = if (isKnownClient) addressText(state.client) else null)
     if (isKnownClient) RecipientLine(state.recipient)
+    EditClientButton(state.client, onEditClient)
+}
+
+/**
+ * Opens the editor of a stored [client], which changes it for good. A new client has none
+ * ([REQ-011](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-011)).
+ */
+@Composable
+internal fun EditClientButton(client: ClientChoice, onEditClient: (KnownClient) -> Unit) {
+    if (client !is ClientChoice.Known) return
+    TextButton(onClick = { onEditClient(client.known) }) { Text(stringResource(R.string.form_edit_client)) }
 }
 
 /**

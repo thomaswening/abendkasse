@@ -18,6 +18,7 @@ import com.github.takahirom.roborazzi.RobolectricDeviceQualifiers
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.github.takahirom.roborazzi.captureScreenRoboImage
 import io.github.thomaswening.abendkasse.database.FormPart
+import io.github.thomaswening.abendkasse.database.KnownClient
 import io.github.thomaswening.abendkasse.invoice.Fee
 import io.github.thomaswening.abendkasse.shell.AbendkasseTheme
 import org.junit.Assert.assertEquals
@@ -59,6 +60,15 @@ private const val INVOICE_DATE_AHEAD_MESSAGE =
 private const val GIG_AHEAD_MESSAGE =
     "Der Auftritt liegt in der Zukunft. Du kannst die Rechnung ab dem 23.09.2026 erstellen."
 
+private const val EDIT_CLIENT_LABEL = "Gespeicherte Anschrift oder E-Mail ändern"
+private const val STORED_VENUE_MESSAGE = "„Stadthalle“ in Kiel gibt es schon. Ergänze den Stadtteil, zum Beispiel Kiel-Süd."
+
+/** The screen for a new venue, filled in with the name and city of [STADTHALLE_KIEL]. */
+private val SECOND_STADTHALLE_IN_KIEL = COMPLETE_FORM_WITH_NEW_CLIENT
+    .afterVenueTyped("Stadthalle", REMEMBERED_WITH_ONE_STADTHALLE)
+    .afterNamesakeStarted(REMEMBERED_WITH_ONE_STADTHALLE)
+    .afterVenueCityTyped("Kiel", REMEMBERED_WITH_ONE_STADTHALLE)
+
 private val FORM_WITH_CLIENT_EMAIL = COMPLETE_FORM.afterVenuePicked(CLUB_EXAMPLE, REMEMBERED_WITH_EMAIL)
 private val NEW_CLIENT_WITH_EMAIL = COMPLETE_FORM_WITH_NEW_CLIENT.afterClientEmailTyped("kasse@example.org")
 
@@ -72,7 +82,7 @@ private val REMEMBERED_AFTER_SPECIAL_NIGHT = REMEMBERED.copy(
 
 private val NEW_VENUE_OF_KNOWN_CLIENT = COMPLETE_FORM
     .afterVenueTyped("Keller Example", REMEMBERED)
-    .afterVenueCityTyped("Bremen")
+    .afterVenueCityTyped("Bremen", REMEMBERED)
     .afterClientPicked(EXAMPLE_EVENTS_WITH_EMAIL, REMEMBERED)
 
 private val FORM_WITH_KNOWN_VENUE = EMPTY_FORM
@@ -1166,6 +1176,92 @@ class InvoiceFormScreenTest {
         composeRule.onRoot().captureRoboImage("$SCREENSHOT_FOLDER/form-21c-hourly-rate.png")
     }
 
+    /** [REQ-011](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-011) */
+    @Test
+    fun `the stored client's button asks for its editor`() {
+        // Arrange
+        val shown = showForm(FORM_WITH_KNOWN_VENUE)
+
+        // Act
+        composeRule.onNodeWithText(EDIT_CLIENT_LABEL).performScrollTo().performClick()
+
+        // Assert
+        assertEquals(EXAMPLE_EVENTS, shown.editedClient)
+    }
+
+    /** [REQ-011](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-011) */
+    @Test
+    fun `a new client has no stored details to change`() {
+        // Act
+        showForm(COMPLETE_FORM_WITH_OTHER_CLIENT)
+
+        // Assert
+        composeRule.onNodeWithText(EDIT_CLIENT_LABEL).assertDoesNotExist()
+    }
+
+    /** [REQ-014](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-014) */
+    @Test
+    fun `the list of a stored name ends with a new venue of that name`() {
+        // Arrange
+        showForm(EMPTY_FORM, REMEMBERED_WITH_ONE_STADTHALLE)
+        composeRule.onNodeWithText(VENUE_LABEL).performTextInput("Stadthalle")
+
+        // Act
+        composeRule.onNodeWithText("„Stadthalle“ neu anlegen").performClick()
+
+        // Assert
+        composeRule.onNodeWithText(CITY_LABEL).assertExists()
+    }
+
+    /** [REQ-014](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-014) */
+    @Test
+    fun `Weiter asks to pick one of several venues with the typed name`() {
+        // Arrange
+        showForm(FORM_WITH_KNOWN_VENUE.afterVenueTyped("Stadthalle", REMEMBERED_WITH_TWO_STADTHALLEN), REMEMBERED_WITH_TWO_STADTHALLEN)
+
+        // Act
+        composeRule.onNodeWithText(NEXT_LABEL).performScrollTo().performClick()
+
+        // Assert
+        composeRule.onNodeWithText("Diesen Namen gibt es mehrmals. Bitte wähle den Ort aus der Liste.").assertExists()
+        composeRule.onNodeWithText(PART_1_HEADING).assertExists()
+    }
+
+    /** [REQ-011](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-011) */
+    @Test
+    fun `the screen for a new venue refuses the name and city of a stored one`() {
+        // Arrange
+        showForm(SECOND_STADTHALLE_IN_KIEL, REMEMBERED_WITH_ONE_STADTHALLE)
+
+        // Act
+        composeRule.onNodeWithText(DONE_LABEL).performScrollTo().performClick()
+
+        // Assert
+        composeRule.onNodeWithText(STORED_VENUE_MESSAGE).assertExists()
+    }
+
+    @OptIn(ExperimentalRoborazziApi::class)
+    @Test
+    fun `screenshot of two venues with the same name in the list`() {
+        // Arrange
+        showForm(EMPTY_FORM, REMEMBERED_WITH_TWO_STADTHALLEN)
+        composeRule.onNodeWithText(VENUE_LABEL).performTextInput("Stadthalle")
+        composeRule.waitForIdle()
+
+        // Act and assert
+        captureScreenRoboImage("$SCREENSHOT_FOLDER/form-22-same-name.png")
+    }
+
+    @Test
+    fun `screenshot of a new venue refused because it is stored already`() {
+        // Arrange
+        showForm(SECOND_STADTHALLE_IN_KIEL, REMEMBERED_WITH_ONE_STADTHALLE)
+        composeRule.onNodeWithText(DONE_LABEL).performScrollTo().performClick()
+
+        // Act and assert
+        composeRule.onRoot().captureRoboImage("$SCREENSHOT_FOLDER/form-23-venue-stored-already.png")
+    }
+
     private fun tapGenerate() {
         composeRule.onNodeWithText(GENERATE_LABEL).performScrollTo().performClick()
     }
@@ -1184,6 +1280,7 @@ class InvoiceFormScreenTest {
                     onChange = { changed -> state = changed },
                     onGenerate = { shown.generateCount += 1 },
                     onBack = { shown.backCount += 1 },
+                    onEditClient = { client -> shown.editedClient = client },
                     onDelete = { shown.deleteCount += 1 }.takeIf { state.hasEntries },
                 )
             }
@@ -1193,6 +1290,8 @@ class InvoiceFormScreenTest {
 
     /** How often the shown form was left, how often its draft was deleted, and how often it passed its checks and asked to generate. */
     private class ShownForm {
+        /** The client whose editor was asked for, or null. */
+        var editedClient: KnownClient? = null
         var backCount = 0
         var deleteCount = 0
         var generateCount = 0

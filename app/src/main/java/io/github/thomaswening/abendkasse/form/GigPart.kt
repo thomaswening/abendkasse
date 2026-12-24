@@ -11,6 +11,7 @@ import androidx.compose.runtime.key
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import io.github.thomaswening.abendkasse.R
+import io.github.thomaswening.abendkasse.database.KnownClient
 import java.time.LocalTime
 
 /** Where the clock of the time picker starts while no start time is set: a usual start of a club gig. */
@@ -22,15 +23,21 @@ private val END_ON_EMPTY_CLOCK: LocalTime = LocalTime.of(3, 0)
 /**
  * Part 1 of the invoice form, the gig: venue, for a stored one the client, event name, date and times
  * ([REQ-014](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-014)). [onOpenDetails] leads to the screen for the
- * details of a new venue or client, [onNext] is "Weiter".
+ * details of a new venue or client, [onEditClient] to the editor of the stored client, [onNext] is "Weiter".
  */
 @Composable
-internal fun GigPart(fields: FieldContext, remembered: Remembered, onOpenDetails: () -> Unit, onNext: () -> Unit) {
+internal fun GigPart(
+    fields: FieldContext,
+    remembered: Remembered,
+    onOpenDetails: () -> Unit,
+    onEditClient: (KnownClient) -> Unit,
+    onNext: () -> Unit,
+) {
     val state = fields.state
     val onChange = fields.onChange
     VenueField(fields, remembered, onOpenDetails)
     if (state.venue is VenueChoice.Known) {
-        ClientField(fields, remembered, onOpenDetails)
+        ClientField(fields, remembered, onOpenDetails, onEditClient)
     }
     FormTextField(
         label = R.string.form_event_name,
@@ -56,6 +63,7 @@ internal fun GigPart(fields: FieldContext, remembered: Remembered, onOpenDetails
 /**
  * The venue field. Tapping it lists the known venues, the most recently invoiced first; typing narrows the list
  * ([REQ-014](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-014)).
+ * The name of a stored venue adds a last row that starts another venue of that name.
  * Below the field stands the venue's city, for a new one also its client and where the email will go
  * ([REQ-023](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-023)); while a new venue's details are missing, only that they are.
  * For a new one, [onOpenDetails] leads to the screen that asks for
@@ -67,7 +75,7 @@ private fun VenueField(fields: FieldContext, remembered: Remembered, onOpenDetai
     val state = fields.state
     val onChange = fields.onChange
     val venue = state.venue
-    val isNew = venue is VenueChoice.New && venue.name.isNotBlank()
+    val isNew = venue is VenueChoice.New && venue.name.isNotBlank() && venue.clash != VenueClash.SEVERAL_HAVE_THE_NAME
     val isIncomplete = isNew && fields.needsDetails
     SuggestionField(
         label = R.string.form_venue,
@@ -86,6 +94,11 @@ private fun VenueField(fields: FieldContext, remembered: Remembered, onOpenDetai
         error = fields.messageFor(FormField.VENUE),
         modifier = fields.placeOf(FormField.VENUE),
         onNext = onOpenDetails.takeIf { isIncomplete },
+        extraRow = ExtraRow(
+            text = stringResource(R.string.form_new_namesake, venue.name.trim()),
+            detail = stringResource(R.string.form_new_namesake_detail),
+            onPick = { onChange(state.afterNamesakeStarted(remembered)) },
+        ).takeIf { state.isVenueNameStored(remembered) },
     )
     if (!isNew) return
     if (!isIncomplete) RecipientLine(state.recipient)
@@ -99,10 +112,16 @@ private fun VenueField(fields: FieldContext, remembered: Remembered, onOpenDetai
  * stored or new ([REQ-011](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-011),
  * [REQ-015](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-015)). Below the field stand the client's address and
  * where the email will go ([REQ-023](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-023)). [onOpenDetails] leads
- * to the screen that asks for a new client's address, as [VenueField] does for a new venue.
+ * to the screen that asks for a new client's address, as [VenueField] does for a new venue. A stored client is changed in
+ * its own editor, which [onEditClient] opens.
  */
 @Composable
-private fun ClientField(fields: FieldContext, remembered: Remembered, onOpenDetails: () -> Unit) {
+private fun ClientField(
+    fields: FieldContext,
+    remembered: Remembered,
+    onOpenDetails: () -> Unit,
+    onEditClient: (KnownClient) -> Unit,
+) {
     val state = fields.state
     val isEntered = state.client.name.isNotBlank()
     val isNew = isEntered && state.client is ClientChoice.New
@@ -118,6 +137,7 @@ private fun ClientField(fields: FieldContext, remembered: Remembered, onOpenDeta
         onNext = onOpenDetails.takeIf { isIncomplete },
     )
     if (isEntered && !isIncomplete) RecipientLine(state.recipient)
+    EditClientButton(state.client, onEditClient)
     if (isNew) {
         TextButton(onClick = onOpenDetails) {
             Text(stringResource(if (isIncomplete) R.string.form_new_client_enter else R.string.form_new_client_change))

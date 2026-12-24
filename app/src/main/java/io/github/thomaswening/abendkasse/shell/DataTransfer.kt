@@ -17,6 +17,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import io.github.thomaswening.abendkasse.R
+import io.github.thomaswening.abendkasse.components.showClosable
 import io.github.thomaswening.abendkasse.backup.ImportResult
 import io.github.thomaswening.abendkasse.backup.StoredData
 import io.github.thomaswening.abendkasse.settings.DataActions
@@ -79,7 +80,7 @@ internal fun DataTransfer(
         importResults = REPORTED_IMPORT_RESULTS.associateWith { result -> stringResource(messageOf(result)) },
     )
     var fileAwaitingProfileQuestion by remember { mutableStateOf<String?>(null) }
-    val show = { message: String -> scope.launch { snackbarHostState.showSnackbar(message) } }
+    val show = { message: String -> scope.launch { snackbarHostState.showClosable(message) } }
     val report = { result: ImportResult ->
         if (result == ImportResult.Imported) onImported()
         show(messages.importResults.getValue(result))

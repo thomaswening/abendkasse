@@ -356,6 +356,47 @@ class DraftMappingTest {
         assertEquals(ClientChoice.Known(NORD_BOOKING), moved.client)
     }
 
+    /** [REQ-014](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-014), [REQ-051](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-051) */
+    @Test
+    fun `a draft with a name several venues have still asks which one is meant`() {
+        // Arrange
+        val form = EMPTY_FORM.afterVenueTyped("Stadthalle", REMEMBERED_WITH_TWO_STADTHALLEN)
+
+        // Act
+        val reopened = form.toDraftContent().openedOn(TODAY, REMEMBERED_WITH_TWO_STADTHALLEN)
+
+        // Assert
+        assertEquals(form, reopened)
+    }
+
+    /** [REQ-011](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-011), [REQ-051](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-051) */
+    @Test
+    fun `a draft for a new venue of a stored name keeps its own city`() {
+        // Arrange
+        val form = EMPTY_FORM.afterVenueTyped("Stadthalle", REMEMBERED_WITH_TWO_STADTHALLEN)
+            .afterNamesakeStarted(REMEMBERED_WITH_TWO_STADTHALLEN)
+            .afterVenueCityTyped("Rostock", REMEMBERED_WITH_TWO_STADTHALLEN)
+
+        // Act
+        val reopened = form.toDraftContent().openedOn(TODAY, REMEMBERED_WITH_TWO_STADTHALLEN)
+
+        // Assert
+        assertEquals(VenueChoice.New(name = "Stadthalle", city = "Rostock"), reopened.venue)
+    }
+
+    /** [REQ-011](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-011) */
+    @Test
+    fun `a draft for a new venue uses the one stored meanwhile, however its name was capitalised`() {
+        // Arrange
+        val draft = COMPLETE_FORM_WITH_NEW_CLIENT.toDraftContent().copy(venueName = "keller example ", venueCity = "BREMEN")
+
+        // Act
+        val reopened = draft.openedOn(TODAY, WITH_KELLER_STORED)
+
+        // Assert
+        assertEquals(VenueChoice.Known(KELLER_EXAMPLE), reopened.venue)
+    }
+
     private fun DraftContent.openedOn(day: LocalDate, remembered: Remembered = REMEMBERED): InvoiceFormState =
         toForm(ItemLineTemplate.DEFAULT, remembered, day)
 }

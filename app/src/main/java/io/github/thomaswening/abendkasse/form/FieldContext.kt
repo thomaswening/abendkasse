@@ -55,6 +55,8 @@ internal class FieldContext(
         val proposal = issuedNumbers.next(state.invoiceDate).toString()
         return when (problem) {
             FormProblem.MISSING -> missingMessage(field, proposal)
+            FormProblem.SEVERAL_HAVE_THE_NAME -> stringResource(R.string.form_several_venues_have_the_name)
+            FormProblem.ALREADY_STORED -> stringResource(R.string.venue_already_stored, state.venue.name.trim(), state.venue.city.trim())
             FormProblem.NOT_AN_AMOUNT -> stringResource(R.string.form_not_an_amount)
             FormProblem.NOT_ABOVE_ZERO -> stringResource(
                 if (state.fee.kind == FeeKind.FLAT) R.string.form_flat_fee_not_above_zero else R.string.form_rate_not_above_zero,

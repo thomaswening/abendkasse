@@ -3,6 +3,7 @@ package io.github.thomaswening.abendkasse.form
 import io.github.thomaswening.abendkasse.database.FormPart
 import io.github.thomaswening.abendkasse.database.KnownClient
 import io.github.thomaswening.abendkasse.database.KnownVenue
+import io.github.thomaswening.abendkasse.database.isSameNameAs
 import io.github.thomaswening.abendkasse.invoice.Client
 import io.github.thomaswening.abendkasse.invoice.Fee
 import io.github.thomaswening.abendkasse.invoice.Gig
@@ -47,10 +48,20 @@ internal sealed interface VenueChoice {
             get() = venue.id
     }
 
-    data class New(override val name: String = "", override val city: String = "") : VenueChoice {
+    /** [clash] says why the venue cannot be told from the stored ones, or is null. */
+    data class New(override val name: String = "", override val city: String = "", val clash: VenueClash? = null) : VenueChoice {
         override val id: Long?
             get() = null
     }
+}
+
+/** Why a new venue cannot be told from the stored ones, which name and city together identify ([REQ-011](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-011)). */
+internal enum class VenueClash {
+    /** Several stored venues have the typed name, and the performer has not said which one is meant. */
+    SEVERAL_HAVE_THE_NAME,
+
+    /** A stored venue has the same name and the same city. */
+    NAME_AND_CITY_STORED,
 }
 
 /** The client of the invoice: one abendkasse knows, or a new one with name, address and, if it has one, [email]. */
@@ -207,15 +218,28 @@ internal data class InvoiceFormState(
     }
 
     /**
-     * The venue field holds [text]. If it is the name of exactly one venue in [remembered], that venue is chosen;
-     * otherwise the venue is a new one, which keeps the city typed for it so far.
+     * The venue field holds [text]. If it is the name of exactly one venue in [remembered], that venue is chosen. If it
+     * is the name of several, the performer has to pick one or start a new one. Otherwise the venue is a new one. It
+     * keeps the city typed for it so far.
      */
     fun afterVenueTyped(text: String, remembered: Remembered): InvoiceFormState {
-        val match = remembered.venues.singleOrNull { candidate -> candidate.name.isSameNameAs(text) }
-        if (match != null) return afterVenuePicked(match, remembered)
+        val matches = remembered.venues.filter { candidate -> candidate.name.isSameNameAs(text) }
+        if (matches.size == 1) return afterVenuePicked(matches.single(), remembered)
         val city = (venue as? VenueChoice.New)?.city.orEmpty()
-        return withVenue(VenueChoice.New(name = text, city = city), remembered)
+        val clash = VenueClash.SEVERAL_HAVE_THE_NAME.takeIf { matches.isNotEmpty() }
+        return withVenue(VenueChoice.New(name = text, city = city, clash = clash), remembered)
     }
+
+    /** Whether a stored venue has the name in the venue field, so that a new one of that name has to be asked for. */
+    fun isVenueNameStored(remembered: Remembered): Boolean =
+        remembered.venues.any { candidate -> candidate.name.isSameNameAs(venue.name) }
+
+    /**
+     * The performer asked for a new venue with the name in the venue field, which a stored one has too: the form at the
+     * screen for its details ([REQ-014](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-014)).
+     */
+    fun afterNamesakeStarted(remembered: Remembered): InvoiceFormState =
+        withVenue(VenueChoice.New(name = venue.name.trim()), remembered).afterDetailsOpened()
 
     /** The performer picked [picked] from the list. */
     fun afterVenuePicked(picked: KnownVenue, remembered: Remembered): InvoiceFormState =
@@ -249,10 +273,11 @@ internal data class InvoiceFormState(
     private fun withSuggestedFee(remembered: Remembered): InvoiceFormState =
         copy(fee = fee.withSuggestion(remembered.suggestedFee(client.id, venue.id)))
 
-    /** The city of a new venue holds [text]. */
-    fun afterVenueCityTyped(text: String): InvoiceFormState {
+    /** The city of a new venue holds [text]; [remembered] tells whether a stored venue has the same name and city. */
+    fun afterVenueCityTyped(text: String, remembered: Remembered): InvoiceFormState {
         val newVenue = venue as? VenueChoice.New ?: return this
-        return copy(venue = newVenue.copy(city = text))
+        val isStored = remembered.venues.any { candidate -> candidate.isAt(newVenue.name, text) }
+        return copy(venue = newVenue.copy(city = text, clash = VenueClash.NAME_AND_CITY_STORED.takeIf { isStored }))
     }
 
     /** The client field holds [text], chosen as [afterVenueTyped] chooses a venue. */
@@ -266,6 +291,13 @@ internal data class InvoiceFormState(
     /** The performer picked [picked] as the client, for this invoice; the fee suggested is this client's. */
     fun afterClientPicked(picked: KnownClient, remembered: Remembered): InvoiceFormState =
         copy(client = ClientChoice.Known(picked)).withSuggestedFee(remembered)
+
+    /**
+     * The performer changed the stored client of this invoice in its own editor: the form shows it as [changed]. The fee
+     * stays, because it is still the same client ([REQ-011](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-011)).
+     */
+    fun afterClientEdited(changed: KnownClient): InvoiceFormState =
+        if (client.id == changed.id) copy(client = ClientChoice.Known(changed)) else this
 
     /** The [field] of a new client's address holds [text]. */
     fun afterClientAddressTyped(field: ClientAddressField, text: String): InvoiceFormState = withNewClient { newClient ->
@@ -403,8 +435,6 @@ internal data class InvoiceFormState(
 private fun KnownVenue.matches(text: String): Boolean = name.containsIgnoringCase(text) || city.containsIgnoringCase(text)
 
 private fun String.containsIgnoringCase(text: String): Boolean = contains(text.trim(), ignoreCase = true)
-
-private fun String.isSameNameAs(text: String): Boolean = equals(text.trim(), ignoreCase = true)
 
 private fun String.orMissing(): String = trim().ifEmpty { MISSING_VALUE_MARK }
 

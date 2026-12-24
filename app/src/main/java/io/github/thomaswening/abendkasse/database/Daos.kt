@@ -30,6 +30,56 @@ internal interface ClientDao {
     @Query("SELECT * FROM clients ORDER BY name COLLATE NOCASE, id")
     suspend fun byName(): List<ClientRow>
 
+    /** What [byName] returns, again after every change. */
+    @Query("SELECT * FROM clients ORDER BY name COLLATE NOCASE, id")
+    fun listed(): Flow<List<ClientRow>>
+
+    @Delete
+    suspend fun delete(client: ClientRow)
+
+    @Query("SELECT numberYear AS year, numberSequence AS sequence FROM invoices WHERE clientId = :id")
+    suspend fun invoicesOf(id: Long): List<IssuedNumberRow>
+
+    @Query("SELECT id FROM drafts WHERE clientId = :id")
+    suspend fun draftsOf(id: Long): List<Long>
+
+    /** Gives every draft of the client [id] its present details, which are the last ones once it is deleted. */
+    @Query(
+        "UPDATE drafts SET client_name = :name, client_street = :street, client_postalCode = :postalCode, " +
+            "client_city = :city, clientEmail = :email WHERE clientId = :id",
+    )
+    suspend fun copyIntoDrafts(id: Long, name: String, street: String, postalCode: String, city: String, email: String)
+
+    /** Links the invoice to the client [id] again, unless it has another one by now. */
+    @Query("UPDATE invoices SET clientId = :id WHERE numberYear = :year AND numberSequence = :sequence AND clientId IS NULL")
+    suspend fun linkInvoice(id: Long, year: Int, sequence: Int)
+
+    /** Links the draft to the client [id] again, unless the performer has named another one since. */
+    @Query("UPDATE drafts SET clientId = :id WHERE drafts.id = :draftId AND clientId IS NULL AND client_name = :name")
+    suspend fun linkDraft(id: Long, draftId: Long, name: String)
+
+    /**
+     * Deletes the client [id] and returns what [restore] needs to bring it back, or null if there is none. Its invoices
+     * stay ([REQ-042](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-042)), its drafts keep its last details ([REQ-053](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-053)).
+     */
+    @Transaction
+    suspend fun take(id: Long): DeletedClient? {
+        val client = client(id) ?: return null
+        val deleted = DeletedClient(client, invoicesOf(id), draftsOf(id))
+        with(client) { copyIntoDrafts(id, name, address.street, address.postalCode, address.city, email) }
+        delete(client)
+        return deleted
+    }
+
+    /** Brings [deleted] back under its former id, linked to its invoices and drafts. */
+    @Transaction
+    suspend fun restore(deleted: DeletedClient) {
+        val client = deleted.client
+        insert(client)
+        deleted.invoices.forEach { number -> linkInvoice(client.id, number.year, number.sequence) }
+        deleted.draftIds.forEach { draftId -> linkDraft(client.id, draftId, client.name) }
+    }
+
     /** Stores [clients] under their own ids, as an import brings them. */
     @Insert
     suspend fun insertAll(clients: List<ClientRow>)
@@ -72,6 +122,53 @@ internal interface VenueDao {
             "id DESC",
     )
     suspend fun mostRecentFirst(): List<VenueRow>
+
+    /** Every venue in the order of their names, ignoring case, again after every change. */
+    @Query("SELECT * FROM venues ORDER BY name COLLATE NOCASE, city COLLATE NOCASE, id")
+    fun listed(): Flow<List<VenueRow>>
+
+    @Query("SELECT numberYear AS year, numberSequence AS sequence FROM invoices WHERE venueId = :id")
+    suspend fun invoicesOf(id: Long): List<IssuedNumberRow>
+
+    @Query("SELECT id FROM drafts WHERE venueId = :id")
+    suspend fun draftsOf(id: Long): List<Long>
+
+    /** Gives every draft of the venue [id] its present details, which are the last ones once it is deleted. */
+    @Query("UPDATE drafts SET venueName = :name, venueCity = :city WHERE venueId = :id")
+    suspend fun copyIntoDrafts(id: Long, name: String, city: String)
+
+    /** Links the invoice to the venue [id] again, unless it has another one by now. */
+    @Query("UPDATE invoices SET venueId = :id WHERE numberYear = :year AND numberSequence = :sequence AND venueId IS NULL")
+    suspend fun linkInvoice(id: Long, year: Int, sequence: Int)
+
+    /** Links the draft to the venue [id] again, unless the performer has named another one since. */
+    @Query(
+        "UPDATE drafts SET venueId = :id " +
+            "WHERE drafts.id = :draftId AND venueId IS NULL AND venueName = :name AND venueCity = :city",
+    )
+    suspend fun linkDraft(id: Long, draftId: Long, name: String, city: String)
+
+    /**
+     * Deletes the venue [id] and returns what [restore] needs to bring it back, or null if there is none. Its invoices
+     * stay ([REQ-042](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-042)), its drafts keep its last details ([REQ-053](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-053)).
+     */
+    @Transaction
+    suspend fun take(id: Long): DeletedVenue? {
+        val venue = venue(id) ?: return null
+        val deleted = DeletedVenue(venue, invoicesOf(id), draftsOf(id))
+        copyIntoDrafts(id, venue.name, venue.city)
+        delete(venue)
+        return deleted
+    }
+
+    /** Brings [deleted] back under its former id, linked to its invoices and drafts. */
+    @Transaction
+    suspend fun restore(deleted: DeletedVenue) {
+        val venue = deleted.venue
+        insert(venue)
+        deleted.invoices.forEach { number -> linkInvoice(venue.id, number.year, number.sequence) }
+        deleted.draftIds.forEach { draftId -> linkDraft(venue.id, draftId, venue.name, venue.city) }
+    }
 
     /** Stores [venues] under their own ids, as an import brings them. */
     @Insert

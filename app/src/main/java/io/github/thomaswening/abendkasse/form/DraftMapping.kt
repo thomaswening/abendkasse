@@ -7,6 +7,7 @@ import io.github.thomaswening.abendkasse.database.DraftFeeColumns
 import io.github.thomaswening.abendkasse.database.FormPart
 import io.github.thomaswening.abendkasse.database.KnownVenue
 import io.github.thomaswening.abendkasse.database.feeOf
+import io.github.thomaswening.abendkasse.database.isSameNameAs
 import io.github.thomaswening.abendkasse.invoice.Fee
 import io.github.thomaswening.abendkasse.invoice.ItemLineTemplate
 import java.time.LocalDate
@@ -125,7 +126,11 @@ private fun DraftContent.itemLineChoice(): ItemLineChoice {
 
 private fun DraftContent.venueChoice(remembered: Remembered): VenueChoice {
     val known = remembered.venues.firstOrNull { known -> known.id == venueId } ?: remembered.venues.firstOrNull(::isStoredMeanwhile)
-    return known?.let(VenueChoice::Known) ?: VenueChoice.New(venueName, venueCity)
+    if (known != null) return VenueChoice.Known(known)
+    val hasSeveralNamesakes = remembered.venues.count { stored -> stored.name.isSameNameAs(venueName) } > 1
+    // Without a city, nothing says that the performer meant a new venue rather than one of the stored ones.
+    val clash = VenueClash.SEVERAL_HAVE_THE_NAME.takeIf { hasSeveralNamesakes && venueCity.isBlank() }
+    return VenueChoice.New(venueName, venueCity, clash)
 }
 
 /**
@@ -133,7 +138,7 @@ private fun DraftContent.venueChoice(remembered: Remembered): VenueChoice {
  * city. Without it, two drafts for the first weekend at a new venue would store the venue twice.
  */
 private fun DraftContent.isStoredMeanwhile(known: KnownVenue): Boolean =
-    known.name == venueName.trim() && known.city == venueCity.trim()
+    known.isAt(venueName, venueCity)
 
 private fun DraftContent.clientChoice(remembered: Remembered): ClientChoice {
     remembered.client(clientId)?.let { known -> return ClientChoice.Known(known) }

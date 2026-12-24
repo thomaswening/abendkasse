@@ -37,6 +37,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import io.github.thomaswening.abendkasse.R
 import io.github.thomaswening.abendkasse.database.FormPart
+import io.github.thomaswening.abendkasse.database.KnownClient
 import io.github.thomaswening.abendkasse.invoice.IssuedNumbers
 import java.time.LocalDate
 
@@ -49,6 +50,7 @@ private val SCREEN_PADDING = 24.dp
  * [remembered] holds what is offered to pick from and suggested; [issuedNumbers] propose and check the number. Every
  * change goes to [onChange]. Back leads to part 1, and from there calls [onBack] without a question, because every entry
  * is kept as a draft ([REQ-051](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-051)).
+ * [onEditClient] opens the editor of the stored client ([REQ-011](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-011)).
  * [title] names the screen; [onDelete] deletes the draft, or is null while there is none
  * ([REQ-052](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-052)). The button of part 2 calls
  * [onGenerate] with the form once it passes its checks and the performer has confirmed its notes
@@ -64,6 +66,7 @@ internal fun InvoiceFormScreen(
     onChange: (InvoiceFormState) -> Unit,
     onGenerate: (InvoiceFormState) -> Unit,
     onBack: () -> Unit,
+    onEditClient: (KnownClient) -> Unit,
     modifier: Modifier = Modifier,
     @StringRes title: Int = R.string.form_title,
     onDelete: (() -> Unit)? = null,
@@ -155,11 +158,12 @@ internal fun InvoiceFormScreen(
                             fields = fields,
                             remembered = remembered,
                             onOpenDetails = { onChange(state.afterDetailsOpened()) },
+                            onEditClient = onEditClient,
                             onNext = { showStep(state.afterNextTapped(issuedNumbers, today)) },
                         )
                     }
                     FormPart.NEW_VENUE ->
-                        DetailsPart(fields, remembered, onDone = { showStep(state.afterDetailsDone(issuedNumbers, today)) })
+                        DetailsPart(fields, remembered, onEditClient, onDone = { showStep(state.afterDetailsDone(issuedNumbers, today)) })
                     FormPart.INVOICE -> {
                         PartHeading(R.string.form_part_invoice)
                         InvoicePart(fields, onGenerate = generate)

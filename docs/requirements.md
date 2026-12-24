@@ -1,12 +1,14 @@
 # abendkasse: Verifiable Product Requirements
-Version: 0.35 draft | 22 December 2026
+Version: 0.36 draft | 24 December 2026
 
 **Status:**
 
 - The requirements of the [first release](glossary.md#first-release) are complete and it is being built: a native Android app for one [performer](glossary.md#performer), Thomas, under the [small-business rule](glossary.md#small-business-rule) of §19 [UStG](glossary.md#ustg).
   What is built so far is in the [roadmap](roadmap.md#where-the-project-stands).
-- The latest pass, of 22 December 2026, adds [invoice drafts](glossary.md#invoice-draft) ([REQ-051](#req-051) to [REQ-053](#req-053)), prepared invoices ([REQ-050](#req-050)), the form in two parts ([REQ-014](#req-014)) and one question about all notes ([REQ-016](#req-016)).
-  It also settles that nobody owns the [client](glossary.md#client) or the fee of a gig: abendkasse looks up what the last invoice had ([REQ-011](#req-011), [REQ-015](#req-015)).
+- The passes of 22 December 2026 add [invoice drafts](glossary.md#invoice-draft) ([REQ-051](#req-051) to [REQ-053](#req-053)), prepared invoices ([REQ-050](#req-050)), the form in two parts ([REQ-014](#req-014)) and one question about all notes ([REQ-016](#req-016)).
+  They also settle that nobody owns the [client](glossary.md#client) or the fee of a gig: abendkasse looks up what the last invoice had ([REQ-011](#req-011), [REQ-015](#req-015)).
+- The pass of 24 December 2026 settles how stored [venues](glossary.md#venue) and [clients](glossary.md#client) are edited, told apart and deleted ([REQ-011](#req-011), [REQ-014](#req-014), [REQ-042](#req-042)).
+  It also lets any invoice be corrected, not only the latest ([REQ-039](#req-039)).
 - No open decision blocks the first release.
   Later capabilities are listed in [section 10](#10-later-releases) without detail.
 - Open decisions are collected in [section 11](#open-decisions); how the document got here is in the [revision history](#revision-history).
@@ -212,21 +214,32 @@ abendkasse SHALL remember both, each on its own: a venue SHALL NOT have a client
 WHEN the performer chooses a known venue, THEN abendkasse SHALL fill in the client of the last invoice for that venue ([REQ-015](#req-015)).
 The performer SHALL be able to change the client for this invoice, to another known one or to a new one.
 An invoice SHALL use the stored venues and clients and SHALL be able to create new ones.
-It SHALL NOT change a stored one.
+Writing an invoice SHALL NOT change a stored one.
 WHEN the save is cancelled, THEN abendkasse SHALL store no new venue and no new client.
 The performer SHALL be able to edit a venue (name, city) and a client (name, address, email) at any time, each in an editor of its own.
+The editor of a client SHALL also open from the invoice being written.
+It SHALL then change the stored client for good, without asking what the change is for, and SHALL return to the invoice, which shows the new details.
+The way into it SHALL say that it changes the stored client.
 As with the profile ([REQ-010](#req-010)), an edit SHALL change only invoices created afterwards.
 
+A venue's name and city together SHALL identify it.
+abendkasse SHALL store venues with the same name in different cities.
+IF a new or an edited venue has the name and the city of another stored one, ignoring case, THEN abendkasse SHALL refuse it and SHALL suggest adding the district to the city.
+
 - **Example:** fixing a typo, or a wrong venue name whose address is right.
+- **Example:** "Stadthalle" in Kiel and "Stadthalle" in Lübeck are two venues.
+  A second "Stadthalle" in Kiel is refused: "„Stadthalle“ in Kiel gibt es schon. Ergänze den Stadtteil, zum Beispiel Kiel-Süd."
 - **Example:** a promoter takes over the "Example Night" at Club Example.
   The performer picks the club, changes "Rechnung an" to the promoter once, and the next invoice for the club suggests the promoter.
 - **Rationale:** who pays and how much are facts of a gig, not of a venue: a club changes its operator, or someone rents it for one night.
   A client stored with the venue would be wrong from then on, and correcting it would be one more task.
 - **Rationale:** most gigs repeat at the same few venues.
   The client's address is the field most tedious to retype.
-  Changing stored data from inside an invoice needs a question about what the change is for.
+  A field in the invoice that changes stored data needs a question about what the change is for.
   That is too much for a rare case, so lasting changes have a place of their own.
-- **Decided:** Thomas, 11 November 2026 (editing); 22 December 2026 (an invoice uses and creates venues and clients, and never changes stored ones, after trying slice 3.7; a venue has no client or fee of its own, before slice 3.9).
+  The performer looks for that place in the invoice, where the wrong address is seen, so the invoice leads there.
+- **Rationale:** two venues with the same name and city could not be told apart in a list.
+- **Decided:** Thomas, 11 November 2026 (editing); 22 December 2026 (an invoice uses and creates venues and clients, and never changes stored ones, after trying slice 3.7; a venue has no client or fee of its own, before slice 3.9); 24 December 2026 (the client editor opens from an invoice, and name and city identify a venue, after a click dummy).
 
 <a id="req-012"></a>**REQ-012 — Invoice numbers count up (SHALL).**
 abendkasse SHALL number invoices with a counter per year, `YYYY-NNN`, starting at `001` each year.
@@ -261,15 +274,21 @@ A number the performer types lower than the highest issued one SHALL NOT change 
 - **Decided:** Thomas, 17 December 2026 (including the form `YYYY-NNN` only); 18 December 2026 (a lower typed number leaves the proposal, before slice 2.2).
 
 <a id="req-039"></a>**REQ-039 — Correcting an invoice (SHALL).**
-abendkasse SHALL let the performer correct the most recent invoice and regenerate it.
+abendkasse SHALL let the performer correct any invoice and regenerate it, not only the most recent one.
+The corrected invoice SHALL take the client's name and address as they are stored at that moment ([REQ-011](#req-011)).
+A correction SHALL NOT change any other invoice.
 By default the corrected invoice SHALL keep its number and replace the old PDF in abendkasse's own copy ([REQ-019](#req-019)).
 The performer SHALL be able to choose instead that the correction takes the next number.
 The old PDF SHALL then be kept.
 
+- **Example:** `2026-007` to `2026-009` are written on one weekend.
+  The fee on `2026-007` turns out to be wrong.
+  The performer corrects `2026-007`; the other two stay as they are.
+- **Rationale:** a mistake may only be noticed after the next invoice is written.
 - **Rationale:** a mistake noticed before sending is fixed without a gap in the numbers.
   Once the client has the invoice, a correction under the same number leaves two different documents with one number.
   abendkasse cannot know whether the invoice was sent, so the performer chooses.
-- **Decided:** Thomas, 11 November 2026 ([OPEN-C](#open-c)).
+- **Decided:** Thomas, 11 November 2026 ([OPEN-C](#open-c)); 24 December 2026 (any invoice, with the client as stored now).
 
 <a id="req-013"></a>**REQ-013 — Invoice date (SHALL).**
 The invoice date SHALL default to today.
@@ -314,6 +333,8 @@ WHEN the performer goes back from part 2, THEN abendkasse SHALL show part 1 with
 
 WHEN the performer taps the venue field, THEN abendkasse SHALL list the known venues to pick from, the most recently used first, without any typing.
 As the performer types, the list SHALL narrow to the venues that match.
+WHEN the name of a stored venue is typed or picked, THEN the list SHALL end with an entry that creates another venue of that name.
+IF several stored venues have the typed name, THEN "Weiter" SHALL ask the performer to pick one from the list.
 WHEN the performer enters a new venue, THEN abendkasse SHALL ask for its city and client on a screen of its own and SHALL return to part 1 afterwards.
 Part 1 SHALL then show the city and the client below the venue and SHALL let the performer change them.
 WHEN the venue is a known one, THEN part 1 SHALL have the field "Rechnung an" with its client.
@@ -327,7 +348,7 @@ Part 2 SHALL show the item line ([REQ-006](#req-006)) as it will appear on the i
 - **Rationale:** on one screen, the form held about nine fields, and up to 14 for a new venue with a new client.
   The gig and the money are separate questions, so each part holds less at once.
   A new venue or a new client is rare, so only its first invoice takes a third screen.
-- **Decided:** Thomas, 17 December 2026 (the fields and the one button, [OPEN-I](#open-i)); 22 December 2026 (two parts and the screen for a new venue, after trying slice 3.3; replaces the form on one screen; the client on part 1, before slice 3.9).
+- **Decided:** Thomas, 17 December 2026 (the fields and the one button, [OPEN-I](#open-i)); 22 December 2026 (two parts and the screen for a new venue, after trying slice 3.3; replaces the form on one screen; the client on part 1, before slice 3.9); 24 December 2026 (several venues with the same name, after a click dummy).
 
 ```mermaid
 flowchart LR
@@ -509,6 +530,7 @@ The invoice SHALL show only the total, not the hours or the rate.
 BEFORE generating, abendkasse SHALL refuse an empty required field, a fee or hourly rate of zero or less, a gig date in the future, an invoice date in the future or before the gig date, a new client's postal code that is not five digits, and a new client's email address that cannot be one ([REQ-023](#req-023)), each with a message that names the field.
 "Weiter" ([REQ-014](#req-014)) SHALL check the fields of part 1 in the same way, except that it SHALL let a gig date in the future pass ([REQ-050](#req-050)).
 The screen for a new venue or a new client SHALL check its own fields before it returns to part 1.
+The editors of a stored venue and a stored client ([REQ-011](#req-011)) SHALL make the same checks before they save.
 The required fields SHALL be the venue, the client, the event name, the start and end time, the fee or hourly rate, and the invoice number; for a new venue also its city, and for a new client also its street, postal code and city.
 IF the profile lacks a mandatory detail of [REQ-005](#req-005), THEN abendkasse SHALL refuse to generate and SHALL say which one.
 abendkasse SHALL show a note below a new client's street that holds no digit, and below the end time of a gig longer than 12 hours.
@@ -623,11 +645,11 @@ abendkasse SHALL list the invoices it generated, newest first, with number, date
 Invoice drafts SHALL be listed apart from them ([REQ-052](#req-052)).
 WHEN the performer taps an invoice in the list, THEN abendkasse SHALL open its PDF from abendkasse's own copy ([REQ-019](#req-019)).
 From there, the performer SHALL be able to send the invoice again, save it again and export it as a Word document ([REQ-043](#req-043)).
-The most recent invoice SHALL also be correctable from there ([REQ-039](#req-039)).
+Every invoice SHALL also be correctable from there ([REQ-039](#req-039)).
 
 - **Rationale:** a list entry that can be seen is expected to open.
   Looking at the invoice also comes before re-sending it or exporting it as Word.
-- **Decided:** Thomas, 17 December 2026 (a simple list in the first release; search later, [REQ-045](#req-045)); opening an invoice by tapping it, after trying the click dummy.
+- **Decided:** Thomas, 17 December 2026 (a simple list in the first release; search later, [REQ-045](#req-045)); opening an invoice by tapping it, after trying the click dummy; 24 December 2026 (every invoice can be corrected).
 
 ## 7. Sending
 
@@ -717,7 +739,9 @@ An update of abendkasse SHALL link the invoices on the phone in the same way.
 - **Decided:** Thomas, 11 November 2026; simplified to one phone, 17 December 2026; where the import is offered and when it is refused, 18 December 2026 (before slice 2.3); refused while a draft is stored, 22 December 2026; invoices linked to their clients, 22 December 2026 (before slice 3.9).
 
 <a id="req-042"></a>**REQ-042 — Data protection (SHALL).**
-The performer SHALL be able to delete a client or venue.
+The performer SHALL be able to delete a client or venue from its list.
+It SHALL disappear at once, without a question.
+abendkasse SHALL offer "Rückgängig" in a message for a few seconds, which SHALL bring it back unchanged, with its link to its invoices and drafts.
 Invoices already issued SHALL be kept in the list, because the law requires keeping them ([REQ-021](#req-021)).
 The performer SHALL be able to delete all of abendkasse's data on the phone.
 Deleting all data SHALL also delete the record of issued numbers and the [invoice drafts](#invoice-draft).
@@ -734,7 +758,7 @@ The note SHALL also say that the phone's backup goes to the performer's Google a
   The record of issued numbers holds only years and counters, no names, addresses or amounts.
   Deleting all data deletes it too: a choice to keep it served a rare case and left only numbers behind, which then blocked an import from the setup ([REQ-041](#req-041)).
   The privacy note tells anyone who installs abendkasse from GitHub what it does with their data.
-- **Decided:** Thomas, 11 November 2026; README note instead of a website notice, 17 December 2026; the question about the issued numbers, 18 December 2026 (before slice 2.3, and the hint at typing a different number); deleting always takes the issued numbers, 19 December 2026 (review of PR 27); it takes the drafts too, 22 December 2026.
+- **Decided:** Thomas, 11 November 2026; README note instead of a website notice, 17 December 2026; the question about the issued numbers, 18 December 2026 (before slice 2.3, and the hint at typing a different number); deleting always takes the issued numbers, 19 December 2026 (review of PR 27); it takes the drafts too, 22 December 2026; a client or venue is deleted from its list with "Rückgängig", 24 December 2026.
 
 ## 9. Platform, installation and distribution
 
@@ -945,3 +969,4 @@ Git has every earlier wording.
 | 0.33 | 22 Dec 2026 | Before slice 3.7 | The form shows the recipient of the email for a stored client and lets the performer change, add or empty it. The recipient belongs to the invoice; a tick keeps it for the client. A draft keeps its changed recipient ([REQ-023](#req-023)). The check of an email address covers it ([REQ-016](#req-016)). |
 | 0.34 | 22 Dec 2026 | After trying slice 3.7 | An invoice uses venues and clients and creates new ones, but never changes stored ones; lasting changes belong in their own editors ([REQ-011](#req-011)). The changed recipient and its tick are gone: the form only shows the recipient, for new venues too ([REQ-023](#req-023), [REQ-016](#req-016)). |
 | 0.35 | 22 Dec 2026 | Before slice 3.9 | Nobody owns the client or the fee of a gig: a venue has no client and no rate of its own. The client comes from the last invoice for the venue and can be changed on part 1; the fee comes from the last invoice for the client, with a line that names the gig it is from ([REQ-011](#req-011), [REQ-014](#req-014), [REQ-015](#req-015)). Gone: the box to keep a rate ([REQ-048](#req-048)) and the note on a changed rate in a draft ([REQ-053](#req-053), [REQ-016](#req-016)). The recipient follows the chosen client ([REQ-023](#req-023)). Older data is linked by name and address ([REQ-041](#req-041)). |
+| 0.36 | 24 Dec 2026 | Before slice 4.1 | The client editor also opens from an invoice. Name and city identify a venue, so several can share a name ([REQ-011](#req-011), [REQ-014](#req-014)). The editors make the checks of the form ([REQ-016](#req-016)). A venue or client is deleted from its list, with "Rückgängig" ([REQ-042](#req-042)). Any invoice can be corrected and takes the client as stored now ([REQ-039](#req-039), [REQ-033](#req-033)). |

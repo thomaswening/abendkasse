@@ -15,6 +15,7 @@ import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenuBox
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MenuAnchorType
 import androidx.compose.material3.OutlinedTextField
@@ -53,9 +54,12 @@ internal val FIELD_SPACING = 12.dp
 private val ERROR_TEXT_INDENT = 16.dp
 private val ERROR_TEXT_GAP = 4.dp
 
+/** A row at the end of a [SuggestionField]'s list that is no suggestion but does something else: [onPick]. */
+internal class ExtraRow(val text: String, val detail: String, val onPick: () -> Unit)
+
 /**
  * A text field that offers [suggestions] in a list below it, opened by a tap and narrowed by typing. The keyboard's
- * "next" key calls [onNext], or moves on to the next field.
+ * "next" key calls [onNext], or moves on to the next field. [extraRow], if there is one, ends the list.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -71,6 +75,7 @@ internal fun <Suggestion> SuggestionField(
     error: String?,
     modifier: Modifier,
     onNext: (() -> Unit)? = null,
+    extraRow: ExtraRow? = null,
 ) {
     var isExpanded by remember { mutableStateOf(false) }
     ExposedDropdownMenuBox(
@@ -101,25 +106,37 @@ internal fun <Suggestion> SuggestionField(
         )
         ExposedDropdownMenu(expanded = isExpanded && suggestions.isNotEmpty(), onDismissRequest = { isExpanded = false }) {
             suggestions.forEach { suggestion ->
-                DropdownMenuItem(
-                    text = {
-                        Column {
-                            Text(suggestionText(suggestion))
-                            Text(
-                                text = suggestionDetail(suggestion),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                    },
-                    onClick = {
-                        isExpanded = false
-                        onPick(suggestion)
-                    },
-                )
+                SuggestionRow(suggestionText(suggestion), suggestionDetail(suggestion)) {
+                    isExpanded = false
+                    onPick(suggestion)
+                }
+            }
+            if (extraRow != null) {
+                HorizontalDivider()
+                SuggestionRow(extraRow.text, extraRow.detail) {
+                    isExpanded = false
+                    extraRow.onPick()
+                }
             }
         }
     }
+}
+
+@Composable
+private fun SuggestionRow(text: String, detail: String, onPick: () -> Unit) {
+    DropdownMenuItem(
+        text = {
+            Column {
+                Text(text)
+                Text(
+                    text = detail,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        },
+        onClick = onPick,
+    )
 }
 
 @Composable

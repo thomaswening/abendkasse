@@ -167,6 +167,8 @@ It also stores what abendkasse pre-filled from the last invoice, and which gig t
 It stores the email address typed for a new client, or the last one of a stored client ([REQ-023](requirements.md#req-023)).
 A new venue and a new client are stored only when the invoice is issued, in the same transaction, so a cancelled save stores nothing.
 Issuing never changes a stored client ([REQ-011](requirements.md#req-011)).
+Only the editors change or delete a stored venue or client.
+A deletion first copies the present details into the drafts that use it, because the database then clears their link.
 It has no number: the number, the invoice date and the item line stay empty in the table until the performer changes them ([REQ-053](requirements.md#req-053)).
 It also stores the part of the form it was left at ([REQ-052](requirements.md#req-052)) and the notes the performer has confirmed ([REQ-016](requirements.md#req-016)).
 Neither counts as an edit, so a draft keeps its place in the list when only they change.
@@ -182,6 +184,7 @@ Issuing the invoice deletes its draft in the same transaction, so neither can be
 | The form suggests the client of the venue's last invoice, and the fee of the client's last one, at this venue if there is one ([REQ-015](requirements.md#req-015)) | `RememberedTest`, `LastTimeTest` | the fee of another client at the same venue | the client's own fee, with the gig it is from |
 | A draft goes with its invoice, and only then ([REQ-051](requirements.md#req-051)) | `DraftsTest` | the draft still listed after its invoice is issued, or gone after a refused number | the draft gone with the issued invoice |
 | An invoice leaves a stored client as it was; a new client is stored only with its invoice ([REQ-011](requirements.md#req-011)) | `InvoiceArchiveTest`, `SaveFlowTest` | the client's address changed by an invoice, or a new client stored after a cancelled save | the new client with its address once the invoice is issued |
+| A deleted venue or client leaves its invoices in the list and its last details in the drafts; "Rückgängig" links them again ([REQ-042](requirements.md#req-042), [REQ-053](requirements.md#req-053)) | `KnownVenuesTest` | a draft without a venue name after the deletion, or an invoice still unlinked after "Rückgängig" | the draft with "Club Example, Hamburg"; the invoice linked to the venue under its former id |
 | A form comes back from its draft as it was left ([REQ-051](requirements.md#req-051), [REQ-053](requirements.md#req-053)) | `DraftMappingTest` | any field changed | the same form at the same part; the invoice date is today if it was never changed |
 | A database of every older version still opens with its data | `AbendkasseDatabaseTest` | `Migration didn't properly handle`, `A migration from 1 to 2 was required but not found` | the invoice and the draft of the older version read back unchanged, each invoice linked to its client |
 

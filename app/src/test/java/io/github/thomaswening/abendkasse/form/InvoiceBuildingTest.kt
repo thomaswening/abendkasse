@@ -52,7 +52,7 @@ class InvoiceBuildingTest {
         // Arrange
         val form = COMPLETE_FORM
             .afterVenueTyped(" Keller Example ", REMEMBERED)
-            .afterVenueCityTyped("Bremen ")
+            .afterVenueCityTyped("Bremen ", REMEMBERED)
             .afterClientTyped(" Keller Kultur e. V.", REMEMBERED)
             .afterClientAddressTyped(ClientAddressField.STREET, " Kellerweg 1 ")
             .afterClientAddressTyped(ClientAddressField.POSTAL_CODE, "28195 ")
