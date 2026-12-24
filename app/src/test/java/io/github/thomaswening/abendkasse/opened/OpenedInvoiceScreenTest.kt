@@ -3,6 +3,7 @@ package io.github.thomaswening.abendkasse.opened
 import android.graphics.Bitmap
 import android.graphics.Color
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalDensity
@@ -14,6 +15,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.pinch
 import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.unit.Density
 import com.github.takahirom.roborazzi.RobolectricDeviceQualifiers
@@ -110,6 +112,28 @@ class OpenedInvoiceScreenTest {
 
         // Assert
         composeRule.onNodeWithText("Erneut speichern").assertIsDisplayed()
+    }
+
+    @Test
+    @Config(qualifiers = SMALL_LANDSCAPE)
+    fun `a swipe over a zoomed page moves the page and not the screen`() {
+        // Arrange
+        show(isRedrawn = false)
+        composeRule.onRoot().performTouchInput {
+            pinch(
+                start0 = center - Offset(20f, 0f),
+                end0 = center - Offset(200f, 0f),
+                start1 = center + Offset(20f, 0f),
+                end1 = center + Offset(200f, 0f),
+            )
+        }
+        val buttonPosition = composeRule.onNodeWithText("Erneut senden").fetchSemanticsNode().positionInRoot
+
+        // Act
+        composeRule.onRoot().performTouchInput { swipeUp(startY = centerY + 40f, endY = centerY - 40f) }
+
+        // Assert
+        assertEquals(buttonPosition, composeRule.onNodeWithText("Erneut senden").fetchSemanticsNode().positionInRoot)
     }
 
     @Test
