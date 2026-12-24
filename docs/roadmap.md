@@ -1,5 +1,5 @@
 # abendkasse: Implementation Roadmap
-Draft | 22 December 2026 | Based on [requirements](requirements.md) v0.35
+Draft | 24 December 2026 | Based on [requirements](requirements.md) v0.35
 
 This roadmap says in which order the [first release](glossary.md#first-release) is built.
 Each phase is split into slices.
@@ -202,6 +202,17 @@ They also have to settle one gap: two venues with the same name in different cit
 Typing the name picks the stored venue, because it matches the name alone.
 
 Event names stay plain text in the invoice and are not stored as things of their own (decided by Thomas, 22 December 2026).
+
+**Before slice 4.1, Thomas and Claude talk through real cases** (decided by Thomas, 22 December 2026).
+This is a short round, because the real gigs behind slice 3.9 already settled what a venue holds.
+Each case is followed through all four slices.
+What it changes goes into the requirements before slice 4.1 is built, with invented names only.
+
+| Ask Thomas for a real case of | It tests |
+|---|---|
+| a wrong address or email noticed after the invoice was sent | the editors (4.1), sending again (4.2) and the correction (4.3) |
+| a wrong fee noticed after a later invoice was already written | whether correcting only the latest invoice is enough (4.3, [REQ-039](requirements.md#req-039)) |
+| an invoice that had to be changed in Word | what the Word export is needed for (4.4, [REQ-043](requirements.md#req-043)) |
 
 | Slice | Delivers | Requirements | What Thomas sees |
 |---|---|---|---|
