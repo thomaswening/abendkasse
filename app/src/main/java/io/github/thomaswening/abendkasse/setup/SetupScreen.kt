@@ -10,14 +10,11 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -31,11 +28,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import io.github.thomaswening.abendkasse.R
+import io.github.thomaswening.abendkasse.components.RadioChoice
 import io.github.thomaswening.abendkasse.invoice.Performer
 import io.github.thomaswening.abendkasse.invoice.AccountHolderLabel
 import io.github.thomaswening.abendkasse.invoice.TaxIdentifierKind
@@ -252,29 +249,6 @@ private fun TaxIdentifierKindChoice(chosen: TaxIdentifierKind, onChoose: (TaxIde
 private fun AccountHolderLabelChoice(chosen: AccountHolderLabel, onChoose: (AccountHolderLabel) -> Unit) {
     Text(text = stringResource(R.string.setup_holder_label_intro), style = MaterialTheme.typography.bodyMedium)
     RadioChoice(options = AccountHolderLabel.entries, chosen = chosen, labelOf = ::labelOf, onChoose = onChoose)
-}
-
-/** One of [options], each a radio button with its label. */
-@Composable
-private fun <Option> RadioChoice(
-    options: List<Option>,
-    chosen: Option,
-    labelOf: (Option) -> Int,
-    onChoose: (Option) -> Unit,
-) {
-    Column(modifier = Modifier.selectableGroup()) {
-        options.forEach { option ->
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .selectable(selected = option == chosen, onClick = { onChoose(option) }, role = Role.RadioButton),
-            ) {
-                RadioButton(selected = option == chosen, onClick = null)
-                Text(text = stringResource(labelOf(option)), modifier = Modifier.padding(start = FIELD_SPACING))
-            }
-        }
-    }
 }
 
 @Composable

@@ -4,26 +4,20 @@ import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -31,14 +25,14 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import io.github.thomaswening.abendkasse.R
 import io.github.thomaswening.abendkasse.components.DiscardDialog
+import io.github.thomaswening.abendkasse.components.RadioChoice
 import io.github.thomaswening.abendkasse.components.ScreenBar
+import io.github.thomaswening.abendkasse.components.SwitchRow
 import io.github.thomaswening.abendkasse.invoice.Gig
 import io.github.thomaswening.abendkasse.invoice.ItemLineTemplate
 import io.github.thomaswening.abendkasse.invoice.Performer
@@ -204,19 +198,6 @@ private fun SwitchesSection(switches: ProfileSwitches, onChange: (ProfileSwitche
     }
 }
 
-@Composable
-private fun SwitchRow(@StringRes label: Int, isOn: Boolean, onToggle: (Boolean) -> Unit) {
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier
-            .fillMaxWidth()
-            .toggleable(value = isOn, onValueChange = onToggle, role = Role.Switch),
-    ) {
-        Text(text = stringResource(label), modifier = Modifier.weight(1f))
-        Switch(checked = isOn, onCheckedChange = null)
-    }
-}
-
 /** A template or pattern with the placeholders it may use listed below it, or its problem while it has one. */
 @Composable
 private fun TemplateField(
@@ -259,23 +240,12 @@ private fun FileNameSection(
     onChange: (SettingsDraft) -> Unit,
 ) {
     SectionHeading(R.string.settings_file_name_heading)
-    Column(modifier = Modifier.selectableGroup()) {
-        FileNameChoice.entries.forEach { choice ->
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .selectable(
-                        selected = choice == draft.fileNameChoice,
-                        onClick = { onChange(draft.copy(fileNameChoice = choice)) },
-                        role = Role.RadioButton,
-                    ),
-            ) {
-                RadioButton(selected = choice == draft.fileNameChoice, onClick = null)
-                Text(text = stringResource(labelOf(choice)), modifier = Modifier.padding(start = SECTION_SPACING))
-            }
-        }
-    }
+    RadioChoice(
+        options = FileNameChoice.entries,
+        chosen = draft.fileNameChoice,
+        labelOf = ::labelOf,
+        onChoose = { choice -> onChange(draft.copy(fileNameChoice = choice)) },
+    )
     if (draft.fileNameChoice == FileNameChoice.OWN) {
         TemplateField(
             label = R.string.settings_file_name_pattern,
