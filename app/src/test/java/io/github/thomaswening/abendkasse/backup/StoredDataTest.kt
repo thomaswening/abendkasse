@@ -19,6 +19,8 @@ import io.github.thomaswening.abendkasse.invoice.INVENTED_PERFORMER
 import io.github.thomaswening.abendkasse.invoice.INVENTED_PROFILE
 import io.github.thomaswening.abendkasse.profile.ProfileStore
 import io.github.thomaswening.abendkasse.profile.inMemoryProfileStore
+import io.github.thomaswening.abendkasse.saving.FAKE_PDF
+import io.github.thomaswening.abendkasse.saving.OwnCopies
 import kotlinx.coroutines.flow.first
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -30,12 +32,14 @@ import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import java.io.File
+import java.nio.file.Files
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
@@ -472,6 +476,48 @@ class StoredDataTest {
         assertNull(oldPhone.profileStore.profile.first())
     }
 
+    /** [REQ-042](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-042) */
+    @Test
+    fun `deleting all data deletes abendkasse's own PDF copies`() = runTest {
+        // Arrange
+        oldPhone.fillWithInventedData()
+        oldPhone.ownCopies.keep("2026-001", FAKE_PDF)
+
+        // Act
+        oldPhone.storedData.deleteAll()
+
+        // Assert
+        assertNull(oldPhone.ownCopies.read("2026-001"))
+    }
+
+    /** [REQ-041](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-041), [REQ-033](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-033) */
+    @Test
+    fun `an import leaves no older PDF copy that could open for an imported invoice`() = runTest {
+        // Arrange
+        oldPhone.fillWithInventedData()
+        newPhone.ownCopies.keep("2026-001", FAKE_PDF)
+
+        // Act
+        newPhone.storedData.import(oldPhone.storedData.export(EXPORT_DAY), replacesProfile = false)
+
+        // Assert
+        assertNull(newPhone.ownCopies.read("2026-001"))
+    }
+
+    /** [REQ-041](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-041) */
+    @Test
+    fun `a refused import keeps the PDF copies`() = runTest {
+        // Arrange
+        oldPhone.fillWithInventedData()
+        oldPhone.ownCopies.keep("2026-001", FAKE_PDF)
+
+        // Act
+        oldPhone.storedData.import(oldPhone.storedData.export(EXPORT_DAY), replacesProfile = false)
+
+        // Assert
+        assertNotNull(oldPhone.ownCopies.read("2026-001"))
+    }
+
     /** [REQ-041](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-041) */
     @Test
     fun `after deleting all data an import is taken over`() = runTest {
@@ -662,7 +708,8 @@ private fun StoredInvoice.withNumber(number: String): StoredInvoice = copy(invoi
 private class Phone {
     val database: AbendkasseDatabase = emptyDatabase()
     val profileStore: ProfileStore = inMemoryProfileStore()
-    val storedData = StoredData(database, profileStore)
+    val ownCopies = OwnCopies(Files.createTempDirectory("abendkasse-copies").toFile().apply { deleteOnExit() })
+    val storedData = StoredData(database, profileStore, ownCopies)
 
     /** The invented profile, client and venue, and the invoices `2026-001` and `2026-014` and two drafts written for the venue. */
     suspend fun fillWithInventedData() {

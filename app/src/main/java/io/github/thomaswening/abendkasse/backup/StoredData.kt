@@ -4,6 +4,7 @@ import android.database.SQLException
 import androidx.room.withTransaction
 import io.github.thomaswening.abendkasse.database.AbendkasseDatabase
 import io.github.thomaswening.abendkasse.profile.ProfileStore
+import io.github.thomaswening.abendkasse.saving.OwnCopies
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.json.Json
 import java.time.LocalDate
@@ -40,9 +41,13 @@ internal sealed interface ImportResult {
  * ([REQ-025](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-025),
  * [REQ-041](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-041),
  * [REQ-042](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-042)).
- * abendkasse's own PDF copies are never part of it.
+ * abendkasse's own PDF copies, [ownCopies], are never exported or imported, only deleted.
  */
-internal class StoredData(private val database: AbendkasseDatabase, private val profileStore: ProfileStore) {
+internal class StoredData(
+    private val database: AbendkasseDatabase,
+    private val profileStore: ProfileStore,
+    private val ownCopies: OwnCopies,
+) {
 
     /** True if a client, venue, invoice, draft or issued number is stored, so that an import would be refused. */
     suspend fun holdsData(): Boolean = database.storedData().holdsAny()
@@ -90,7 +95,7 @@ internal class StoredData(private val database: AbendkasseDatabase, private val 
     }
 
     /**
-     * Deletes the profile, the clients, the venues, the invoices, the drafts and the record of issued numbers
+     * Deletes the profile, the clients, the venues, the invoices with their PDF copies, the drafts and the record of issued numbers
      * ([REQ-042](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-042)).
      */
     suspend fun deleteAll() {
@@ -101,12 +106,15 @@ internal class StoredData(private val database: AbendkasseDatabase, private val 
             database.clients().deleteAll()
             database.invoices().deleteNumbers()
         }
+        ownCopies.deleteAll()
         // Last, because the app shows the setup as soon as the profile is gone.
         profileStore.clear()
     }
 
     /** The file's rows and profile, in one transaction: a refused profile leaves the database as it was. */
     private suspend fun store(file: ExportFile) {
+        // No invoice is stored yet, so a copy still here belongs to none. It would open for an imported one with its number.
+        ownCopies.deleteAll()
         database.withTransaction {
             database.clients().insertAll(file.clients.map { client -> client.toRow() })
             database.venues().insertAll(file.venues.map { venue -> venue.toRow() })

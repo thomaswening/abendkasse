@@ -479,7 +479,7 @@ class SaveFlowTest {
                 AbendkasseTheme {
                     AbendkasseApp(
                         store = store,
-                        storedData = StoredData(database, store),
+                        storedData = StoredData(database, store, files.ownCopies),
                         knownVenues = KnownVenues(database),
                         drafts = Drafts(database),
                         files = files,

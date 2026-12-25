@@ -6,7 +6,9 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
@@ -55,7 +57,8 @@ private val HEADING_TOP_PADDING = 16.dp
  * The screen the app opens with: the app's name, "Einstellungen", which calls [onOpenSettings], the button
  * "Neue Rechnung", which calls [onNewInvoice] ([REQ-046](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-046)),
  * and the [invoices] abendkasse issued, the newest first, or a note while there are none
- * ([REQ-033](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-033)).
+ * ([REQ-033](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-033)). A tap on one calls
+ * [onOpenInvoice]. [listState] holds how far the list is scrolled.
  * Above them, while there are any, the [drafts], the one edited last first: a tap on one calls [onOpenDraft], its bin
  * [onDeleteDraft] ([REQ-052](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-052)).
  * While [invoices] or [drafts] is null, they are still being read and the list stays empty.
@@ -69,6 +72,8 @@ internal fun StartScreen(
     drafts: List<ListedDraft>? = emptyList(),
     onOpenDraft: (ListedDraft) -> Unit = {},
     onDeleteDraft: (ListedDraft) -> Unit = {},
+    onOpenInvoice: (ListedInvoice) -> Unit = {},
+    listState: LazyListState = rememberLazyListState(),
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
 ) {
     Scaffold(
@@ -110,6 +115,7 @@ internal fun StartScreen(
                 )
                 // Room below the last row, so that "Neue Rechnung" never covers it.
                 else -> LazyColumn(
+                    state = listState,
                     contentPadding = PaddingValues(bottom = LIST_BOTTOM),
                     modifier = Modifier
                         .fillMaxSize()
@@ -122,7 +128,7 @@ internal fun StartScreen(
                             item(key = R.string.start_no_invoices) { NoInvoicesRow() }
                         }
                     }
-                    invoiceRows(invoices)
+                    invoiceRows(invoices, onOpenInvoice)
                 }
             }
         }
@@ -182,8 +188,8 @@ private fun NoInvoicesRow() {
     )
 }
 
-/** One row per invoice: venue, number and date, and what the client pays. */
-private fun LazyListScope.invoiceRows(invoices: List<ListedInvoice>) {
+/** One row per invoice: venue, number and date, and what the client pays. A tap on it calls [onOpen]. */
+private fun LazyListScope.invoiceRows(invoices: List<ListedInvoice>, onOpen: (ListedInvoice) -> Unit) {
     items(invoices, key = { invoice -> invoice.number.toString() }) { invoice ->
         ListItem(
             headlineContent = { Text(invoice.venueName) },
@@ -192,6 +198,7 @@ private fun LazyListScope.invoiceRows(invoices: List<ListedInvoice>) {
                 Text(stringResource(R.string.start_invoice_number_and_date, invoice.number.toString(), date))
             },
             trailingContent = { Text(formatEuro(invoice.totalCents), style = MaterialTheme.typography.bodyLarge) },
+            modifier = Modifier.clickable { onOpen(invoice) },
         )
     }
 }

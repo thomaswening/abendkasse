@@ -20,8 +20,9 @@ No app store, no account, no server: abendkasse has no permission to use the int
 🟩🟩🟩🟩⬜⬜ **4 of 6 phases done**, phase 4 (list, correction and Word export) is next.
 
 Being built, not released yet.
-A test build already takes the [performer](docs/glossary.md#performer)'s details once, keeps an unfinished invoice as a [draft](docs/requirements.md#invoice-draft), turns a gig into an invoice PDF, saves it where you choose, lists it and opens your email with it attached.
-Opening an earlier invoice again and correcting it are still missing ([where the project stands](docs/roadmap.md#where-the-project-stands)).
+A test build already takes the [performer](docs/glossary.md#performer)'s details once, keeps an unfinished invoice as a [draft](docs/requirements.md#invoice-draft), turns a gig into an invoice PDF, saves it where you choose and opens your email with it attached.
+Earlier invoices can be opened, sent and saved again.
+Correcting one is still missing ([where the project stands](docs/roadmap.md#where-the-project-stands)).
 The [first release](docs/glossary.md#first-release) serves one German performer under the [small-business rule](docs/glossary.md#small-business-rule) (§19 UStG): its author, a DJ.
 It will be published as a signed [APK](docs/glossary.md#apk) on the GitHub releases page.
 

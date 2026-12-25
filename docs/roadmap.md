@@ -1,5 +1,5 @@
 # abendkasse: Implementation Roadmap
-Draft | 24 December 2026 | Based on [requirements](requirements.md) v0.36
+Draft | 24 December 2026 | Based on [requirements](requirements.md) v0.37
 
 This roadmap says in which order the [first release](glossary.md#first-release) is built.
 Each phase is split into slices.
@@ -28,10 +28,10 @@ As of 24 December 2026:
 | [1: Invoice PDF](#phase-1-invoice-pdf) | done | 17 December 2026 |
 | [2: Profile and stored data](#phase-2-profile-and-stored-data) | done | 19 December 2026 |
 | [3: Invoice flow](#phase-3-invoice-flow) | done | 22 December 2026 |
-| [4: List, correction and Word export](#phase-4-list-correction-and-word-export) | in progress: slice 4.1 of 4 done | |
+| [4: List, correction and Word export](#phase-4-list-correction-and-word-export) | in progress: slices 4.1 and 4.2 of 4 done | |
 | [5: Signed release](#phase-5-signed-release) | not started | |
 
-Next: slice 4.2, opening an invoice from the list ([REQ-033](requirements.md#req-033)).
+Next: slice 4.3, correcting an invoice ([REQ-039](requirements.md#req-039)). It has two questions to settle first.
 
 ```mermaid
 flowchart LR
@@ -216,7 +216,7 @@ What it changed is in the requirements since version 0.36.
 | Slice | Delivers | Requirements | What Thomas sees |
 |---|---|---|---|
 | 4.1 Venues and clients | Editing a venue (name, city) and a client (name, address, email) in editors of their own; the client's also opens from an invoice. Two venues with the same name in different cities. Deleting either while their invoices stay in the list and open drafts keep their last details. | [REQ-011](requirements.md#req-011) (editing), [REQ-042](requirements.md#req-042) (deleting), [REQ-053](requirements.md#req-053) (edited or deleted venue) | Screenshots of the edit screens; the list after deleting a venue |
-| 4.2 Opening an invoice | Tapping an entry opens its PDF from abendkasse's own copy, with "send again" and "save again" below it. | [REQ-033](requirements.md#req-033) | Screenshots of an opened invoice and its actions |
+| 4.2 Opening an invoice | Tapping an entry opens its PDF from abendkasse's own copy, with "send again" and "save again" below it. A missing copy, for example after a restored backup, is created again, and the screen says so. "Alle Daten löschen" also deletes the copies. | [REQ-033](requirements.md#req-033), [REQ-042](requirements.md#req-042) (copies) | Screenshots of an opened invoice and its actions |
 | 4.3 Correcting an invoice | Correct and regenerate any invoice, under the same number by default or under the next one. The client's stored address can be changed on the way. | [REQ-039](requirements.md#req-039) | The PDF before and after a correction; the list in both cases |
 | 4.4 Word export | The `.docx` filled from the template, saved through the save dialog. | [REQ-043](requirements.md#req-043) | The Word file next to the PDF of the same invented invoice; the try-it path to open it in Word on the laptop |
 

@@ -215,7 +215,7 @@ class AbendkasseAppTest {
             AbendkasseTheme {
                 val database = emptyDatabase()
                 val files = InvoiceFiles(InvoiceArchive(database), FakeDocuments(), OwnCopies(folder.root.resolve(OWN_COPIES_FOLDER)), FakeEmailStep())
-                AbendkasseApp(store, StoredData(database, store), KnownVenues(database), Drafts(database), files)
+                AbendkasseApp(store, StoredData(database, store, files.ownCopies), KnownVenues(database), Drafts(database), files)
             }
         }
     }

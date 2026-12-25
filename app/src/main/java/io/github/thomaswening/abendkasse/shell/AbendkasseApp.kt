@@ -3,6 +3,7 @@ package io.github.thomaswening.abendkasse.shell
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -45,11 +46,14 @@ import io.github.thomaswening.abendkasse.form.toForm
 import io.github.thomaswening.abendkasse.form.toInvoiceToIssue
 import io.github.thomaswening.abendkasse.invoice.IssuedNumbers
 import io.github.thomaswening.abendkasse.invoice.ItemLineTemplate
+import io.github.thomaswening.abendkasse.opened.OpenedInvoiceScreen
 import io.github.thomaswening.abendkasse.preview.PreviewScreen
 import io.github.thomaswening.abendkasse.saving.EmailStep
 import io.github.thomaswening.abendkasse.saving.InvoiceDocuments
 import io.github.thomaswening.abendkasse.saving.InvoiceEmail
+import io.github.thomaswening.abendkasse.saving.InvoiceOpening
 import io.github.thomaswening.abendkasse.saving.InvoiceSaving
+import io.github.thomaswening.abendkasse.saving.OpenedInvoice
 import io.github.thomaswening.abendkasse.saving.OwnCopies
 import io.github.thomaswening.abendkasse.saving.PDF_MIME_TYPE
 import io.github.thomaswening.abendkasse.saving.SaveResult
@@ -104,10 +108,13 @@ private sealed interface Destination {
     /** The preview of the invoice [save] is about to save, with its first [page] as a picture. */
     class Preview(val save: PendingSave, val page: ImageBitmap) : Destination
 
+    /** An issued invoice, [opened] from the list ([REQ-033](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-033)). */
+    class IssuedInvoice(val opened: OpenedInvoice) : Destination
+
     /** Whether leaving this screen would lose a change to [profile], a venue or a client. */
     fun hasUnsavedChanges(profile: Profile): Boolean = when (this) {
         // An invoice being written is always kept as a draft.
-        Start, is NewInvoice, is Preview -> false
+        Start, is NewInvoice, is Preview, is IssuedInvoice -> false
         is Settings -> draft != SettingsDraft.of(profile)
         is EditProfile -> true
         is Venues -> settings.hasUnsavedChanges(profile)
@@ -121,7 +128,7 @@ private sealed interface Destination {
         is NewInvoice -> draft
         is Preview -> save.form.draft
         is EditClient -> origin.openDraft()
-        Start, is Settings, is EditProfile, is Venues, is Clients, is EditVenue -> null
+        Start, is Settings, is EditProfile, is Venues, is Clients, is EditVenue, is IssuedInvoice -> null
     }
 }
 
@@ -232,6 +239,11 @@ private fun ProfileScreens(
     var destination by remember { mutableStateOf<Destination>(Destination.Start) }
     var isShowingRetentionNotice by remember { mutableStateOf(false) }
     val saving = remember(files) { InvoiceSaving(archive, files.documents, files.ownCopies) }
+    val opening = remember(files) { InvoiceOpening(archive, files.documents, files.ownCopies) }
+    val openedActions = rememberOpenedInvoiceActions(files, knownVenues, profile, transfer.snackbarHostState, transfer.scope)
+    // Back from an opened invoice, the list is where the performer left it. After any other screen it starts at the top.
+    val isListInUse = destination is Destination.Start || destination is Destination.IssuedInvoice
+    val listState = remember(isListInUse) { LazyListState() }
     val messages = SaveMessages(
         saved = stringResource(R.string.save_done),
         savedWithoutEmail = stringResource(R.string.save_done_no_email_app),
@@ -297,7 +309,7 @@ private fun ProfileScreens(
     }
     // The shortcut waits for the save dialog to close, and for changes to the settings, the profile, a venue or a
     // client to be saved or discarded. An invoice being written stays behind as a draft.
-    val canOpenNewInvoice = waitingForDialog == null && !destination.hasUnsavedChanges(profile)
+    val canOpenNewInvoice = waitingForDialog == null && !openedActions.isWaitingForDialog && !destination.hasUnsavedChanges(profile)
     LaunchedEffect(isNewInvoiceRequested, canOpenNewInvoice) {
         if (!isNewInvoiceRequested || !canOpenNewInvoice) return@LaunchedEffect
         destination.openDraft()?.let(draftActions::leave)
@@ -320,6 +332,14 @@ private fun ProfileScreens(
                 }
             },
             onDeleteDraft = { listed -> draftActions.delete(listed.id) },
+            onOpenInvoice = { listed ->
+                transfer.scope.launch {
+                    val opened = opening.open(listed.number) ?: return@launch
+                    // The performer may have tapped something else while the PDF was read.
+                    if (destination == Destination.Start) destination = Destination.IssuedInvoice(opened)
+                }
+            },
+            listState = listState,
             onOpenSettings = { destination = Destination.Settings(SettingsDraft.of(profile)) },
             modifier = modifier,
             snackbarHostState = transfer.snackbarHostState,
@@ -469,6 +489,14 @@ private fun ProfileScreens(
                 )
             }
         }
+        is Destination.IssuedInvoice -> OpenedInvoiceScreen(
+            opened = shown.opened,
+            onSend = { openedActions.onSend(shown.opened) },
+            onSaveAgain = { openedActions.onSaveAgain(shown.opened) },
+            onBack = { destination = Destination.Start },
+            modifier = modifier,
+            snackbarHostState = transfer.snackbarHostState,
+        )
         is Destination.Preview -> PreviewScreen(
             page = shown.page,
             number = shown.save.toIssue.invoice.number,

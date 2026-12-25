@@ -38,13 +38,14 @@ class MainActivity : ComponentActivity() {
         isNewInvoiceRequested = savedInstanceState == null && intent.asksForNewInvoice()
         val store = ProfileStore(applicationContext.profileDataStore)
         val database = AbendkasseDatabase.open(applicationContext)
-        val storedData = StoredData(database, store)
+        val ownCopies = OwnCopies(filesDir.resolve(OWN_COPIES_FOLDER))
+        val storedData = StoredData(database, store, ownCopies)
         val knownVenues = KnownVenues(database)
         val drafts = Drafts(database)
         val files = InvoiceFiles(
             archive = InvoiceArchive(database),
             documents = PhoneDocuments(applicationContext, InvoicePdfWriter(InvoiceFonts.fromAssets(assets))),
-            ownCopies = OwnCopies(filesDir.resolve(OWN_COPIES_FOLDER)),
+            ownCopies = ownCopies,
             emailStep = PhoneEmailStep(this),
         )
         setContent {

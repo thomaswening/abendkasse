@@ -32,8 +32,22 @@ internal class OwnCopies(private val directory: File) {
         }
     }
 
+    /** The copy of [number], or null if it is missing or cannot be read. */
+    suspend fun read(number: String): ByteArray? = withContext(Dispatchers.IO) {
+        try {
+            fileOf(number).takeIf { file -> file.exists() }?.readBytes()
+        } catch (problem: IOException) {
+            null
+        }
+    }
+
     /** Deletes the copy of [number], if there is one. */
     suspend fun delete(number: String) {
         withContext(Dispatchers.IO) { fileOf(number).delete() }
+    }
+
+    /** Deletes every copy ([REQ-042](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-042)). */
+    suspend fun deleteAll() {
+        withContext(Dispatchers.IO) { directory.deleteRecursively() }
     }
 }
