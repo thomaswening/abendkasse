@@ -1,11 +1,14 @@
 package io.github.thomaswening.abendkasse.setup
 
+import androidx.compose.ui.test.assertAll
+import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import com.github.takahirom.roborazzi.RobolectricDeviceQualifiers
 import com.github.takahirom.roborazzi.captureRoboImage
+import io.github.thomaswening.abendkasse.components.isTallEnoughToTap
 import io.github.thomaswening.abendkasse.invoice.INVENTED_PERFORMER
 import io.github.thomaswening.abendkasse.invoice.Performer
 import io.github.thomaswening.abendkasse.shell.AbendkasseTheme
@@ -134,6 +137,24 @@ class SetupScreenTest {
 
         // Assert
         composeRule.onRoot().captureRoboImage("$SCREENSHOT_FOLDER/setup-3-tax-number-missing.png")
+    }
+
+    @Test
+    fun `every choice of the tax number's kind is tall enough to tap`() {
+        // Act
+        showSetup(SetupState(step = SetupStep.TAX_NUMBER))
+
+        // Assert
+        composeRule.onAllNodes(isSelectable()).assertAll(isTallEnoughToTap())
+    }
+
+    @Test
+    fun `every choice of the account holder label is tall enough to tap`() {
+        // Act
+        showSetup(SetupState(step = SetupStep.BANK_ACCOUNT))
+
+        // Assert
+        composeRule.onAllNodes(isSelectable()).assertAll(isTallEnoughToTap())
     }
 
     @Test

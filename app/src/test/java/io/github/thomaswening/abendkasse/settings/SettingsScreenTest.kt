@@ -1,6 +1,9 @@
 package io.github.thomaswening.abendkasse.settings
 
+import androidx.compose.ui.test.assertAll
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.isSelectable
+import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -11,6 +14,7 @@ import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.RobolectricDeviceQualifiers
 import com.github.takahirom.roborazzi.captureScreenRoboImage
 import com.github.takahirom.roborazzi.captureRoboImage
+import io.github.thomaswening.abendkasse.components.isTallEnoughToTap
 import io.github.thomaswening.abendkasse.invoice.INVENTED_PROFILE
 import io.github.thomaswening.abendkasse.shell.AbendkasseTheme
 import org.junit.Assert.assertEquals
@@ -27,7 +31,11 @@ import org.robolectric.annotation.GraphicsMode
 private const val SCREENSHOT_FOLDER = "build/outputs/roborazzi"
 
 /** A tall phone, so that one screenshot shows the whole settings page. */
-private const val TALL_SCREEN = "w411dp-h1700dp"
+private const val TALL_SCREEN = "w411dp-h2080dp"
+
+/** Taller still, because large text wraps the labels. */
+private const val LARGE_TEXT_SCREEN = "w411dp-h2880dp"
+private const val LARGE_FONT_SCALE = 1.5f
 
 /** What the delete question says happens to the counter (REQ-042). */
 private const val COUNTER_CONSEQUENCE =
@@ -87,6 +95,34 @@ class SettingsScreenTest {
 
         // Assert
         composeRule.onNodeWithText("Vorschau vor dem Speichern zeigen").assertExists()
+    }
+
+    @Test
+    fun `every file-name choice is tall enough to tap`() {
+        // Act
+        showSettings(DEFAULT_DRAFT)
+
+        // Assert
+        composeRule.onAllNodes(isSelectable()).assertAll(isTallEnoughToTap())
+    }
+
+    @Test
+    fun `every switch is tall enough to tap`() {
+        // Act
+        showSettings(DEFAULT_DRAFT)
+
+        // Assert
+        composeRule.onAllNodes(isToggleable()).assertAll(isTallEnoughToTap())
+    }
+
+    @Test
+    @Config(qualifiers = LARGE_TEXT_SCREEN, fontScale = LARGE_FONT_SCALE)
+    fun `screenshot of the settings with large text`() {
+        // Arrange
+        showSettings(DEFAULT_DRAFT)
+
+        // Act and assert
+        composeRule.onRoot().captureRoboImage("$SCREENSHOT_FOLDER/settings-large-text.png")
     }
 
     @Test
