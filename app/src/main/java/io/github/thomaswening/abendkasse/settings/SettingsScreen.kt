@@ -44,7 +44,10 @@ import java.time.LocalDate
 import java.time.LocalTime
 
 private val SCREEN_PADDING = 24.dp
-private val SECTION_SPACING = 12.dp
+private val ITEM_SPACING = 12.dp
+
+/** Added to [ITEM_SPACING] around a divider and between two fields, so that a field's hint stays with its field. */
+private val EXTRA_SPACING = 12.dp
 private const val MULTI_LINE_FIELD_LINES = 4
 
 /** Separates the placeholders listed below a field. */
@@ -132,7 +135,7 @@ internal fun SettingsScreen(
         snackbarHost = { SnackbarHost(snackbarHostState) },
     ) { contentPadding ->
         Column(
-            verticalArrangement = Arrangement.spacedBy(SECTION_SPACING),
+            verticalArrangement = Arrangement.spacedBy(ITEM_SPACING),
             modifier = Modifier
                 .padding(contentPadding)
                 .verticalScroll(rememberScrollState())
@@ -140,13 +143,13 @@ internal fun SettingsScreen(
         ) {
             SectionHeading(R.string.settings_profile_heading)
             TextButton(onClick = onEditProfile) { Text(stringResource(R.string.settings_edit_profile)) }
-            HorizontalDivider()
+            SectionDivider()
             SectionHeading(R.string.settings_stored_heading)
             TextButton(onClick = onOpenVenues) { Text(stringResource(R.string.venues_title)) }
             TextButton(onClick = onOpenClients) { Text(stringResource(R.string.clients_title)) }
-            HorizontalDivider()
+            SectionDivider()
             SwitchesSection(draft.switches, onChange = { switches -> onChange(draft.copy(switches = switches)) })
-            HorizontalDivider()
+            SectionDivider()
             SectionHeading(R.string.settings_item_line_heading)
             TemplateField(
                 label = R.string.settings_item_line_template,
@@ -156,7 +159,7 @@ internal fun SettingsScreen(
                 onEdit = { text -> onChange(draft.copy(itemLineTemplate = text)) },
                 isMultiLine = true,
             )
-            HorizontalDivider()
+            SectionDivider()
             SectionHeading(R.string.settings_email_heading)
             TemplateField(
                 label = R.string.settings_email_subject,
@@ -171,14 +174,21 @@ internal fun SettingsScreen(
                 knownTokens = EmailTemplates.KNOWN_TOKENS,
                 problem = problems[SettingsField.EMAIL_BODY],
                 onEdit = { text -> onChange(draft.copy(emailBody = text)) },
+                modifier = Modifier.padding(top = EXTRA_SPACING),
                 isMultiLine = true,
             )
-            HorizontalDivider()
+            SectionDivider()
             FileNameSection(draft, performer, problems[SettingsField.FILE_NAME_PATTERN], onChange)
-            HorizontalDivider()
+            SectionDivider()
             DataSection(dataActions, onDeleteAll = { isAskingToDeleteAll = true })
         }
     }
+}
+
+/** A line between two sections, with more space around it than there is between the items of a section. */
+@Composable
+private fun SectionDivider() {
+    HorizontalDivider(modifier = Modifier.padding(vertical = EXTRA_SPACING))
 }
 
 @Composable
@@ -206,6 +216,7 @@ private fun TemplateField(
     knownTokens: List<String>,
     problem: PatternProblem?,
     onEdit: (String) -> Unit,
+    modifier: Modifier = Modifier,
     isMultiLine: Boolean = false,
 ) {
     val hint = problem?.let { problemMessage(it, knownTokens) }
@@ -218,7 +229,7 @@ private fun TemplateField(
         supportingText = { Text(hint) },
         singleLine = !isMultiLine,
         minLines = if (isMultiLine) MULTI_LINE_FIELD_LINES else 1,
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth(),
     )
 }
 
@@ -276,7 +287,7 @@ private fun DataSection(actions: DataActions, onDeleteAll: () -> Unit) {
         onClick = onDeleteAll,
         colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
     ) { Text(stringResource(R.string.settings_delete_all)) }
-    Spacer(modifier = Modifier.padding(SECTION_SPACING))
+    Spacer(modifier = Modifier.padding(ITEM_SPACING))
 }
 
 /** Asks before deleting all data and names the consequence for the counter ([REQ-042](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-042)). */

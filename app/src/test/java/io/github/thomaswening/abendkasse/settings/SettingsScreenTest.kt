@@ -31,10 +31,10 @@ import org.robolectric.annotation.GraphicsMode
 private const val SCREENSHOT_FOLDER = "build/outputs/roborazzi"
 
 /** A tall phone, so that one screenshot shows the whole settings page. */
-private const val TALL_SCREEN = "w411dp-h1900dp"
+private const val TALL_SCREEN = "w411dp-h2080dp"
 
 /** Taller still, because large text wraps the labels. */
-private const val LARGE_TEXT_SCREEN = "w411dp-h2700dp"
+private const val LARGE_TEXT_SCREEN = "w411dp-h2880dp"
 private const val LARGE_FONT_SCALE = 1.5f
 
 /** What the delete question says happens to the counter (REQ-042). */
