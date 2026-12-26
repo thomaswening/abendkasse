@@ -342,14 +342,14 @@ class InvoiceLayoutTest {
 
     /** [REQ-039](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-039) */
     @Test
-    fun `the line about the replaced invoice keeps clear of the salutation`() {
+    fun `an empty line separates the line about the replaced invoice from the salutation`() {
         // Act
         val page = layOutInvoice(CORRECTED_GIG_INVOICE, FAKE_MEASURER)
 
         // Assert
         val note = runOf(page, "Ersetzt die Rechnung 2026-002 vom 21.09.2026.")
         val salutation = runOf(page, InvoiceTexts.SALUTATION)
-        assertTrue(note.topMm + note.style.lineHeightMm <= salutation.topMm)
+        assertTrue(note.topMm + 2 * note.style.lineHeightMm <= salutation.topMm)
     }
 
     /** [REQ-039](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-039) */
@@ -361,5 +361,16 @@ class InvoiceLayoutTest {
         // Assert
         assertEquals("Rechnung", runOf(page, InvoiceTexts.TITLE).content)
         assertFalse(pageText(page).contains("Ersetzt"))
+    }
+
+    /** [REQ-039](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-039) */
+    @Test
+    fun `a corrected invoice with a long item line ends above the footer`() {
+        // Act
+        val page = layOutInvoice(CORRECTED_GIG_INVOICE.copy(itemDescription = LONG_ITEM_DESCRIPTION), FAKE_MEASURER)
+
+        // Assert
+        val signature = runOf(page, INVENTED_PERFORMER.name)
+        assertTrue(signature.topMm + signature.style.lineHeightMm <= FOOTER_RULE_MM)
     }
 }
