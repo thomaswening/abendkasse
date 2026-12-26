@@ -1,5 +1,5 @@
 # abendkasse: Implementation Roadmap
-Draft | 24 December 2026 | Based on [requirements](requirements.md) v0.37
+Draft | 26 December 2026 | Based on [requirements](requirements.md) v0.38
 
 This roadmap says in which order the [first release](glossary.md#first-release) is built.
 Each phase is split into slices.
@@ -20,7 +20,7 @@ How the app is built is decided in [ADR-0002](adr/0002-native-android-app-struct
 ## Where the project stands
 
 Updated after each completed slice, in that slice's own pull request.
-As of 24 December 2026:
+As of 26 December 2026:
 
 | Phase | State | Finished |
 |---|---|---|
@@ -28,10 +28,10 @@ As of 24 December 2026:
 | [1: Invoice PDF](#phase-1-invoice-pdf) | done | 17 December 2026 |
 | [2: Profile and stored data](#phase-2-profile-and-stored-data) | done | 19 December 2026 |
 | [3: Invoice flow](#phase-3-invoice-flow) | done | 22 December 2026 |
-| [4: List, correction and Word export](#phase-4-list-correction-and-word-export) | in progress: slices 4.1 and 4.2 of 4 done | |
+| [4: List, correction and Word export](#phase-4-list-correction-and-word-export) | in progress: slices 4.1 to 4.3 of 4 done | |
 | [5: Signed release](#phase-5-signed-release) | not started | |
 
-Next: slice 4.3, correcting an invoice ([REQ-039](requirements.md#req-039)). It has two questions to settle first.
+Next: slice 4.4, the Word export ([REQ-043](requirements.md#req-043)). It completes phase 4.
 
 ```mermaid
 flowchart LR
@@ -220,11 +220,13 @@ What it changed is in the requirements since version 0.36.
 | 4.3 Correcting an invoice | Correct and regenerate any invoice, under the same number by default or under the next one. The client's stored address can be changed on the way. | [REQ-039](requirements.md#req-039) | The PDF before and after a correction; the list in both cases |
 | 4.4 Word export | The `.docx` filled from the template, saved through the save dialog. | [REQ-043](requirements.md#req-043) | The Word file next to the PDF of the same invented invoice; the try-it path to open it in Word on the laptop |
 
-Slice 4.3 has two questions to settle first:
+Slice 4.3 had two questions to settle first (decided by Thomas, 26 December 2026, after trying a click dummy):
 
 - **Wording of a correction.** Must a corrected invoice say that it replaces the first one?
-  Claude checks the law, Thomas decides the wording.
-- **Its date.** The click dummy of 24 December 2026 proposes the day of the correction as the invoice date.
+  The law asks for a clear reference to the first one and prescribes no wording ([check of 25 December 2026](spikes/2026-12-25-correction-rules.md)).
+  The title is "Berichtigte Rechnung", with the line "Ersetzt die Rechnung 2026-014 vom 21.12.2026." below it.
+  An invoice that was never sent does without both.
+- **Its date.** It starts as the day of the correction, and the [performer](glossary.md#performer) can change it.
 
 **Before phase 5, travel and hotel costs are looked at again** (Thomas, 24 December 2026).
 They have not come up on an invoice yet, but probably will.
