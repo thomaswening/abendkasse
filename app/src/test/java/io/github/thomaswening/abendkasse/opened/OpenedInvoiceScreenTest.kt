@@ -21,9 +21,12 @@ import androidx.compose.ui.unit.Density
 import com.github.takahirom.roborazzi.RobolectricDeviceQualifiers
 import com.github.takahirom.roborazzi.captureRoboImage
 import io.github.thomaswening.abendkasse.database.STORED_FLAT_INVOICE
+import io.github.thomaswening.abendkasse.invoice.InvoiceNumber
+import io.github.thomaswening.abendkasse.invoice.InvoiceReference
 import io.github.thomaswening.abendkasse.saving.FAKE_PDF
 import io.github.thomaswening.abendkasse.saving.OpenedInvoice
 import io.github.thomaswening.abendkasse.shell.AbendkasseTheme
+import java.time.LocalDate
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -164,16 +167,48 @@ class OpenedInvoiceScreenTest {
         composeRule.onRoot().captureRoboImage("$SCREENSHOT_FOLDER/opened-invoice-redrawn-dark.png")
     }
 
-    private fun show(isRedrawn: Boolean, fontScale: Float = 1f, onBack: () -> Unit = {}) {
-        val opened = OpenedInvoice(STORED_FLAT_INVOICE, FAKE_PDF, blankPage(), isRedrawn)
+    /** [REQ-039](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-039) */
+    @Test
+    fun `a replaced invoice names its replacement and the date`() {
+        // Act
+        show(isRedrawn = false, replacedBy = REPLACEMENT)
+
+        // Assert
+        composeRule.onNodeWithText("Ersetzt durch die Rechnung 2026-003 vom 05.10.2026.").assertExists()
+    }
+
+    /** [REQ-039](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-039) */
+    @Test
+    fun `an invoice that was not replaced says nothing about it`() {
+        // Act
+        show(isRedrawn = false)
+
+        // Assert
+        composeRule.onNodeWithText("Ersetzt durch", substring = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun `screenshot of a replaced invoice`() {
+        // Arrange
+        show(isRedrawn = false, replacedBy = REPLACEMENT)
+
+        // Act and assert
+        composeRule.onRoot().captureRoboImage("$SCREENSHOT_FOLDER/opened-invoice-replaced-light.png")
+    }
+
+    private fun show(isRedrawn: Boolean, fontScale: Float = 1f, replacedBy: InvoiceReference? = null, onBack: () -> Unit = {}) {
+        val opened = OpenedInvoice(STORED_FLAT_INVOICE, FAKE_PDF, blankPage(), isRedrawn, replacedBy)
         composeRule.setContent {
             val density = Density(LocalDensity.current.density, fontScale)
             CompositionLocalProvider(LocalDensity provides density) {
-                AbendkasseTheme { OpenedInvoiceScreen(opened, onSend = {}, onSaveAgain = {}, onBack = onBack) }
+                AbendkasseTheme { OpenedInvoiceScreen(opened, onSend = {}, onCorrect = {}, onSaveAgain = {}, onBack = onBack) }
             }
         }
     }
 }
+
+/** The invoice that replaced the opened one. */
+private val REPLACEMENT = InvoiceReference(InvoiceNumber(2026, 3), LocalDate.of(2026, 10, 5))
 
 /** More swipes than the page is long on [SMALL_LANDSCAPE]. */
 private const val SWIPES_TO_THE_END = 6

@@ -146,4 +146,24 @@ class FileNameSchemeTest {
         // Assert
         assertEquals("A-B-C-D-E", safe)
     }
+
+    /** [REQ-039](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-039) */
+    @Test
+    fun `the file name of a corrected invoice ends in berichtigt`() {
+        // Act
+        val name = FileNameScheme.NumberAndVenue.fileName(NUMBER, PAST_MIDNIGHT_GIG, INVENTED_PERFORMER, isCorrected = true)
+
+        // Assert
+        assertEquals("Rechnung_2026-003_Club-Example_berichtigt.pdf", name)
+    }
+
+    /** [REQ-039](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-039) */
+    @Test
+    fun `an own pattern ending in pdf puts berichtigt before the extension`() {
+        // Act
+        val name = FileNameScheme.Own("{Nummer}.pdf").fileName(NUMBER, PAST_MIDNIGHT_GIG, INVENTED_PERFORMER, isCorrected = true)
+
+        // Assert
+        assertEquals("2026-003_berichtigt.pdf", name)
+    }
 }

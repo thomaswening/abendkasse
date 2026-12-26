@@ -1,8 +1,10 @@
 package io.github.thomaswening.abendkasse.database
 
+import io.github.thomaswening.abendkasse.invoice.Fee
+import io.github.thomaswening.abendkasse.invoice.InvoiceNumber
 import io.github.thomaswening.abendkasse.invoice.PAST_MIDNIGHT_GIG
 import io.github.thomaswening.abendkasse.invoice.PAST_MIDNIGHT_GIG_INVOICE
-import io.github.thomaswening.abendkasse.invoice.Fee
+import java.time.Instant
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.After
@@ -11,7 +13,6 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
-import java.time.Instant
 
 /** Tests of [Drafts] ([REQ-051](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-051), [REQ-052](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-052)), on a database in memory. */
 @RunWith(RobolectricTestRunner::class)
@@ -151,4 +152,47 @@ class DraftsTest {
         client = ClientOfInvoice.New(PAST_MIDNIGHT_GIG_INVOICE.client),
         draftId = draftId,
     )
+
+    /** [REQ-039](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-039) */
+    @Test
+    fun `the draft that corrects an invoice is found by the invoice's number`() = runTest {
+        // Arrange
+        drafts.keep(null, draftOf("Summer Night"))
+        val id = drafts.keep(null, draftOf("Winter Night").copy(correction = CORRECTION_OF_002))
+
+        // Act
+        val found = drafts.correctionOf(InvoiceNumber(2026, 2))
+
+        // Assert
+        assertEquals(id, found?.id)
+    }
+
+    /** [REQ-039](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-039) */
+    @Test
+    fun `another invoice has no correction draft`() = runTest {
+        // Arrange
+        drafts.keep(null, draftOf("Winter Night").copy(correction = CORRECTION_OF_002))
+
+        // Act
+        val found = drafts.correctionOf(InvoiceNumber(2026, 3))
+
+        // Assert
+        assertNull(found)
+    }
+
+    /** [REQ-039](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-039) */
+    @Test
+    fun `the list says which invoice a draft corrects`() = runTest {
+        // Arrange
+        drafts.keep(null, draftOf("Winter Night").copy(correction = CORRECTION_OF_002))
+        drafts.keep(null, draftOf("Summer Night"))
+
+        // Act
+        val listed = drafts.listed.first()
+
+        // Assert
+        assertEquals(listOf(null, IssuedNumberRow(2026, 2)), listed.map { draft -> draft.corrected })
+    }
 }
+
+private val CORRECTION_OF_002 = CorrectionColumns(year = 2026, sequence = 2, keepsNumber = true, isAlreadySent = true)

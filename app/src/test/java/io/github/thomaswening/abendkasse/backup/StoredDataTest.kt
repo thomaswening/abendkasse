@@ -1,34 +1,45 @@
 package io.github.thomaswening.abendkasse.backup
 
 import io.github.thomaswening.abendkasse.database.AbendkasseDatabase
+import io.github.thomaswening.abendkasse.database.ClientOfInvoice
+import io.github.thomaswening.abendkasse.database.CorrectionColumns
 import io.github.thomaswening.abendkasse.database.Drafts
-import io.github.thomaswening.abendkasse.database.INVENTED_CLIENT_ROW
 import io.github.thomaswening.abendkasse.database.FormPart
+import io.github.thomaswening.abendkasse.database.INVENTED_CLIENT_ROW
 import io.github.thomaswening.abendkasse.database.InvoiceArchive
+import io.github.thomaswening.abendkasse.database.InvoiceToIssue
 import io.github.thomaswening.abendkasse.database.KnownVenues
 import io.github.thomaswening.abendkasse.database.STORED_FLAT_INVOICE
 import io.github.thomaswening.abendkasse.database.STORED_HOURLY_INVOICE
 import io.github.thomaswening.abendkasse.database.StoredInvoice
+import io.github.thomaswening.abendkasse.database.VenueOfInvoice
 import io.github.thomaswening.abendkasse.database.VenueRow
 import io.github.thomaswening.abendkasse.database.draftOf
 import io.github.thomaswening.abendkasse.database.emptyDatabase
 import io.github.thomaswening.abendkasse.database.forVenue
-import io.github.thomaswening.abendkasse.database.toClient
 import io.github.thomaswening.abendkasse.database.numbered
+import io.github.thomaswening.abendkasse.database.toClient
+import io.github.thomaswening.abendkasse.invoice.CORRECTED_GIG_INVOICE
 import io.github.thomaswening.abendkasse.invoice.INVENTED_PERFORMER
 import io.github.thomaswening.abendkasse.invoice.INVENTED_PROFILE
+import io.github.thomaswening.abendkasse.invoice.InvoiceNumber
 import io.github.thomaswening.abendkasse.profile.ProfileStore
 import io.github.thomaswening.abendkasse.profile.inMemoryProfileStore
 import io.github.thomaswening.abendkasse.saving.FAKE_PDF
 import io.github.thomaswening.abendkasse.saving.OwnCopies
+import java.io.File
+import java.nio.file.Files
+import java.time.Instant
+import java.time.LocalDate
+import java.time.LocalTime
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
-import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -38,11 +49,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
-import java.io.File
-import java.nio.file.Files
-import java.time.Instant
-import java.time.LocalDate
-import java.time.LocalTime
 
 /** The day of every export in these tests. */
 private val EXPORT_DAY = LocalDate.of(2026, 12, 18)
@@ -614,6 +620,57 @@ class StoredDataTest {
         assertEquals(listOf(left), newPhone.database.drafts().all().map { row -> row.content })
     }
 
+    /** [REQ-039](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-039), [REQ-025](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-025) */
+    @Test
+    fun `an export brings back what replaces which invoice and what a draft corrects`() = runTest {
+        // Arrange
+        oldPhone.fillWithInventedData()
+        oldPhone.correctUnderNewNumber()
+        val exported = oldPhone.storedData.export(EXPORT_DAY)
+
+        // Act
+        val result = newPhone.storedData.import(exported, replacesProfile = false)
+
+        // Assert
+        val archive = InvoiceArchive(newPhone.database)
+        assertEquals(ImportResult.Imported, result)
+        assertEquals(InvoiceNumber(2026, 15), archive.replacementOf(InvoiceNumber(2026, 1))?.number)
+        assertEquals(CORRECTED_GIG_INVOICE.replaces, archive.invoice(InvoiceNumber(2026, 15))?.invoice?.replaces)
+        assertEquals(CORRECTION_OF_014, Drafts(newPhone.database).correctionOf(InvoiceNumber(2026, 14))?.content?.correction)
+    }
+
+    /** [REQ-039](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-039), [REQ-041](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-041) */
+    @Test
+    fun `an export of version 7 is taken over without any correction`() = runTest {
+        // Arrange
+        oldPhone.fillWithInventedData()
+        val exported = oldPhone.storedData.export(EXPORT_DAY)
+
+        // Act
+        val result = newPhone.storedData.import(asVersion7(exported), replacesProfile = false)
+
+        // Assert
+        assertEquals(ImportResult.Imported, result)
+        assertEquals(exported, newPhone.storedData.export(EXPORT_DAY))
+    }
+
+    /** [REQ-039](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-039), [REQ-041](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-041) */
+    @Test
+    fun `a file whose draft corrects an invoice it does not hold is refused`() = runTest {
+        // Arrange
+        oldPhone.fillWithInventedData()
+        oldPhone.correctUnderNewNumber()
+        val incomplete = changed(oldPhone.storedData.export(EXPORT_DAY)) { file ->
+            file.copy(invoices = file.invoices.filterNot { invoice -> invoice.number == "2026-014" })
+        }
+
+        // Act
+        val result = newPhone.storedData.import(incomplete, replacesProfile = false)
+
+        // Assert
+        assertEquals(ImportResult.NotAnExport, result)
+    }
+
     /**
      * Writes the export of the invented data to the build folder, for the demo report. It compares nothing.
      * [REQ-025](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-025)
@@ -701,6 +758,18 @@ private fun asVersion1(text: String): String {
     return JsonObject(file - "drafts" + ("version" to JsonPrimitive(1))).toString()
 }
 
+/** The export file [text] as version 7 wrote it, before there were corrections. */
+private fun asVersion7(text: String): String {
+    val file = Json.parseToJsonElement(text).jsonObject
+    val invoices = file.getValue("invoices").jsonArray.map { invoice -> JsonObject(invoice.jsonObject - "replaces" - "replacedBy") }
+    val drafts = file.getValue("drafts").jsonArray.map { draft -> JsonObject(draft.jsonObject - "correction") }
+    val changed = mapOf("invoices" to JsonArray(invoices), "drafts" to JsonArray(drafts), "version" to JsonPrimitive(7))
+    return JsonObject(file + changed).toString()
+}
+
+/** What the draft of [correctUnderNewNumber] corrects ([REQ-039](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-039)). */
+private val CORRECTION_OF_014 = CorrectionColumns(year = 2026, sequence = 14, keepsNumber = true, isAlreadySent = false)
+
 /** [this] invoice under [number], keeping its own invoice date, which lies in 2026 like the number. */
 private fun StoredInvoice.withNumber(number: String): StoredInvoice = copy(invoice = invoice.copy(number = number))
 
@@ -710,6 +779,20 @@ private class Phone {
     val profileStore: ProfileStore = inMemoryProfileStore()
     val ownCopies = OwnCopies(Files.createTempDirectory("abendkasse-copies").toFile().apply { deleteOnExit() })
     val storedData = StoredData(database, profileStore, ownCopies)
+
+    /** Corrects 2026-001 under the number 2026-015 and leaves a draft that corrects 2026-014. */
+    suspend fun correctUnderNewNumber() {
+        val correction = InvoiceToIssue(
+            invoice = CORRECTED_GIG_INVOICE.copy(number = "2026-015"),
+            gig = STORED_FLAT_INVOICE.gig,
+            fee = STORED_FLAT_INVOICE.fee,
+            venue = VenueOfInvoice.Known(database.venues().all().single().id),
+            client = ClientOfInvoice.Known(database.clients().all().single().id),
+            corrected = InvoiceNumber(2026, 1),
+        )
+        InvoiceArchive(database).issue(correction)
+        Drafts(database, now = { DRAFTS_EDITED_AT }).keep(null, draftOf("Winter Night").copy(correction = CORRECTION_OF_014))
+    }
 
     /** The invented profile, client and venue, and the invoices `2026-001` and `2026-014` and two drafts written for the venue. */
     suspend fun fillWithInventedData() {

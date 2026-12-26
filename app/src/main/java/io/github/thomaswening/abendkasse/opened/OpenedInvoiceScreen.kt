@@ -26,6 +26,7 @@ import androidx.compose.ui.unit.dp
 import io.github.thomaswening.abendkasse.R
 import io.github.thomaswening.abendkasse.components.InvoicePage
 import io.github.thomaswening.abendkasse.components.ScreenBar
+import io.github.thomaswening.abendkasse.invoice.formatGermanDate
 import io.github.thomaswening.abendkasse.saving.OpenedInvoice
 
 /** Space around the content and between the page and what stands above and below it. */
@@ -38,15 +39,17 @@ private val BUTTON_SPACING = 8.dp
 private val PAGE_BORDER = 1.dp
 
 /**
- * An issued invoice, [opened] from the list: its page and below it "Erneut senden", which calls [onSend], and "Erneut
- * speichern", which calls [onSaveAgain] ([REQ-033](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-033)).
- * A line above the page says if the PDF had to be drawn again. Everything scrolls together, so that the buttons stay
+ * An issued invoice, [opened] from the list: its page and below it "Erneut senden", which calls [onSend], "Korrigieren",
+ * which calls [onCorrect] ([REQ-039](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-039)), and
+ * "Erneut speichern", which calls [onSaveAgain] ([REQ-033](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-033)).
+ * Lines above the page say which invoice replaced this one and if the PDF had to be drawn again. Everything scrolls together, so that the buttons stay
  * reachable on a small screen and with large text.
  */
 @Composable
 internal fun OpenedInvoiceScreen(
     opened: OpenedInvoice,
     onSend: () -> Unit,
+    onCorrect: () -> Unit,
     onSaveAgain: () -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
@@ -66,6 +69,13 @@ internal fun OpenedInvoiceScreen(
                 .verticalScroll(rememberScrollState())
                 .padding(SCREEN_PADDING),
         ) {
+            opened.replacedBy?.let { replacement ->
+                val date = formatGermanDate(replacement.invoiceDate)
+                Text(
+                    text = stringResource(R.string.opened_replaced_by, replacement.number.toString(), date),
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            }
             if (opened.isRedrawn) {
                 Text(stringResource(R.string.opened_redrawn), style = MaterialTheme.typography.bodyMedium)
             }
@@ -78,17 +88,20 @@ internal fun OpenedInvoiceScreen(
                     .border(PAGE_BORDER, MaterialTheme.colorScheme.outlineVariant)
                     .clipToBounds(),
             )
-            Actions(onSend, onSaveAgain)
+            Actions(onSend, onCorrect, onSaveAgain)
         }
     }
 }
 
 /** What the performer can do with the invoice, one button below the other. */
 @Composable
-private fun Actions(onSend: () -> Unit, onSaveAgain: () -> Unit) {
+private fun Actions(onSend: () -> Unit, onCorrect: () -> Unit, onSaveAgain: () -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(BUTTON_SPACING)) {
         Button(onClick = onSend, modifier = Modifier.fillMaxWidth()) {
             Text(stringResource(R.string.opened_send))
+        }
+        OutlinedButton(onClick = onCorrect, modifier = Modifier.fillMaxWidth()) {
+            Text(stringResource(R.string.opened_correct))
         }
         OutlinedButton(onClick = onSaveAgain, modifier = Modifier.fillMaxWidth()) {
             Text(stringResource(R.string.opened_save))

@@ -10,6 +10,8 @@ import java.time.LocalDate
  * ([REQ-004](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-004)).
  * The item text is data, never built into the code
  * ([REQ-003](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-003)).
+ * [replaces] is the invoice a corrected one says it replaces, or null for any other
+ * ([REQ-039](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-039)).
  */
 internal data class Invoice(
     val number: String,
@@ -19,7 +21,11 @@ internal data class Invoice(
     val client: Client,
     val itemDescription: String,
     val amounts: InvoiceAmounts,
+    val replaces: InvoiceReference? = null,
 )
+
+/** Another invoice, named by its [number] and its [invoiceDate], which tell it apart ([REQ-039](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-039)). */
+internal data class InvoiceReference(val number: InvoiceNumber, val invoiceDate: LocalDate)
 
 /** A German postal address, as printed in an address block. */
 internal data class PostalAddress(

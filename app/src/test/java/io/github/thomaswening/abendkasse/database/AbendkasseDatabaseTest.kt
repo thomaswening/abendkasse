@@ -16,16 +16,17 @@ import io.github.thomaswening.abendkasse.invoice.Performer
 import io.github.thomaswening.abendkasse.invoice.PostalAddress
 import io.github.thomaswening.abendkasse.invoice.TaxIdentifier
 import io.github.thomaswening.abendkasse.invoice.TaxIdentifierKind
+import java.time.LocalDate
+import java.time.LocalTime
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
-import java.time.LocalDate
-import java.time.LocalTime
 
 private const val TEST_DATABASE_FILE = "older-version.db"
 
@@ -122,6 +123,22 @@ private val VERSION_6_ROWS = VERSION_1_ROWS +
          '22:00', NULL, NULL, NULL, NULL, NULL, 'Example Events GmbH', 'Beispielweg 5', '50667', 'Köln',
          'HOURLY', '', '60', 1, 5000, NULL, 0, 'INVOICE', '["LONG_GIG: PT23H"]', 'buchhaltung@example.com',
          'Winter Night', '22:00', NULL)"""
+
+/**
+ * The rows of version 7: the invoice of [VERSION_1_ROWS], linked to its client, and a draft. The invoice's columns are those
+ * of version 1 and `clientId`.
+ */
+private val VERSION_7_ROWS = listOf(
+    VERSION_1_ROWS.first(),
+    "INSERT INTO venues (id, name, city) VALUES (1, 'Halle Example', 'Berlin')",
+) + VERSION_1_ROWS.drop(2) + listOf(
+    "UPDATE invoices SET clientId = 1",
+    """INSERT INTO drafts (id, editedAtMillis, venueId, venueName, venueCity, clientId, eventName, gigDate, isGigDatePicked,
+         start, client_name, client_street, client_postalCode, client_city, fee_kind, fee_flatText, fee_rateText,
+         fee_isTypedBeforeVenue, part, confirmedNotes, clientEmail)
+       VALUES (1, 1797638400000, 1, 'Halle Example', 'Berlin', 1, 'Winter Night', '2026-12-19', 1,
+         '22:00', 'Example Events GmbH', 'Beispielweg 5', '50667', 'Köln', 'HOURLY', '', '60', 0, 'GIG', '[]', '')""",
+)
 
 /** A second client in version 6, with the name and address of the first, added to [VERSION_1_ROWS]. */
 private const val TWIN_OF_CLIENT = """INSERT INTO clients (id, name, email, street, postalCode, city)
@@ -500,6 +517,34 @@ class AbendkasseDatabaseTest {
             prefilledClientId = 1,
         )
         assertEquals(expected, draft)
+    }
+
+    /** [REQ-039](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-039), [REQ-041](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-041) */
+    @Test
+    fun `an invoice of version 7 opens as one that replaces none and was not replaced`() = runTest {
+        // Arrange
+        writeDatabase(version = 7, VERSION_7_ROWS)
+
+        // Act
+        val archive = InvoiceArchive(openCurrentVersion())
+
+        // Assert
+        assertEquals(VERSION_1_INVOICE, archive.invoice(InvoiceNumber(2026, 3)))
+        assertNull(archive.listed().single().replacedBy)
+    }
+
+    /** [REQ-039](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-039), [REQ-041](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-041) */
+    @Test
+    fun `a draft of version 7 opens as one that corrects no invoice`() = runTest {
+        // Arrange
+        writeDatabase(version = 7, VERSION_7_ROWS)
+
+        // Act
+        val draft = Drafts(openCurrentVersion()).content(1)
+
+        // Assert
+        assertEquals("Winter Night", draft?.eventName)
+        assertNull(draft?.correction)
     }
 
     private val openDatabases = mutableListOf<AbendkasseDatabase>()

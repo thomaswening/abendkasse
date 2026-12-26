@@ -93,7 +93,7 @@ internal fun layOutInvoice(invoice: Invoice, measurer: TextMeasurer): List<PageE
     page.drawHeader(invoice.performer)
     page.drawAddressField(invoice)
     page.drawInfoBlock(invoice)
-    page.drawLetterOpening()
+    page.drawLetterOpening(invoice)
     val tableEndMm = page.drawItemTable(invoice)
     page.drawClosing(invoice, tableEndMm + CLOSING_GAP_MM)
     page.drawFooter(invoice.performer)
@@ -139,8 +139,14 @@ private class PageBuilder(private val measurer: TextMeasurer) {
         }
     }
 
-    fun drawLetterOpening() {
-        text(InvoiceTexts.TITLE, TEXT_LEFT_MM, TITLE_TOP_MM, TextStyle.TITLE)
+    /** The title and the salutation; a corrected invoice names the one it replaces between them ([REQ-039](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-039)). */
+    fun drawLetterOpening(invoice: Invoice) {
+        val replaced = invoice.replaces
+        val title = if (replaced == null) InvoiceTexts.TITLE else InvoiceTexts.CORRECTED_TITLE
+        text(title, TEXT_LEFT_MM, TITLE_TOP_MM, TextStyle.TITLE)
+        if (replaced != null) {
+            text(InvoiceTexts.replacesNote(replaced), TEXT_LEFT_MM, TITLE_TOP_MM + TextStyle.TITLE.lineHeightMm, TextStyle.BODY)
+        }
         val opening = listOf(InvoiceTexts.SALUTATION, "", InvoiceTexts.INTRODUCTION)
         lines(opening, TEXT_LEFT_MM, SALUTATION_TOP_MM, TextStyle.BODY)
     }

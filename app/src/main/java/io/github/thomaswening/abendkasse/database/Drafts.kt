@@ -1,5 +1,7 @@
 package io.github.thomaswening.abendkasse.database
 
+import androidx.room.Embedded
+import io.github.thomaswening.abendkasse.invoice.InvoiceNumber
 import kotlinx.coroutines.flow.Flow
 import java.time.Instant
 import java.time.LocalDate
@@ -8,12 +10,15 @@ import java.time.LocalDate
  * What the start screen shows of one invoice draft: the venue as it is called now, the event name and the gig date.
  * A venue or an event name not entered yet is empty
  * ([REQ-052](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-052)).
+ * [corrected] is the number of the invoice the draft corrects, or null for a new one
+ * ([REQ-039](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-039)).
  */
 internal data class ListedDraft(
     val id: Long,
     val venueName: String,
     val eventName: String,
     val gigDate: LocalDate,
+    @Embedded(prefix = "corrected_") val corrected: IssuedNumberRow? = null,
 )
 
 /**
@@ -48,6 +53,9 @@ internal class Drafts(private val database: AbendkasseDatabase, private val now:
 
     /** What the draft [id] holds, or null if there is none. */
     suspend fun content(id: Long): DraftContent? = database.drafts().draft(id)?.content
+
+    /** The one draft that corrects the invoice [number], or null if there is none ([REQ-039](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-039)). */
+    suspend fun correctionOf(number: InvoiceNumber): DraftRow? = database.drafts().correctionOf(number.year, number.sequence)
 
     /** Deletes the draft [id] and returns it for [restore], or null if there is none. */
     suspend fun delete(id: Long): DraftRow? = database.drafts().take(id)

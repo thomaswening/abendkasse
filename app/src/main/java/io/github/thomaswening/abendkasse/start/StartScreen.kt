@@ -3,6 +3,7 @@ package io.github.thomaswening.abendkasse.start
 import androidx.annotation.StringRes
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
@@ -34,6 +35,7 @@ import androidx.compose.ui.unit.dp
 import io.github.thomaswening.abendkasse.R
 import io.github.thomaswening.abendkasse.database.ListedDraft
 import io.github.thomaswening.abendkasse.database.ListedInvoice
+import io.github.thomaswening.abendkasse.database.toNumber
 import io.github.thomaswening.abendkasse.invoice.formatEuro
 import io.github.thomaswening.abendkasse.invoice.formatGermanDate
 
@@ -137,7 +139,8 @@ internal fun StartScreen(
 
 /**
  * The section "Entwürfe". Each row names the venue, the event and the gig date, or says which of the first two is
- * missing ([REQ-052](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-052)).
+ * missing ([REQ-052](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-052)). One that corrects an
+ * invoice names its number instead of the date ([REQ-039](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-039)).
  */
 private fun LazyListScope.draftSection(
     drafts: List<ListedDraft>,
@@ -151,7 +154,13 @@ private fun LazyListScope.draftSection(
             headlineContent = { Text(venueName) },
             supportingContent = {
                 val eventName = draft.eventName.ifBlank { stringResource(R.string.start_draft_without_event) }
-                Text(stringResource(R.string.start_draft_event_and_date, eventName, formatGermanDate(draft.gigDate)))
+                val corrected = draft.corrected
+                val text = if (corrected == null) {
+                    stringResource(R.string.start_draft_event_and_date, eventName, formatGermanDate(draft.gigDate))
+                } else {
+                    stringResource(R.string.start_draft_correction, corrected.toNumber().toString(), eventName)
+                }
+                Text(text)
             },
             trailingContent = {
                 IconButton(onClick = { onDelete(draft) }) {
@@ -188,14 +197,20 @@ private fun NoInvoicesRow() {
     )
 }
 
-/** One row per invoice: venue, number and date, and what the client pays. A tap on it calls [onOpen]. */
+/**
+ * One row per invoice: venue, number and date, and what the client pays. A replaced one names the number that replaced it
+ * ([REQ-039](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-039)). A tap on it calls [onOpen].
+ */
 private fun LazyListScope.invoiceRows(invoices: List<ListedInvoice>, onOpen: (ListedInvoice) -> Unit) {
     items(invoices, key = { invoice -> invoice.number.toString() }) { invoice ->
         ListItem(
             headlineContent = { Text(invoice.venueName) },
             supportingContent = {
                 val date = formatGermanDate(invoice.invoiceDate)
-                Text(stringResource(R.string.start_invoice_number_and_date, invoice.number.toString(), date))
+                Column {
+                    Text(stringResource(R.string.start_invoice_number_and_date, invoice.number.toString(), date))
+                    invoice.replacedBy?.let { number -> Text(stringResource(R.string.start_invoice_replaced_by, number.toString())) }
+                }
             },
             trailingContent = { Text(formatEuro(invoice.totalCents), style = MaterialTheme.typography.bodyLarge) },
             modifier = Modifier.clickable { onOpen(invoice) },
