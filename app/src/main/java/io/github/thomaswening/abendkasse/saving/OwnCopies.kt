@@ -4,6 +4,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.IOException
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 
 /** The folder in the app's own files that holds the copies; the backup rules leave it out. */
 internal const val OWN_COPIES_FOLDER = "invoices"
@@ -31,6 +33,32 @@ internal class OwnCopies(private val directory: File) {
             false
         }
     }
+
+    /**
+     * Writes [pdf] next to the copy of [number], which stays as it is until [keepPrepared]; false if the phone refused to
+     * write it. A save that is cut off in between leaves the copy of an invoice being corrected untouched
+     * ([REQ-039](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-039)).
+     */
+    suspend fun prepare(number: String, pdf: ByteArray): Boolean = keep(preparedNameOf(number), pdf)
+
+    /**
+     * Makes the prepared PDF the copy of [number], in place of an older one. If the phone refuses, there is no copy: a
+     * missing one is drawn again from the stored invoice, an outdated one would open as if it were right.
+     */
+    suspend fun keepPrepared(number: String) {
+        withContext(Dispatchers.IO) {
+            try {
+                Files.move(fileOf(preparedNameOf(number)).toPath(), fileOf(number).toPath(), StandardCopyOption.REPLACE_EXISTING)
+            } catch (problem: IOException) {
+                fileOf(number).delete()
+            }
+        }
+    }
+
+    /** Drops the PDF prepared for [number]; its copy, if there is one, stays. */
+    suspend fun dropPrepared(number: String) = delete(preparedNameOf(number))
+
+    private fun preparedNameOf(number: String): String = "$number-prepared"
 
     /** The copy of [number], or null if it is missing or cannot be read. */
     suspend fun read(number: String): ByteArray? = withContext(Dispatchers.IO) {

@@ -13,7 +13,7 @@ import java.time.LocalDate
 import java.time.LocalTime
 
 /*
- * The tables of abendkasse's database, version 7
+ * The tables of abendkasse's database, version 8
  * ([ADR-0002](https://github.com/thomaswening/abendkasse/blob/main/docs/adr/0002-native-android-app-structure-and-build.md), point 3).
  * A change to any of them needs a new database version and a migration in AbendkasseDatabase.
  */
@@ -63,6 +63,8 @@ internal data class IssuedNumberRow(
  * The gig and the fee are kept apart from the item text, so that the invoice can be corrected
  * ([REQ-039](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-039)) and pre-fill the
  * next one ([REQ-015](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-015)).
+ * [replaces] is the invoice this one says it replaces. [replacedBy] is the number that replaced this one, which stays in
+ * the list ([REQ-039](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-039)).
  */
 @Entity(
     tableName = "invoices",
@@ -101,6 +103,15 @@ internal data class InvoiceRow(
     @Embedded(prefix = "fee_") val fee: FeeColumns,
     val itemDescription: String,
     @Embedded val amounts: AmountColumns,
+    @Embedded(prefix = "replaces_") val replaces: ReplacedInvoiceColumns? = null,
+    @Embedded(prefix = "replacedBy_") val replacedBy: IssuedNumberRow? = null,
+)
+
+/** The number and the date of a replaced invoice, as the one that replaces it prints them ([REQ-039](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-039)). */
+internal data class ReplacedInvoiceColumns(
+    val year: Int,
+    val sequence: Int,
+    val invoiceDate: LocalDate,
 )
 
 /**
@@ -148,6 +159,7 @@ internal data class DraftRow(
  * ([REQ-023](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-023)). [prefilledEventName],
  * [prefilledStart] and [prefilledEnd] are what the venue's last invoice proposed, or null, so that a value the performer
  * typed is told from one that was only pre-filled. [prefilledClientId] is the client of that invoice, for the same reason ([REQ-015](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-015)).
+ * [correction] says which invoice the draft corrects, or is null for a new one ([REQ-039](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-039)).
  */
 internal data class DraftContent(
     val venueId: Long?,
@@ -172,6 +184,19 @@ internal data class DraftContent(
     val prefilledStart: LocalTime?,
     val prefilledEnd: LocalTime?,
     val prefilledClientId: Long?,
+    @Embedded(prefix = "correction_") val correction: CorrectionColumns? = null,
+)
+
+/**
+ * What a draft corrects: the invoice issued under [year] and [sequence]. [keepsNumber] is false once the performer chose
+ * the next number, [isAlreadySent] once they said that the first version was never sent
+ * ([REQ-039](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-039)).
+ */
+internal data class CorrectionColumns(
+    val year: Int,
+    val sequence: Int,
+    val keepsNumber: Boolean,
+    val isAlreadySent: Boolean,
 )
 
 /**

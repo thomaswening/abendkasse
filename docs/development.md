@@ -139,6 +139,8 @@ erDiagram
     text gig "event, venue, city, date, times"
     text fee "flat or hourly, cents"
     int amounts "tax case, net, VAT rate, VAT"
+    text replaces "number and date it names, else null"
+    int replacedBy "number that replaced it, else null"
   }
   drafts {
     int id PK
@@ -151,6 +153,7 @@ erDiagram
     text clientEmail "the client's address, or as typed for a new one"
     text part "screen it was left at"
     text confirmedNotes "not asked about again"
+    text correction "invoice it corrects, number kept, sent, else null"
   }
 ```
 
@@ -159,6 +162,12 @@ The form finds the client and the fee of the last time in the invoices ([REQ-015
 Version 7 introduced the link from an invoice to its client.
 Its migration links each older invoice to the stored client with the name and address on the invoice, otherwise to the client its venue had until then ([REQ-041](requirements.md#req-041)).
 The import does the same for an older export file.
+
+Version 8 introduced corrections ([REQ-039](requirements.md#req-039)).
+A correction under the same number changes the row of the invoice.
+One under the next number is a row of its own, and the old row gets `replacedBy`.
+`replaces` is only what the invoice prints, so correcting an invoice again never loses which number replaced which.
+The database does not check these links: an invoice is only ever deleted together with all the others.
 
 The pair of year and counter is the key of `issued_numbers`, so the database itself refuses a number issued twice ([REQ-012](requirements.md#req-012)).
 
@@ -186,6 +195,9 @@ Issuing the invoice deletes its draft in the same transaction, so neither can be
 | An invoice leaves a stored client as it was; a new client is stored only with its invoice ([REQ-011](requirements.md#req-011)) | `InvoiceArchiveTest`, `SaveFlowTest` | the client's address changed by an invoice, or a new client stored after a cancelled save | the new client with its address once the invoice is issued |
 | A deleted venue or client leaves its invoices in the list and its last details in the drafts; "Rückgängig" links them again ([REQ-042](requirements.md#req-042), [REQ-053](requirements.md#req-053)) | `KnownVenuesTest` | a draft without a venue name after the deletion, or an invoice still unlinked after "Rückgängig" | the draft with "Club Example, Hamburg"; the invoice linked to the venue under its former id |
 | A form comes back from its draft as it was left ([REQ-051](requirements.md#req-051), [REQ-053](requirements.md#req-053)) | `DraftMappingTest` | any field changed | the same form at the same part; the invoice date is today if it was never changed |
+| A correction under the same number takes the place of its invoice and uses no number; one under the next number leaves the old invoice as it was, marked as replaced ([REQ-039](requirements.md#req-039)) | `InvoiceArchiveTest`, `CorrectionFlowTest` | two rows for `2026-002`, or `2026-002` changed after a correction under `2026-003` | one row for `2026-002`; or both rows, the old one with "Ersetzt durch 2026-003" |
+| A correction that cannot be saved leaves the invoice and abendkasse's copy as they were ([REQ-039](requirements.md#req-039)) | `InvoiceSavingTest` | the new PDF as the copy of an invoice whose data is still the old one | the old invoice with the old copy |
+| A correction nothing was changed in is no draft; there is one draft per invoice ([REQ-039](requirements.md#req-039)) | `CorrectionTest`, `CorrectionFlowTest` | a second draft after "Korrigieren" was tapped again | the draft that was waiting |
 | A database of every older version still opens with its data | `AbendkasseDatabaseTest` | `Migration didn't properly handle`, `A migration from 1 to 2 was required but not found` | the invoice and the draft of the older version read back unchanged, each invoice linked to its client |
 
 **When a change to the tables is needed:**
@@ -271,7 +283,7 @@ flowchart LR
 | An export imported into an empty app gives back the same data, and the counter continues | `StoredDataTest` | a field lost on the way, `2026-001` proposed after `2026-014` | the same export file again, `2026-015` |
 | An import is refused while data is stored, and changes nothing then | `StoredDataTest` | `Imported` with an issued number, a client or a draft stored | `DataExists`, the data as before |
 | A file that is not abendkasse's export, of a later version or damaged changes nothing | `StoredDataTest` | data stored from such a file | `NotAnExport` or `NewerVersion`, nothing stored |
-| An export of an older version is still taken over ([REQ-041](requirements.md#req-041)) | `StoredDataTest` | `NotAnExport` for a file of version 1, which has no drafts, of version 2, whose drafts have no part, of version 3, whose drafts have no email address, of version 5, whose drafts can have a recipient of their own, or of version 6, whose venues name a client and a rate | `Imported`, drafts of version 2 at part 1, drafts of version 5 with the stored client's address, every invoice linked to its client |
+| An export of an older version is still taken over ([REQ-041](requirements.md#req-041)) | `StoredDataTest` | `NotAnExport` for a file of version 1, which has no drafts, of version 2, whose drafts have no part, of version 3, whose drafts have no email address, of version 5, whose drafts can have a recipient of their own, of version 6, whose venues name a client and a rate, or of version 7, which has no corrections | `Imported`, drafts of version 2 at part 1, drafts of version 5 with the stored client's address, every invoice linked to its client |
 | No PDF copy outlives its invoice: deleting all data and an import clear them, a refused import does not ([REQ-042](requirements.md#req-042)) | `StoredDataTest` | an old copy that opens for an imported invoice with the same number | no copy left; the copies as before after a refused import |
 | Deleting all data deletes everything, the issued numbers included, and an import works afterwards ([REQ-042](requirements.md#req-042)) | `StoredDataTest` | a row or the profile left behind, the import refused | nothing stored, `2026-001` proposed, `Imported` |
 
@@ -304,7 +316,7 @@ Move the text into `app/src/main/res/values/strings.xml`, or remove the network 
 
 The PDF is drawn with Android's `PdfDocument`, which Robolectric cannot run.
 So these tests run on an emulator, started by the job, or on a connected phone.
-`tools/run-invoice-pdf-test.sh` installs the test build and its tests, runs them and pulls five PDFs from the emulator, one per invented [gig](glossary.md#gig-data) and one for a [profile](glossary.md#profile) with only the details the setup requires:
+`tools/run-invoice-pdf-test.sh` installs the test build and its tests, runs them and pulls six PDFs from the emulator, one per invented [gig](glossary.md#gig-data), one corrected invoice and one for a [profile](glossary.md#profile) with only the details the setup requires:
 
 | PDF | Gig | Shows |
 |---|---|---|
@@ -313,6 +325,7 @@ So these tests run on an emulator, started by the job, or on a connected phone.
 | `hourly-gig.pdf` | 10.10.2026, 23:00 to 05:30, 50,00 EUR an hour | the fee of 325,00 EUR, without the rate ([REQ-048](requirements.md#req-048)) |
 | `clocks-forward-gig.pdf` | 28.03.2026, 23:00 to 05:30 through the night the clocks go forward, 50,00 EUR an hour | the start marked as winter time and the end as summer time ([REQ-007](requirements.md#req-007)) and the fee of 275,00 EUR for the 5,5 hours played ([REQ-048](requirements.md#req-048)) |
 | `required-details-only.pdf` | the gig past midnight, for a [performer](glossary.md#performer) without stage name, email, phone, BIC and bank name | the legal name in the header and no empty separators or labels ([REQ-046](requirements.md#req-046)) |
+| `corrected-gig.pdf` | the gig past midnight, corrected on 05.10.2026 under its own number: the client moved, and the fee is 230,00 EUR | the title "Berichtigte Rechnung" and the line about the invoice it replaces, clear of the salutation ([REQ-039](requirements.md#req-039)) |
 
 The job then renders each page as a picture with `pdftoppm`, named like its PDF (`hourly-gig.png`).
 It lists each PDF's fonts with `pdffonts` in a file such as `hourly-gig-fonts.txt`, where the column `emb` says whether each font is embedded.
@@ -325,7 +338,7 @@ flowchart LR
   line --> layout["Layout:<br/>what goes where"]
   layout --> writer["PdfDocument<br/>with Noto Sans"]
   writer --> tests["InvoicePdfWriterTest<br/>on the emulator"]
-  writer --> pdf(["evening-gig.pdf<br/>past-midnight-gig.pdf<br/>hourly-gig.pdf<br/>clocks-forward-gig.pdf<br/>required-details-only.pdf"])
+  writer --> pdf(["evening-gig.pdf<br/>past-midnight-gig.pdf<br/>hourly-gig.pdf<br/>clocks-forward-gig.pdf<br/>required-details-only.pdf<br/>corrected-gig.pdf"])
   pdf --> png(["a .png per PDF"])
   pdf --> fonts(["a -fonts.txt per PDF"])
 ```

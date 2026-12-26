@@ -329,4 +329,48 @@ class InvoiceLayoutTest {
             .filter { run -> run.content in LONG_ITEM_DESCRIPTION && run.content != "1" }
             .filter { run -> run.leftMm < DESCRIPTION_RIGHT_MM } // the service date in the info block repeats a part of it
             .filter { run -> run.leftMm + FAKE_MEASURER.widthMm(run.content, run.style) > DESCRIPTION_RIGHT_MM }
+
+    /** [REQ-039](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-039) */
+    @Test
+    fun `a corrected invoice names the one it replaces below its title`() {
+        // Act
+        val page = layOutInvoice(CORRECTED_GIG_INVOICE, FAKE_MEASURER)
+
+        // Assert
+        assertTrue(pageText(page).contains("Berichtigte Rechnung Ersetzt die Rechnung 2026-002 vom 21.09.2026."))
+    }
+
+    /** [REQ-039](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-039) */
+    @Test
+    fun `an empty line separates the line about the replaced invoice from the salutation`() {
+        // Act
+        val page = layOutInvoice(CORRECTED_GIG_INVOICE, FAKE_MEASURER)
+
+        // Assert
+        val note = runOf(page, "Ersetzt die Rechnung 2026-002 vom 21.09.2026.")
+        val salutation = runOf(page, InvoiceTexts.SALUTATION)
+        assertTrue(note.topMm + 2 * note.style.lineHeightMm <= salutation.topMm)
+    }
+
+    /** [REQ-039](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-039) */
+    @Test
+    fun `an invoice that replaces none has the usual title and no line about it`() {
+        // Act
+        val page = layOutInvoice(PAST_MIDNIGHT_GIG_INVOICE, FAKE_MEASURER)
+
+        // Assert
+        assertEquals("Rechnung", runOf(page, InvoiceTexts.TITLE).content)
+        assertFalse(pageText(page).contains("Ersetzt"))
+    }
+
+    /** [REQ-039](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-039) */
+    @Test
+    fun `a corrected invoice with a long item line ends above the footer`() {
+        // Act
+        val page = layOutInvoice(CORRECTED_GIG_INVOICE.copy(itemDescription = LONG_ITEM_DESCRIPTION), FAKE_MEASURER)
+
+        // Assert
+        val signature = runOf(page, INVENTED_PERFORMER.name)
+        assertTrue(signature.topMm + signature.style.lineHeightMm <= FOOTER_RULE_MM)
+    }
 }

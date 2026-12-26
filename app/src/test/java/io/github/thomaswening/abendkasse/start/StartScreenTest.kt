@@ -8,10 +8,12 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import com.github.takahirom.roborazzi.RobolectricDeviceQualifiers
 import com.github.takahirom.roborazzi.captureRoboImage
+import io.github.thomaswening.abendkasse.database.IssuedNumberRow
 import io.github.thomaswening.abendkasse.database.ListedDraft
 import io.github.thomaswening.abendkasse.database.ListedInvoice
 import io.github.thomaswening.abendkasse.invoice.InvoiceNumber
 import io.github.thomaswening.abendkasse.shell.AbendkasseTheme
+import java.time.LocalDate
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -20,7 +22,6 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
-import java.time.LocalDate
 
 /** Three invented invoices, the newest first, as the archive lists them. */
 private val LISTED_INVOICES = listOf(
@@ -34,6 +35,19 @@ private val LISTED_DRAFTS = listOf(
     ListedDraft(id = 3, venueName = "Club Example", eventName = "Winter Night", gigDate = LocalDate.of(2026, 12, 19)),
     ListedDraft(id = 2, venueName = "Bar Muster", eventName = "", gigDate = LocalDate.of(2026, 12, 20)),
     ListedDraft(id = 1, venueName = "", eventName = "Hofkonzert", gigDate = LocalDate.of(2026, 12, 26)),
+)
+
+/** [LISTED_INVOICES] after 2026-001 was corrected under the number 2026-004 ([REQ-039](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-039)). */
+private val LISTED_WITH_REPLACED =
+    listOf(ListedInvoice(InvoiceNumber(2026, 4), LocalDate.of(2026, 10, 14), "Club Example", 23_000)) +
+        LISTED_INVOICES.dropLast(1) + LISTED_INVOICES.last().copy(replacedBy = InvoiceNumber(2026, 4))
+
+private val CORRECTION_DRAFT = ListedDraft(
+    id = 4,
+    venueName = "Bar Example",
+    eventName = "Example Night",
+    gigDate = LocalDate.of(2026, 9, 19),
+    corrected = IssuedNumberRow(2026, 2),
 )
 
 /** Where CI collects the screenshots for the pull request's demo report. */
@@ -271,6 +285,35 @@ class StartScreenTest {
 
         // Act and assert
         composeRule.onRoot().captureRoboImage("$SCREENSHOT_FOLDER/start-screen-dark.png")
+    }
+
+    /** [REQ-039](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-039) */
+    @Test
+    fun `a replaced invoice names the number that replaced it`() {
+        // Act
+        showStartScreen(invoices = LISTED_WITH_REPLACED)
+
+        // Assert
+        composeRule.onNodeWithText("Ersetzt durch 2026-004").assertExists()
+    }
+
+    /** [REQ-039](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-039) */
+    @Test
+    fun `the draft of a correction names the invoice it corrects`() {
+        // Act
+        showStartScreen(drafts = listOf(CORRECTION_DRAFT))
+
+        // Assert
+        composeRule.onNodeWithText("Korrektur von 2026-002 · Example Night").assertExists()
+    }
+
+    @Test
+    fun `screenshot of the start screen with a replaced invoice and a correction draft`() {
+        // Arrange
+        showStartScreen(invoices = LISTED_WITH_REPLACED, drafts = listOf(CORRECTION_DRAFT))
+
+        // Act and assert
+        composeRule.onRoot().captureRoboImage("$SCREENSHOT_FOLDER/start-screen-corrections-light.png")
     }
 
     /** How far below the screen's top edge [text] stands. */

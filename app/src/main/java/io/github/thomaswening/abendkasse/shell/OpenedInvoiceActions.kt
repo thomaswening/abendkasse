@@ -90,7 +90,7 @@ private class ResendingAndSaving(
 ) {
     /** The name the profile's scheme gives the file, with the performer as on the invoice. */
     fun fileNameOf(opened: OpenedInvoice): String = with(opened.stored) {
-        profile.fileNameScheme.fileName(invoice.number, gig, invoice.performer)
+        profile.fileNameScheme.fileName(invoice.number, gig, invoice.performer, isCorrected = invoice.replaces != null)
     }
 
     /** Opens the email with the profile's templates and the address the client has now, or none once it is deleted. */

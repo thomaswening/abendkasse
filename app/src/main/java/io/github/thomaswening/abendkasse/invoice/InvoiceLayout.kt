@@ -93,8 +93,8 @@ internal fun layOutInvoice(invoice: Invoice, measurer: TextMeasurer): List<PageE
     page.drawHeader(invoice.performer)
     page.drawAddressField(invoice)
     page.drawInfoBlock(invoice)
-    page.drawLetterOpening()
-    val tableEndMm = page.drawItemTable(invoice)
+    val tableTopMm = page.drawLetterOpening(invoice)
+    val tableEndMm = page.drawItemTable(invoice, tableTopMm)
     page.drawClosing(invoice, tableEndMm + CLOSING_GAP_MM)
     page.drawFooter(invoice.performer)
     return page.elements
@@ -139,21 +139,33 @@ private class PageBuilder(private val measurer: TextMeasurer) {
         }
     }
 
-    fun drawLetterOpening() {
-        text(InvoiceTexts.TITLE, TEXT_LEFT_MM, TITLE_TOP_MM, TextStyle.TITLE)
+    /**
+     * The title and the salutation. A corrected invoice names the one it replaces between them, which moves the letter down
+     * by that line. Returns where the item table starts, in mm from the top
+     * ([REQ-039](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-039)).
+     */
+    fun drawLetterOpening(invoice: Invoice): Float {
+        val replaced = invoice.replaces
+        val title = if (replaced == null) InvoiceTexts.TITLE else InvoiceTexts.CORRECTED_TITLE
+        text(title, TEXT_LEFT_MM, TITLE_TOP_MM, TextStyle.TITLE)
+        if (replaced != null) {
+            text(InvoiceTexts.replacesNote(replaced), TEXT_LEFT_MM, TITLE_TOP_MM + TextStyle.TITLE.lineHeightMm, TextStyle.BODY)
+        }
+        val noteHeightMm = if (replaced == null) 0f else TextStyle.BODY.lineHeightMm
         val opening = listOf(InvoiceTexts.SALUTATION, "", InvoiceTexts.INTRODUCTION)
-        lines(opening, TEXT_LEFT_MM, SALUTATION_TOP_MM, TextStyle.BODY)
+        lines(opening, TEXT_LEFT_MM, SALUTATION_TOP_MM + noteHeightMm, TextStyle.BODY)
+        return TABLE_TOP_MM + noteHeightMm
     }
 
-    /** Draws the table of the one item and its total, and returns where it ends, in mm from the top. */
-    fun drawItemTable(invoice: Invoice): Float {
+    /** Draws the table of the one item and its total from [topMm] on, and returns where it ends, in mm from the top. */
+    fun drawItemTable(invoice: Invoice, topMm: Float): Float {
         val lineHeightMm = TextStyle.BODY.lineHeightMm
-        text(InvoiceTexts.POSITION_HEADING, TEXT_LEFT_MM, TABLE_TOP_MM, TextStyle.BODY_BOLD)
-        text(InvoiceTexts.DESCRIPTION_HEADING, DESCRIPTION_LEFT_MM, TABLE_TOP_MM, TextStyle.BODY_BOLD)
-        textRight(InvoiceTexts.AMOUNT_HEADING, TEXT_RIGHT_MM, TABLE_TOP_MM, TextStyle.BODY_BOLD)
-        rule(TEXT_LEFT_MM, TEXT_RIGHT_MM, TABLE_TOP_MM + lineHeightMm + RULE_GAP_MM, RULE_POINTS)
+        text(InvoiceTexts.POSITION_HEADING, TEXT_LEFT_MM, topMm, TextStyle.BODY_BOLD)
+        text(InvoiceTexts.DESCRIPTION_HEADING, DESCRIPTION_LEFT_MM, topMm, TextStyle.BODY_BOLD)
+        textRight(InvoiceTexts.AMOUNT_HEADING, TEXT_RIGHT_MM, topMm, TextStyle.BODY_BOLD)
+        rule(TEXT_LEFT_MM, TEXT_RIGHT_MM, topMm + lineHeightMm + RULE_GAP_MM, RULE_POINTS)
 
-        val rowTopMm = TABLE_TOP_MM + lineHeightMm + ROW_GAP_MM
+        val rowTopMm = topMm + lineHeightMm + ROW_GAP_MM
         val description = wrap(invoice.itemDescription, DESCRIPTION_RIGHT_MM - DESCRIPTION_LEFT_MM, TextStyle.BODY)
         text("1", TEXT_LEFT_MM, rowTopMm, TextStyle.BODY)
         val rowEndMm = lines(description, DESCRIPTION_LEFT_MM, rowTopMm, TextStyle.BODY)

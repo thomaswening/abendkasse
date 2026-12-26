@@ -9,6 +9,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -37,17 +39,43 @@ internal fun <Option> RadioChoice(
 ) {
     Column(modifier = modifier.selectableGroup()) {
         options.forEach { option ->
-            val isChosen = option == chosen
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .selectable(selected = isChosen, onClick = { onChoose(option) }, role = Role.RadioButton)
-                    .tappableHeight(),
-            ) {
-                RadioButton(selected = isChosen, onClick = null)
-                Text(text = stringResource(labelOf(option)), modifier = Modifier.padding(start = LABEL_SPACING))
-            }
+            RadioRow(label = stringResource(labelOf(option)), isChosen = option == chosen, onChoose = { onChoose(option) })
+        }
+    }
+}
+
+/** A radio button with its [label]. Rows that exclude each other stand together in a `selectableGroup`. */
+@Composable
+internal fun RadioRow(label: String, isChosen: Boolean, onChoose: () -> Unit) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .fillMaxWidth()
+            .selectable(selected = isChosen, onClick = onChoose, role = Role.RadioButton)
+            .tappableHeight(),
+    ) {
+        RadioButton(selected = isChosen, onClick = null)
+        Text(text = label, modifier = Modifier.padding(start = LABEL_SPACING))
+    }
+}
+
+/** A tick box with its [label] and below it what the tick means now, [detail]; a tap anywhere on the row calls [onToggle]. */
+@Composable
+internal fun CheckboxRow(label: String, detail: String, isChecked: Boolean, onToggle: (Boolean) -> Unit, modifier: Modifier = Modifier) {
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .toggleable(value = isChecked, onValueChange = onToggle, role = Role.Checkbox)
+            .tappableHeight(),
+    ) {
+        Checkbox(checked = isChecked, onCheckedChange = null)
+        Column(modifier = Modifier.padding(start = LABEL_SPACING)) {
+            Text(text = label)
+            Text(
+                text = detail,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
     }
 }

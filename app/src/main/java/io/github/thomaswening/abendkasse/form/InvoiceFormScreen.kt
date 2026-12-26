@@ -51,7 +51,8 @@ private val SCREEN_PADDING = 24.dp
  * change goes to [onChange]. Back leads to part 1, and from there calls [onBack] without a question, because every entry
  * is kept as a draft ([REQ-051](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-051)).
  * [onEditClient] opens the editor of the stored client ([REQ-011](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-011)).
- * [title] names the screen; [onDelete] deletes the draft, or is null while there is none
+ * [title] names the screen, unless it is a correction, which names its invoice
+ * ([REQ-039](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-039)); [onDelete] deletes the draft, or is null while there is none
  * ([REQ-052](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-052)). The button of part 2 calls
  * [onGenerate] with the form once it passes its checks and the performer has confirmed its notes
  * ([REQ-016](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-016)). [today] decides which gig date lies
@@ -139,7 +140,7 @@ internal fun InvoiceFormScreen(
     }
     Scaffold(
         modifier = modifier.imePadding(),
-        topBar = { FormBar(if (state.part == FormPart.NEW_VENUE) detailsTitle(state.venue) else title, goBack, onDelete) },
+        topBar = { FormBar(titleOf(state, usualTitle = title), goBack, onDelete) },
         snackbarHost = { SnackbarHost(snackbarHostState) },
     ) { contentPadding ->
         // Each part starts at its top, wherever the one before was scrolled to.
@@ -174,6 +175,16 @@ internal fun InvoiceFormScreen(
     }
 }
 
+@Composable
+private fun titleOf(state: InvoiceFormState, @StringRes usualTitle: Int): String {
+    val correction = state.correction
+    return when {
+        state.part == FormPart.NEW_VENUE -> stringResource(detailsTitle(state.venue))
+        correction != null -> stringResource(R.string.form_title_correction, correction.corrected.number.toString())
+        else -> stringResource(usualTitle)
+    }
+}
+
 @StringRes
 private fun detailsTitle(venue: VenueChoice): Int =
     if (venue is VenueChoice.New) R.string.form_new_venue_title else R.string.form_new_client_title
@@ -191,9 +202,9 @@ private fun PartHeading(@StringRes text: Int) {
 /** Android's usual top bar: the back arrow, the [title] and, while there is a draft, the bin that deletes it. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun FormBar(@StringRes title: Int, onBack: () -> Unit, onDelete: (() -> Unit)?) {
+private fun FormBar(title: String, onBack: () -> Unit, onDelete: (() -> Unit)?) {
     TopAppBar(
-        title = { Text(stringResource(title)) },
+        title = { Text(title) },
         navigationIcon = {
             IconButton(onClick = onBack) {
                 Icon(

@@ -36,6 +36,10 @@ internal class FieldContext(
     val number: String
         get() = state.number(issuedNumbers)
 
+    /** The next free number for the invoice date's year. */
+    val nextNumber: String
+        get() = issuedNumbers.next(state.invoiceDate).toString()
+
     /** Scrolls [field] into view, with the message below it. */
     suspend fun bringIntoView(field: FormField) {
         requesters.of(field).bringIntoView()
@@ -52,7 +56,7 @@ internal class FieldContext(
     @Composable
     fun messageFor(field: FormField): String? {
         val problem = problems[field] ?: return null
-        val proposal = issuedNumbers.next(state.invoiceDate).toString()
+        val proposal = nextNumber
         return when (problem) {
             FormProblem.MISSING -> missingMessage(field, proposal)
             FormProblem.SEVERAL_HAVE_THE_NAME -> stringResource(R.string.form_several_venues_have_the_name)

@@ -6,6 +6,7 @@ import io.github.thomaswening.abendkasse.database.DraftContent
 import io.github.thomaswening.abendkasse.database.DraftFeeColumns
 import io.github.thomaswening.abendkasse.database.FormPart
 import io.github.thomaswening.abendkasse.database.KnownVenue
+import io.github.thomaswening.abendkasse.database.StoredInvoice
 import io.github.thomaswening.abendkasse.database.feeOf
 import io.github.thomaswening.abendkasse.database.isSameNameAs
 import io.github.thomaswening.abendkasse.invoice.Fee
@@ -45,6 +46,7 @@ internal fun InvoiceFormState.toDraftContent(): DraftContent {
         prefilledStart = prefilled.start,
         prefilledEnd = prefilled.end,
         prefilledClientId = prefilled.clientId,
+        correction = correction?.columns(),
     )
 }
 
@@ -53,9 +55,15 @@ internal fun InvoiceFormState.toDraftContent(): DraftContent {
  * ([REQ-053](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-053)).
  * A venue or client in [remembered] shows its present details; one deleted meanwhile, the last details the draft kept.
  * The client and the fee stay the ones chosen in the draft, whatever was invoiced meanwhile. An invoice date the
- * performer never changed is [today]. The form opens at the part where it was left ([REQ-052](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-052)).
+ * performer never changed is [today]. [corrected] is the invoice the draft corrects, or null for a new one
+ * ([REQ-039](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-039)). The form opens at the part where it was left ([REQ-052](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-052)).
  */
-internal fun DraftContent.toForm(template: ItemLineTemplate, remembered: Remembered, today: LocalDate): InvoiceFormState {
+internal fun DraftContent.toForm(
+    template: ItemLineTemplate,
+    remembered: Remembered,
+    today: LocalDate,
+    corrected: StoredInvoice? = null,
+): InvoiceFormState {
     val venue = venueChoice(remembered)
     val client = clientChoice(remembered)
     return InvoiceFormState(
@@ -76,10 +84,11 @@ internal fun DraftContent.toForm(template: ItemLineTemplate, remembered: Remembe
         part = if (part == FormPart.NEW_VENUE && venue is VenueChoice.Known && client is ClientChoice.Known) FormPart.GIG else part,
         confirmedNotes = confirmedNotes.toSet(),
         prefilled = PrefilledFromVenue(prefilledEventName, prefilledStart, prefilledEnd, prefilledClientId),
+        correction = corrected?.let { invoice -> correction?.toCorrection(invoice, template, remembered, today) },
     )
 }
 
-private fun FeeInput.columns(): DraftFeeColumns {
+internal fun FeeInput.columns(): DraftFeeColumns {
     val source = suggestion?.source
     return DraftFeeColumns(
         kind = when (kind) {

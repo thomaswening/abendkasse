@@ -4,6 +4,7 @@ import io.github.thomaswening.abendkasse.database.AddressColumns
 import io.github.thomaswening.abendkasse.database.AmountColumns
 import io.github.thomaswening.abendkasse.database.ClientColumns
 import io.github.thomaswening.abendkasse.database.ClientRow
+import io.github.thomaswening.abendkasse.database.CorrectionColumns
 import io.github.thomaswening.abendkasse.database.DraftContent
 import io.github.thomaswening.abendkasse.database.DraftFeeColumns
 import io.github.thomaswening.abendkasse.database.DraftRow
@@ -14,6 +15,7 @@ import io.github.thomaswening.abendkasse.database.GigColumns
 import io.github.thomaswening.abendkasse.database.InvoiceRow
 import io.github.thomaswening.abendkasse.database.IssuedNumberRow
 import io.github.thomaswening.abendkasse.database.PerformerColumns
+import io.github.thomaswening.abendkasse.database.ReplacedInvoiceColumns
 import io.github.thomaswening.abendkasse.database.VenueRow
 import io.github.thomaswening.abendkasse.invoice.AccountHolderLabel
 import io.github.thomaswening.abendkasse.invoice.InvoiceNumber
@@ -38,8 +40,9 @@ internal const val EXPORT_FORMAT = "abendkasse-export"
  * version 3 the part of the form each draft was left in and its confirmed notes, version 4 the client's email address
  * and the pre-filled values of each draft, version 5 whether that address was entered for this invoice alone.
  * Version 6 no longer has that. Version 7 names the client of each invoice, no longer the client and the rate of each venue.
+ * Version 8 adds the corrections ([REQ-039](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-039)).
  */
-internal const val EXPORT_VERSION = 7
+internal const val EXPORT_VERSION = 8
 
 /** The first version whose invoices name their client. In an older one, each venue does. */
 private const val FIRST_VERSION_WITH_LINKED_CLIENTS = 7
@@ -93,7 +96,10 @@ internal data class ExportedVenue(
     @EncodeDefault(EncodeDefault.Mode.NEVER) val hourlyRateCents: Long? = null,
 )
 
-/** An issued invoice's data, without its PDF. A file before version 7 has no [clientId] ([REQ-025](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-025)). */
+/**
+ * An issued invoice's data, without its PDF ([REQ-025](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-025)).
+ * A file before version 7 has no [clientId], one before version 8 neither [replaces] nor [replacedBy].
+ */
 @Serializable
 internal data class ExportedInvoice(
     val number: String,
@@ -107,7 +113,12 @@ internal data class ExportedInvoice(
     val itemDescription: String,
     val amounts: ExportedAmounts,
     val clientId: Long? = null,
+    val replaces: ExportedReplacedInvoice? = null,
+    val replacedBy: String? = null,
 )
+
+@Serializable
+internal data class ExportedReplacedInvoice(val number: String, val invoiceDate: String)
 
 @Serializable
 internal data class ExportedPerformer(
@@ -150,7 +161,7 @@ internal data class ExportedAmounts(val taxCase: TaxCase, val netCents: Long, va
  * ([REQ-025](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-025)).
  * What the performer has not entered or not changed yet is empty or null, as in [DraftContent]. A file of version 2
  * has no [part] and no [confirmedNotes], one of version 3 no [clientEmail] and nothing pre-filled but a venue's rate.
- * One before version 7 has no [prefilledClientId]. Only one of version 5 has [isOwnRecipient] and [isKeepingRecipient], which are read and never written.
+ * One before version 7 has no [prefilledClientId], one before version 8 no [correction]. Only one of version 5 has [isOwnRecipient] and [isKeepingRecipient], which are read and never written.
  */
 @OptIn(ExperimentalSerializationApi::class)
 @Serializable
@@ -178,9 +189,14 @@ internal data class ExportedDraft(
     val prefilledStart: String? = null,
     val prefilledEnd: String? = null,
     val prefilledClientId: Long? = null,
+    val correction: ExportedCorrection? = null,
     @EncodeDefault(EncodeDefault.Mode.NEVER) val isOwnRecipient: Boolean = false,
     @EncodeDefault(EncodeDefault.Mode.NEVER) val isKeepingRecipient: Boolean = false,
 )
+
+/** The invoice [number] a draft corrects, and what the performer chose for it ([REQ-039](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-039)). */
+@Serializable
+internal data class ExportedCorrection(val number: String, val keepsNumber: Boolean, val isAlreadySent: Boolean)
 
 /**
  * The fee of a draft, its amounts as typed. Only a file before version 7 has [isKeepingRate], which is read and never
@@ -248,6 +264,10 @@ internal fun InvoiceRow.exported() = ExportedInvoice(
     itemDescription = itemDescription,
     amounts = with(amounts) { ExportedAmounts(taxCase, netCents, vatRatePercent, vatCents) },
     clientId = clientId,
+    replaces = replaces?.let { replaced ->
+        ExportedReplacedInvoice(InvoiceNumber(replaced.year, replaced.sequence).toString(), replaced.invoiceDate.toString())
+    },
+    replacedBy = replacedBy?.exported(),
 )
 
 /**
@@ -274,6 +294,11 @@ internal fun ExportedInvoice.toRow(file: ExportFile): InvoiceRow {
         fee = FeeColumns(fee.kind, fee.cents),
         itemDescription = itemDescription,
         amounts = with(amounts) { AmountColumns(taxCase, netCents, vatRatePercent, vatCents) },
+        replaces = replaces?.let { replaced ->
+            val replacedNumber = issuedNumberRowOf(replaced.number)
+            ReplacedInvoiceColumns(replacedNumber.year, replacedNumber.sequence, dateOf(replaced.invoiceDate))
+        },
+        replacedBy = replacedBy?.let(::issuedNumberRowOf),
     )
 }
 
@@ -326,6 +351,13 @@ internal fun DraftRow.exported() = with(content) {
         prefilledStart = prefilledStart?.toString(),
         prefilledEnd = prefilledEnd?.toString(),
         prefilledClientId = prefilledClientId,
+        correction = correction?.let { corrected ->
+            ExportedCorrection(
+                number = InvoiceNumber(corrected.year, corrected.sequence).toString(),
+                keepsNumber = corrected.keepsNumber,
+                isAlreadySent = corrected.isAlreadySent,
+            )
+        },
     )
 }
 
@@ -333,7 +365,8 @@ internal fun DraftRow.exported() = with(content) {
  * The draft as a row of the version now. One with a recipient of its own goes to the address its client has in [file].
  * In one before version 7, the form filled in the client of a known venue
  * ([REQ-023](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-023)).
- * Throws [IllegalArgumentException] if a date, a time or the moment of the last edit is not ISO text.
+ * Throws [IllegalArgumentException] if a date, a time or the moment of the last edit is not ISO text, or if [file] lacks the
+ * invoice the draft corrects.
  */
 internal fun ExportedDraft.toRow(file: ExportFile) = DraftRow(
     editedAtMillis = momentOf(editedAt).toEpochMilli(),
@@ -373,6 +406,11 @@ internal fun ExportedDraft.toRow(file: ExportFile) = DraftRow(
         prefilledEnd = prefilledEnd?.let(::timeOf),
         prefilledClientId =
             if (file.version < FIRST_VERSION_WITH_LINKED_CLIENTS) clientId.takeIf { venueId != null } else prefilledClientId,
+        correction = correction?.let { corrected ->
+            require(file.invoices.any { invoice -> invoice.number == corrected.number }) { "The file has no invoice ${corrected.number}." }
+            val number = issuedNumberRowOf(corrected.number)
+            CorrectionColumns(number.year, number.sequence, corrected.keepsNumber, corrected.isAlreadySent)
+        },
     ),
 )
 

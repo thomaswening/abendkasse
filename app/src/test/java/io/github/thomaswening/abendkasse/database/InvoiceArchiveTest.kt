@@ -1,10 +1,14 @@
 package io.github.thomaswening.abendkasse.database
 
+import io.github.thomaswening.abendkasse.invoice.CORRECTED_GIG_INVOICE
+import io.github.thomaswening.abendkasse.invoice.Fee
 import io.github.thomaswening.abendkasse.invoice.INVENTED_CLIENT
 import io.github.thomaswening.abendkasse.invoice.INVENTED_PERFORMER
 import io.github.thomaswening.abendkasse.invoice.InvoiceNumber
+import io.github.thomaswening.abendkasse.invoice.InvoiceReference
 import io.github.thomaswening.abendkasse.invoice.PAST_MIDNIGHT_GIG
 import io.github.thomaswening.abendkasse.invoice.PostalAddress
+import java.time.LocalDate
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -12,7 +16,6 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
-import java.time.LocalDate
 
 /** The invented performer after moving house and taking a stage name, as a later profile holds them. */
 private val MOVED_PERFORMER = INVENTED_PERFORMER.copy(
@@ -428,6 +431,143 @@ class InvoiceArchiveTest {
     }
 
     private suspend fun storedVenue(): Long = database.venues().insert(VenueRow(name = "Club Example", city = "Hamburg"))
+
+    /** [REQ-039](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-039) */
+    @Test
+    fun `a correction under the same number takes the place of the invoice`() = runTest {
+        // Arrange
+        archive.issue(STORED_FLAT_INVOICE)
+
+        // Act
+        val result = archive.issue(CORRECTION)
+
+        // Assert
+        assertEquals(IssueResult.Issued, result)
+        assertEquals(listOf("2026-002" to 23_000L), archive.listed().map { listed -> listed.number.toString() to listed.totalCents })
+        assertEquals(CORRECTED_GIG_INVOICE, archive.invoice(InvoiceNumber(2026, 2))?.invoice)
+    }
+
+    /** [REQ-039](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-039) */
+    @Test
+    fun `a correction under the same number uses up no number`() = runTest {
+        // Arrange
+        archive.issue(STORED_FLAT_INVOICE)
+
+        // Act
+        archive.issue(CORRECTION)
+
+        // Assert
+        assertEquals("2026-003", archive.nextNumber(LocalDate.of(2026, 10, 5)).toString())
+    }
+
+    /** [REQ-039](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-039) */
+    @Test
+    fun `a correction in the new year may keep the number of the old one`() = runTest {
+        // Arrange
+        archive.issue(STORED_FLAT_INVOICE)
+        val january = CORRECTION.copy(invoice = CORRECTED_GIG_INVOICE.copy(invoiceDate = LocalDate.of(2027, 1, 5)))
+
+        // Act
+        val result = archive.issue(january)
+
+        // Assert
+        assertEquals(IssueResult.Issued, result)
+    }
+
+    /** [REQ-039](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-039) */
+    @Test
+    fun `a correction changes no other invoice`() = runTest {
+        // Arrange
+        archive.issue(STORED_FLAT_INVOICE)
+        archive.issue(STORED_HOURLY_INVOICE)
+        val other = archive.invoice(InvoiceNumber(2026, 3))
+
+        // Act
+        archive.issue(CORRECTION)
+
+        // Assert
+        assertEquals(other, archive.invoice(InvoiceNumber(2026, 3)))
+    }
+
+    /** [REQ-039](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-039) */
+    @Test
+    fun `a correction under a new number leaves the old invoice as it was`() = runTest {
+        // Arrange
+        archive.issue(STORED_FLAT_INVOICE)
+
+        // Act
+        archive.issue(CORRECTION_UNDER_NEW_NUMBER)
+
+        // Assert
+        assertEquals(STORED_FLAT_INVOICE, archive.invoice(InvoiceNumber(2026, 2)))
+    }
+
+    /** [REQ-039](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-039) */
+    @Test
+    fun `the list names the number that replaced an invoice`() = runTest {
+        // Arrange
+        archive.issue(STORED_FLAT_INVOICE)
+
+        // Act
+        archive.issue(CORRECTION_UNDER_NEW_NUMBER)
+
+        // Assert
+        assertEquals(listOf(null, InvoiceNumber(2026, 3)), archive.listed().map { listed -> listed.replacedBy })
+    }
+
+    /** [REQ-039](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-039) */
+    @Test
+    fun `a replaced invoice names its replacement with the date it has now`() = runTest {
+        // Arrange
+        archive.issue(STORED_FLAT_INVOICE)
+        archive.issue(CORRECTION_UNDER_NEW_NUMBER)
+
+        // Act
+        val replacement = archive.replacementOf(InvoiceNumber(2026, 2))
+
+        // Assert
+        assertEquals(InvoiceReference(InvoiceNumber(2026, 3), LocalDate.of(2026, 10, 5)), replacement)
+    }
+
+    /** [REQ-039](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-039) */
+    @Test
+    fun `a replaced invoice stays marked when it is corrected itself`() = runTest {
+        // Arrange
+        archive.issue(STORED_FLAT_INVOICE)
+        archive.issue(CORRECTION_UNDER_NEW_NUMBER)
+
+        // Act
+        archive.issue(CORRECTION)
+
+        // Assert
+        assertEquals(InvoiceNumber(2026, 3), archive.replacementOf(InvoiceNumber(2026, 2))?.number)
+    }
+
+    /** [REQ-039](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-039) */
+    @Test
+    fun `a correction of an invoice that is gone stores nothing`() = runTest {
+        // Act
+        val result = archive.issue(CORRECTION)
+
+        // Assert
+        assertEquals(IssueResult.NothingToCorrect, result)
+        assertEquals(emptyList<VenueRow>(), database.venues().all())
+    }
+
+    /** [REQ-039](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-039) */
+    @Test
+    fun `a correction under the same number deletes its draft`() = runTest {
+        // Arrange
+        archive.issue(STORED_FLAT_INVOICE)
+        val drafts = Drafts(database)
+        val draftId = drafts.keep(null, draftOf("Example Night"))
+
+        // Act
+        archive.issue(CORRECTION.copy(draftId = draftId))
+
+        // Assert
+        assertNull(drafts.content(draftId))
+    }
 }
 
 /** [STORED_FLAT_INVOICE] as the form hands it over, for a new venue and a new client. */
@@ -438,3 +578,14 @@ private val TO_ISSUE = InvoiceToIssue(
     venue = VenueOfInvoice.New("Club Example", "Hamburg"),
     client = ClientOfInvoice.New(INVENTED_CLIENT),
 )
+
+/** The correction of [STORED_FLAT_INVOICE] under its own number, 2026-002 ([REQ-039](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-039)). */
+private val CORRECTION = TO_ISSUE.copy(
+    invoice = CORRECTED_GIG_INVOICE,
+    gig = STORED_FLAT_INVOICE.gig,
+    fee = Fee.Flat(cents = 23_000),
+    corrected = InvoiceNumber(2026, 2),
+)
+
+/** [CORRECTION] under the next number, 2026-003. */
+private val CORRECTION_UNDER_NEW_NUMBER = CORRECTION.copy(invoice = CORRECTED_GIG_INVOICE.copy(number = "2026-003"))
