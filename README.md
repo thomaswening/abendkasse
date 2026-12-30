@@ -15,12 +15,30 @@ You review and send.
 It is a free Android app, for Android 10 and later.
 No app store, no account, no server: abendkasse has no permission to use the internet, so your data stays on your phone until you send or save an invoice.
 
+## Is it for you?
+
+abendkasse works for you if all of these are true:
+
+- You are self-employed **in Germany** and get paid for gigs as a DJ.
+- You charge no VAT because you use the [small-business rule](docs/glossary.md#small-business-rule) (*Kleinunternehmer*, §19 [UStG](docs/glossary.md#ustg)).
+- Your [client](docs/glossary.md#client) has an address in Germany.
+
+It cannot be used for:
+
+| Not possible | Why |
+|---|---|
+| invoices with VAT | the invoice always says that you charge none |
+| DJs or clients in Austria, Switzerland or any other country | other countries have their own rules for invoices; abendkasse knows only the German ones and accepts only German postal codes |
+| travel or hotel costs as a line of their own | an invoice has one item, the gig |
+| e-invoices (XRechnung, ZUGFeRD) | the invoice is a PDF |
+| invoices in English or another language | the invoice and the app are in German |
+
 ## Status
 
 The [first release](docs/glossary.md#first-release), [0.1.0](https://github.com/thomaswening/abendkasse/releases/tag/v0.1.0), is out since 30 December 2026.
 abendkasse takes the [performer](docs/glossary.md#performer)'s details once, keeps an unfinished invoice as a [draft](docs/requirements.md#invoice-draft), turns a gig into an invoice PDF, saves it where you choose and opens your email with it attached.
 Earlier invoices can be opened, sent, saved again and corrected.
-It serves one German performer under the [small-business rule](docs/glossary.md#small-business-rule) (§19 UStG): its author, a DJ.
+It was built for its author, a DJ who uses it for real invoices.
 Sending by WhatsApp comes next ([where the project stands](docs/roadmap.md#where-the-project-stands)).
 
 To install it, download the signed [APK](docs/glossary.md#apk) from the [releases page](https://github.com/thomaswening/abendkasse/releases/latest).
