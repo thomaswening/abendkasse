@@ -33,8 +33,20 @@ It will be published as a signed [APK](docs/glossary.md#apk) on the GitHub relea
 
 This project is worked in client mode: its author decides the requirements and checks the behaviour, Claude writes the code. <!-- glossary-ignore: client -->
 
+## Your data
+
+abendkasse keeps your data only on your phone.
+It has no permission to use the internet and collects nothing.
+If your phone's backup is on, Android copies the data, without the PDFs, to your Google account.
+
+## Your invoices
+
 abendkasse is not tax advice.
 You are responsible for the correctness of your invoices.
+
+You must keep invoices for eight years (§14b [UStG](docs/glossary.md#ustg)).
+Your archive is the PDFs you save, for example in Google Drive.
+abendkasse's own copy is not an archive: it is lost when you uninstall the app or delete its data.
 
 ## Licence
 
