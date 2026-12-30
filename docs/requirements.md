@@ -1,5 +1,5 @@
 # abendkasse: Verifiable Product Requirements
-Version: 0.41 draft | 30 December 2026
+Version: 0.42 draft | 30 December 2026
 
 **Status:**
 
@@ -661,7 +661,9 @@ The PDF SHALL stay the invoice that is sent and archived.
   The performer exports the `.docx`, edits it in Word on the computer and exports a new PDF there.
 - **Rationale:** this is the workaround for working on a computer, in place of a desktop app ([REQ-044](#req-044)).
   Making it only on demand keeps fewer copies that can drift from the PDF.
-- **Decided:** Thomas, 11 November 2026 (an editable export); 17 December 2026 (SHOULD for the first release, on demand, a close rather than identical layout; [ADR-0002](adr/0002-native-android-app-structure-and-build.md)).
+- **Decided:** Thomas, 11 November 2026 (an editable export); 17 December 2026 (SHOULD for the first release, on demand, a close rather than identical layout; [ADR-0002](adr/0002-native-android-app-structure-and-build.md)); 30 December 2026 (after v0.1.0: Thomas wants to write real invoices with the first release sooner).
+- **Exception:** v0.1.0 comes without it.
+  Until a later release adds it, a detail that the item line cannot hold cannot be changed on a computer.
 - **Note:** an edited copy can drift from abendkasse's own copy under the same number.
   abendkasse does not know about edits made in Word.
 
@@ -713,7 +715,8 @@ It SHALL say that abendkasse's own copy is not an archive.
 abendkasse SHALL list the invoices it generated, newest first, with number, date, venue and fee.
 Invoice drafts SHALL be listed apart from them ([REQ-052](#req-052)).
 WHEN the performer taps an invoice in the list, THEN abendkasse SHALL open its PDF from abendkasse's own copy ([REQ-019](#req-019)).
-From there, the performer SHALL be able to send the invoice again, save it again and export it as a Word document ([REQ-043](#req-043)).
+From there, the performer SHALL be able to send the invoice again and save it again.
+Once the Word export is built, it SHALL start from there too ([REQ-043](#req-043)).
 Every invoice SHALL also be correctable from there ([REQ-039](#req-039)).
 An invoice replaced by one with another number SHALL stay in the list and SHALL name that number: "Ersetzt durch 2026-017".
 WHEN it is opened, THEN a line above the page SHALL name the number and the date of the invoice that replaced it.
@@ -866,8 +869,8 @@ Distribution SHALL cost nothing.
 
 - **Rationale:** Thomas installs and updates by tapping the APK on the release page.
   No app store account is needed.
-  [Skip the Fluff](https://github.com/thomaswening/skip-the-fluff), Thomas's other Android app, already releases this way.
-- **Decided:** Thomas, 17 December 2026 (as in Skip the Fluff; replaces hosting on GitHub Pages).
+- **Decided:** Thomas, 17 December 2026 (as decided for [Skip the Fluff](https://github.com/thomaswening/skip-the-fluff), Thomas's other Android app; replaces hosting on GitHub Pages).
+  How the key is kept and what starts a release is in [ADR-0003](adr/0003-signed-releases-from-a-tag.md).
 
 <a id="req-029"></a>**REQ-029 — Platform differences behind one interface, withdrawn (SHALL).**
 Withdrawn by Thomas on 17 December 2026: with one platform, there are no platform differences to hide.
@@ -1057,3 +1060,4 @@ Git has every earlier wording.
 | 0.39 | 30 Dec 2026 | Trying slice 4.3 | A correction says that a version already sent must be kept for eight years. A replaced invoice cannot be corrected again and leads to the newest one ([REQ-039](#req-039)). |
 | 0.40 | 30 Dec 2026 | Trying slice 4.3 | Messages never pile up: a new one replaces the one shown, and several deletions of a kind share one "Rückgängig" ([REQ-042](#req-042), [REQ-052](#req-052)). |
 | 0.41 | 30 Dec 2026 | Trying slice 4.3 | A correction that would change nothing on the invoice is refused ([REQ-039](#req-039)). |
+| 0.42 | 30 Dec 2026 | Before the first release | The Word export comes after v0.1.0 ([REQ-043](#req-043)). How a release is signed and started is in [ADR-0003](adr/0003-signed-releases-from-a-tag.md); corrected: Skip the Fluff has decided on such releases but not built them yet ([REQ-028](#req-028)). |
