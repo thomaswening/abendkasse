@@ -664,7 +664,7 @@ It is a copy from Thomas's claude-config, whose `skills/project-docs/references/
 
 ### Weekly external-link check
 
-Every Monday at 06:00 UTC, `docs-weekly.yml` runs `tools/check_docs.py --main` on `main`.
+Every Monday at 12:00 UTC, `docs-weekly.yml` runs `tools/check_docs.py --main` on `main`.
 Then [lychee](https://github.com/lycheeverse/lychee) follows every external link in `README.md` and `docs/`.
 A failure blocks nothing.
 It opens the issue "Weekly docs check failed", or comments on the one still open.
@@ -680,5 +680,11 @@ Those are excluded by pattern in `lychee.toml`, each with the reason and the dat
 | a page that answers 404, or a host that stays unreachable | reported | the link is broken |
 | `https://github.com/…` | accepted | the workflow passes a token, so GitHub's limit for anonymous requests does not apply |
 | a host that times out or answers 5xx once | reported that week | a lasting breakage must still be found |
+| a page that refuses GitHub's servers every week but opens in a browser | excluded | the refusal says nothing about the link |
 
-No site is excluded yet.
+One page is excluded: the finance ministry's VAT handbook on §14 [UStG](glossary.md#ustg), which answers GitHub with 503.
+Open it by hand when the requirement that cites it changes ([REQ-012](requirements.md#req-012)).
+
+The run used to start at 06:00 UTC.
+On 21 and 28 December 2026, eight pages of gesetze-im-internet.de timed out at that hour, but answered in the evening of 30 December.
+If the pages time out at noon too, the hour was not the cause.

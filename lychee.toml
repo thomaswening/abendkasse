@@ -7,12 +7,15 @@
 timeout = 60
 max_retries = 3
 
-# Sites that answer every automated request with 403 Forbidden, although the page is there in a
+# Pages that refuse every automated request, with 403 Forbidden or 503, although the page is there in a
 # browser. Add one pattern per site, with a comment giving the reason and the date it was checked
-# by hand. Only for a 403 that comes back every week: a one-off timeout or 5xx is not a reason.
+# by hand. Only for a refusal that comes back every week: a one-off timeout or 5xx is not a reason.
 # Tante's lychee.toml is the example, such as:
 #   # DOIs of APS (10.1103): doi.org redirects to the publisher, whose bot protection refuses
 #   # the request. Checked by hand on 9 November 2026.
 #   '^https://doi\.org/10\.1103/',
 exclude = [
+  # One page of the finance ministry's VAT handbook answers GitHub's servers with 503, on 21, 28 and
+  # 30 December 2026. It opened from Thomas's computer on 30 December 2026.
+  '^https://usth\.bundesfinanzministerium\.de/usth/2023/A-Umsatzsteuergesetz/IV-Steuer-und-Vorsteuer/Paragraf-14/ae-14-5\.html$',
 ]
