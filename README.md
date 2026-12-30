@@ -76,8 +76,8 @@ Claude writes the Kotlin code within them.
 
 - **Requirements first.** What the app does is [written down](docs/requirements.md) before it is built, with an example and a reason.
 - **Decisions on record.** Each important technical choice has a [record](docs/adr/README.md) of why it was made and what was rejected.
-- **Checked on every change.** Automated tests cover the requirements. The build fails if the app asks for access to the internet.
-- **Tried on a phone.** The author tests how a new feature behaves before it becomes part of the app.
+- **Checked on every change.** Automated tests run on every change. The build fails if the app asks for access to the internet.
+- **Tried on a phone.** The author tries new features on a phone, following written steps with the expected results.
 
 ## Licence
 
