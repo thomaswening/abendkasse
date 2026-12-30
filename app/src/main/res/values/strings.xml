@@ -121,6 +121,9 @@
     <string name="settings_data_intro">Die Exportdatei enthält dein Profil mit Bankverbindung, deine Kundschaft, die Veranstaltungsorte, die Daten deiner Rechnungen und deine Entwürfe, aber keine PDFs. Bewahre sie sicher auf.</string>
     <string name="settings_export">Daten exportieren</string>
     <string name="settings_delete_all">Alle Daten löschen</string>
+    <!-- Approved by Thomas, 30 December 2026 (REQ-032). -->
+    <string name="settings_about_heading">Über abendkasse</string>
+    <string name="settings_about_no_tax_advice">abendkasse ist keine Steuerberatung. Du bist selbst dafür verantwortlich, dass deine Rechnungen stimmen.</string>
     <string name="settings_email_subject">Betreff</string>
     <string name="settings_email_body">Text</string>
     <string name="settings_file_name_heading">Dateiname</string>

@@ -88,7 +88,7 @@ internal class DataActions(
 
 /**
  * The settings: a way into the profile's details and to the stored venues and clients, the switches, the item line's template, the email templates,
- * the file-name scheme and the stored data. The [draft] is checked while the performer types; "Speichern" calls
+ * the file-name scheme, the stored data and the note that abendkasse is no tax advice. The [draft] is checked while the performer types; "Speichern" calls
  * [onSave] only when it has no problems. Leaving by the back arrow or Android's back calls [onBack], after asking
  * first when [hasUnsavedChanges]. Every change goes to [onChange]. [performer] gives the example file name its
  * stage name. [dataActions] export, import and delete the stored data; their messages appear in [snackbarHostState].
@@ -181,6 +181,8 @@ internal fun SettingsScreen(
             FileNameSection(draft, performer, problems[SettingsField.FILE_NAME_PATTERN], onChange)
             SectionDivider()
             DataSection(dataActions, onDeleteAll = { isAskingToDeleteAll = true })
+            SectionDivider()
+            AboutSection()
         }
     }
 }
@@ -287,6 +289,13 @@ private fun DataSection(actions: DataActions, onDeleteAll: () -> Unit) {
         onClick = onDeleteAll,
         colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
     ) { Text(stringResource(R.string.settings_delete_all)) }
+}
+
+/** What abendkasse is not: tax advice ([REQ-032](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-032)). */
+@Composable
+private fun AboutSection() {
+    SectionHeading(R.string.settings_about_heading)
+    Text(text = stringResource(R.string.settings_about_no_tax_advice), style = MaterialTheme.typography.bodyMedium)
     Spacer(modifier = Modifier.padding(ITEM_SPACING))
 }
 

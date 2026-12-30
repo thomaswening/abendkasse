@@ -31,10 +31,10 @@ import org.robolectric.annotation.GraphicsMode
 private const val SCREENSHOT_FOLDER = "build/outputs/roborazzi"
 
 /** A tall phone, so that one screenshot shows the whole settings page. */
-private const val TALL_SCREEN = "w411dp-h2080dp"
+private const val TALL_SCREEN = "w411dp-h2280dp"
 
 /** Taller still, because large text wraps the labels. */
-private const val LARGE_TEXT_SCREEN = "w411dp-h2880dp"
+private const val LARGE_TEXT_SCREEN = "w411dp-h3160dp"
 private const val LARGE_FONT_SCALE = 1.5f
 
 /** What the delete question says happens to the counter (REQ-042). */
@@ -44,6 +44,10 @@ private const val COUNTER_CONSEQUENCE =
 /** The delete question's hint at setting the counter by hand (REQ-042, REQ-038). */
 private const val OWN_NUMBER_HINT =
     "Trag auf der nächsten Rechnung die richtige Nummer ein, dann zählt abendkasse von dort weiter."
+
+/** The note on tax advice and responsibility, as Thomas approved it (REQ-032). */
+private const val NO_TAX_ADVICE =
+    "abendkasse ist keine Steuerberatung. Du bist selbst dafür verantwortlich, dass deine Rechnungen stimmen."
 
 private val DEFAULT_DRAFT = SettingsDraft.of(INVENTED_PROFILE)
 private val OWN_PATTERN_WITHOUT_NUMBER = DEFAULT_DRAFT.copy(fileNameChoice = FileNameChoice.OWN, fileNamePattern = "{Datum}_{Veranstaltungsort}")
@@ -211,6 +215,16 @@ class SettingsScreenTest {
 
         // Act and assert: the dialog is a window of its own, so the whole screen is captured.
         captureScreenRoboImage("$SCREENSHOT_FOLDER/settings-discard-question.png")
+    }
+
+    /** [REQ-032](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-032) */
+    @Test
+    fun `the settings say that abendkasse is no tax advice and who is responsible`() {
+        // Act
+        showSettings(DEFAULT_DRAFT)
+
+        // Assert
+        composeRule.onNodeWithText(NO_TAX_ADVICE).performScrollTo().assertExists()
     }
 
     /** [REQ-025](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-025) */
