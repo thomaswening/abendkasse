@@ -1,10 +1,10 @@
 # abendkasse: Verifiable Product Requirements
-Version: 0.42 draft | 30 December 2026
+Version: 0.43 draft | 30 December 2026
 
 **Status:**
 
-- The requirements of the [first release](glossary.md#first-release) are complete and it is being built: a native Android app for one [performer](glossary.md#performer), Thomas, under the [small-business rule](glossary.md#small-business-rule) of §19 [UStG](glossary.md#ustg).
-  What is built so far is in the [roadmap](roadmap.md#where-the-project-stands).
+- The requirements of the [first release](glossary.md#first-release) are complete and built in v0.1.0: a native Android app for one [performer](glossary.md#performer), Thomas, under the [small-business rule](glossary.md#small-business-rule) of §19 [UStG](glossary.md#ustg).
+  What comes next is in the [roadmap](roadmap.md#where-the-project-stands).
 - The passes of 22 December 2026 add [invoice drafts](glossary.md#invoice-draft) ([REQ-051](#req-051) to [REQ-053](#req-053)), prepared invoices ([REQ-050](#req-050)), the form in two parts ([REQ-014](#req-014)) and one question about all notes ([REQ-016](#req-016)).
   They also settle that nobody owns the [client](glossary.md#client) or the fee of a gig: abendkasse looks up what the last invoice had ([REQ-011](#req-011), [REQ-015](#req-015)).
 - The pass of 24 December 2026 settles how stored [venues](glossary.md#venue) and [clients](glossary.md#client) are edited, told apart and deleted ([REQ-011](#req-011), [REQ-014](#req-014), [REQ-042](#req-042)).
@@ -1061,3 +1061,4 @@ Git has every earlier wording.
 | 0.40 | 30 Dec 2026 | Trying slice 4.3 | Messages never pile up: a new one replaces the one shown, and several deletions of a kind share one "Rückgängig" ([REQ-042](#req-042), [REQ-052](#req-052)). |
 | 0.41 | 30 Dec 2026 | Trying slice 4.3 | A correction that would change nothing on the invoice is refused ([REQ-039](#req-039)). |
 | 0.42 | 30 Dec 2026 | Before the first release | The Word export comes after v0.1.0 ([REQ-043](#req-043)). How a release is signed and started is in [ADR-0003](adr/0003-signed-releases-from-a-tag.md); corrected: Skip the Fluff has decided on such releases but not built them yet ([REQ-028](#req-028)). |
+| 0.43 | 30 Dec 2026 | First release | v0.1.0 is out. No requirement changes. |

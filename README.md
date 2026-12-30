@@ -17,22 +17,21 @@ No app store, no account, no server: abendkasse has no permission to use the int
 
 ## Status
 
-🟩🟩🟩🟩🟩🟨 **5 of 6 phases done**, phase 5 (signed release) in progress.
-
-Being built, not released yet.
-A test build already takes the [performer](docs/glossary.md#performer)'s details once, keeps an unfinished invoice as a [draft](docs/requirements.md#invoice-draft), turns a gig into an invoice PDF, saves it where you choose and opens your email with it attached.
+The [first release](docs/glossary.md#first-release), [0.1.0](https://github.com/thomaswening/abendkasse/releases/tag/v0.1.0), is out since 30 December 2026.
+abendkasse takes the [performer](docs/glossary.md#performer)'s details once, keeps an unfinished invoice as a [draft](docs/requirements.md#invoice-draft), turns a gig into an invoice PDF, saves it where you choose and opens your email with it attached.
 Earlier invoices can be opened, sent, saved again and corrected.
-A Word export follows later ([where the project stands](docs/roadmap.md#where-the-project-stands)).
-The [first release](docs/glossary.md#first-release) serves one German performer under the [small-business rule](docs/glossary.md#small-business-rule) (§19 UStG): its author, a DJ.
-It will be published as a signed [APK](docs/glossary.md#apk) on the GitHub releases page.
+It serves one German performer under the [small-business rule](docs/glossary.md#small-business-rule) (§19 UStG): its author, a DJ.
+Sending by WhatsApp comes next ([where the project stands](docs/roadmap.md#where-the-project-stands)).
+
+To install it, download the signed [APK](docs/glossary.md#apk) from the [releases page](https://github.com/thomaswening/abendkasse/releases/latest).
 Every release is signed with the same [key](docs/glossary.md#signing-key), whose certificate has this SHA-256 fingerprint:
 
 ```text
 4D:0F:8D:A8:74:68:CA:1F:9B:1E:15:0D:1E:C6:92:96:A3:52:E6:92:24:16:C8:86:C4:2D:68:61:7A:EF:DC:B5
 ```
 
-- [Requirements](docs/requirements.md): what the first release must do, and the decisions still open.
-- [Roadmap](docs/roadmap.md): the order in which the first release is built, phase by phase.
+- [Requirements](docs/requirements.md): what abendkasse must do, and the decisions behind it.
+- [Roadmap](docs/roadmap.md): what is built next, slice by slice.
 - [Glossary](docs/glossary.md): the terms these documents use.
 - [Development](docs/development.md): how to build and test the app, and what each CI check wants.
 
