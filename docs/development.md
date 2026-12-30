@@ -19,6 +19,7 @@ The SDK's folder goes into `local.properties` (`sdk.dir=...`), which Android Stu
 | Invoice PDF test on a connected phone or emulator | `./tools/run-invoice-pdf-test.sh` |
 | Install the test build on a connected phone | `./gradlew installDebug` |
 | Tests of the build workflow's scripts | `python -m unittest discover -s tools -p "test_*.py"` |
+| Renew the pictures of the user documentation from CI | `./tools/renew-guide-pictures.sh` |
 | Docs check, with the code globs of `docs-check.yml` | `python tools/check_docs.py . --base origin/main` |
 
 The screenshots land in `app/build/outputs/roborazzi/`, the PDFs in `app/build/outputs/invoice-pdf/`.
@@ -660,6 +661,54 @@ The script stops before writing anything when a master breaks the rule, and name
 **To run it:** `python tools/export_logo.py`.
 It needs Python 3 with `fontTools` (`pip install fonttools`) and [resvg](https://github.com/linebender/resvg), which draws the social preview as a picture (Windows: `winget install linebender.resvg`, then open a new terminal).
 It prints each file it wrote.
+
+## Writing documentation
+
+The rules for all documents are in Thomas's claude-config, skill `project-docs`.
+This project's own choices, decided by Thomas on 30 December 2026:
+
+- **User documentation is in English**, like the project documents.
+  It lives in `docs/user/`: `tutorials/` for learning the app, `how-to/` for single tasks.
+- **The app's texts are quoted in German**, exactly as on the screen, with their meaning in brackets: "Tap **Weiter** (next)."
+- **User pages do not link the glossary.** It explains words for people who build the app.
+  A user page explains a word itself, where it first uses it.
+  The [docs check](#docs-check) asks for the link all the same, so `<!-- glossary-ignore: venue -->` exempts the word in that paragraph or list item.
+- **User pages say nothing about law or tax** beyond what the app and the README say.
+
+### Guide pictures
+
+**Every picture in `docs/user/images/` is drawn by a test, from invented data.**
+`GuidePicturesTest` draws the screens as they look for one invented gig, the one of the sample invoice 2026-001.
+The [invoice PDF test](#invoice-pdf) draws that invoice.
+So all pictures of the tutorial tell one story, and nobody takes screenshots by hand.
+
+**Renew them when a slice changes a screen the pictures show:** push, wait for CI and run `./tools/renew-guide-pictures.sh` on the branch.
+The script downloads the pictures of the branch's newest green build and copies them into `docs/user/images/`.
+If the build skipped the invoice PDF test, it takes the invoice from the newest build of `main`.
+Look at the changed pictures, compare the text of the guides, then commit both.
+The script needs a `gh` login.
+
+```mermaid
+flowchart LR
+  screen["a slice changes a screen"] --> ci["CI draws the pictures<br/>GuidePicturesTest, invoice PDF test"]
+  ci --> script["tools/renew-guide-pictures.sh"]
+  script --> images["docs/user/images/"]
+  images --> look{"Do the guides<br/>still fit?"}
+  look -- "yes" --> commit["commit"]
+  look -- "no" --> text["change the text"]
+  text --> commit
+```
+
+Nothing reports an outdated picture: the test compares only the data, not the pictures.
+
+| Case | Result |
+|---|---|
+| the tutorial's form no longer gives the invoice the PDF shows | `GuidePicturesTest` fails |
+| a screen looks different | nothing fails; renew the pictures |
+| the branch has no green build | the script stops and says so |
+
+**When it fails:** `no valid artifacts found` means that the build is older than 90 days, when GitHub deletes its files, or older than the picture test.
+Push again or name a newer build: `./tools/renew-guide-pictures.sh <run-id>`.
 
 ## Docs check
 
