@@ -5,6 +5,8 @@
 -->
 <resources>
     <string name="app_name">abendkasse</string>
+    <!-- The name below the icon. The test build has its own: src/debug/res/values/strings.xml. -->
+    <string name="launcher_name">abendkasse</string>
 
     <!-- Start screen -->
     <string name="start_no_invoices">Noch keine Rechnungen</string>

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Texts that differ in the test build, which sits next to the release on the same phone. -->
+<resources>
+    <string name="launcher_name">abendkasse debug</string>
+</resources>

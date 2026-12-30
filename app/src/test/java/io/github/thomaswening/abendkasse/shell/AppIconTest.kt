@@ -20,6 +20,7 @@ import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import com.github.takahirom.roborazzi.captureRoboImage
 import io.github.thomaswening.abendkasse.R
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -37,6 +38,9 @@ private const val ICON_PIXELS = 432
 /** A light wallpaper tint for the themed icon, as Android 13 and later recolour it. */
 private const val THEMED_BACKGROUND = 0xFFE6DED0.toInt()
 private const val THEMED_FOREGROUND = 0xFF4B3D2C.toInt()
+
+/** The test build's launcher background, TEST_BUILD_BACKGROUND in tools/export_logo.py. */
+private const val TEST_BUILD_BACKGROUND = 0xFFC2410C.toInt()
 
 /** Size of each icon in the screenshot, about two and a half launcher icons. */
 private val PREVIEW_SIZE = 120.dp
@@ -63,6 +67,30 @@ class AppIconTest {
         // Assert
         assertTrue(icon is AdaptiveIconDrawable)
         assertNotNull((icon as AdaptiveIconDrawable).monochrome)
+    }
+
+    @Test
+    fun `the test build has a name of its own below its icon`() {
+        // Arrange
+        val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+
+        // Act
+        val label = context.applicationInfo.loadLabel(context.packageManager)
+
+        // Assert
+        assertEquals("abendkasse debug", label.toString())
+    }
+
+    @Test
+    fun `the test build has an icon colour of its own`() {
+        // Arrange
+        val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+
+        // Act
+        val icon = context.getDrawable(R.mipmap.ic_launcher) as AdaptiveIconDrawable
+
+        // Assert
+        assertEquals(TEST_BUILD_BACKGROUND, (icon.background as ColorDrawable).color)
     }
 
     @Test
