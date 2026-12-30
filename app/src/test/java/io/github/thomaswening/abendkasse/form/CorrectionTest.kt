@@ -10,12 +10,13 @@ import io.github.thomaswening.abendkasse.invoice.INVENTED_PERFORMER
 import io.github.thomaswening.abendkasse.invoice.InvoiceNumber
 import io.github.thomaswening.abendkasse.invoice.InvoiceReference
 import io.github.thomaswening.abendkasse.invoice.ItemLineTemplate
+import io.github.thomaswening.abendkasse.invoice.Performer
+import java.time.LocalDate
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.time.LocalDate
 
 /** The day the invented invoice is corrected on, two weeks after its date. */
 private val CORRECTION_DAY: LocalDate = LocalDate.of(2026, 10, 5)
@@ -226,4 +227,67 @@ class CorrectionTest {
     /** The form that corrects [invoice], opened on [CORRECTION_DAY]. */
     private fun opened(invoice: StoredInvoice = TO_CORRECT, remembered: Remembered = REMEMBERED): InvoiceFormState =
         invoice.toCorrectionForm(ItemLineTemplate.DEFAULT, remembered, CORRECTION_DAY)
+
+    /** [REQ-039](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-039) */
+    @Test
+    fun `a correction that only gets its new date and note changes nothing`() {
+        assertTrue(changesNothing(opened()))
+    }
+
+    /** [REQ-039](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-039) */
+    @Test
+    fun `another number is no change`() {
+        assertTrue(changesNothing(opened().afterNumberKept(false)))
+    }
+
+    /** [REQ-039](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-039) */
+    @Test
+    fun `an hourly invoice corrected without a change changes nothing`() {
+        assertTrue(changesNothing(opened(STORED_HOURLY_INVOICE), STORED_HOURLY_INVOICE))
+    }
+
+    /** [REQ-039](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-039) */
+    @Test
+    fun `a date the performer picked is a change`() {
+        assertFalse(changesNothing(opened().afterInvoiceDatePicked(CORRECTION_DAY)))
+    }
+
+    /** [REQ-039](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-039) */
+    @Test
+    fun `the invoice's own date picked again is no change`() {
+        assertTrue(changesNothing(opened().afterInvoiceDatePicked(TO_CORRECT.invoice.invoiceDate)))
+    }
+
+    /** [REQ-039](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-039) */
+    @Test
+    fun `another event name is a change`() {
+        assertFalse(changesNothing(opened().afterEventNameTyped("Winter Night")))
+    }
+
+    /** [REQ-039](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-039) */
+    @Test
+    fun `the client's new address is a change without any entry`() {
+        // Arrange
+        val movedClient = EXAMPLE_EVENTS.copy(client = CORRECTED_GIG_INVOICE.client)
+        val remembered = REMEMBERED.copy(clients = listOf(movedClient, NORD_BOOKING))
+
+        // Act and assert
+        assertFalse(changesNothing(opened(remembered = remembered)))
+    }
+
+    /** [REQ-039](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-039) */
+    @Test
+    fun `the performer's new details are a change without any entry`() {
+        // Arrange
+        val changedPerformer = INVENTED_PERFORMER.copy(name = "Erika Mustermann")
+
+        // Act and assert
+        assertFalse(changesNothing(opened(), performer = changedPerformer))
+    }
+
+    private fun changesNothing(
+        form: InvoiceFormState,
+        stored: StoredInvoice = TO_CORRECT,
+        performer: Performer = INVENTED_PERFORMER,
+    ): Boolean = form.changesNothing(form.toInvoiceToIssue(performer, ISSUED_NUMBERS), stored)
 }

@@ -5,9 +5,9 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -43,6 +43,7 @@ import io.github.thomaswening.abendkasse.form.InvoiceFormScreen
 import io.github.thomaswening.abendkasse.form.InvoiceFormState
 import io.github.thomaswening.abendkasse.form.OpenDraft
 import io.github.thomaswening.abendkasse.form.Remembered
+import io.github.thomaswening.abendkasse.form.changesNothing
 import io.github.thomaswening.abendkasse.form.toCorrectionForm
 import io.github.thomaswening.abendkasse.form.toForm
 import io.github.thomaswening.abendkasse.form.toInvoiceToIssue
@@ -51,6 +52,8 @@ import io.github.thomaswening.abendkasse.invoice.IssuedNumbers
 import io.github.thomaswening.abendkasse.invoice.ItemLineTemplate
 import io.github.thomaswening.abendkasse.opened.OpenedInvoiceScreen
 import io.github.thomaswening.abendkasse.preview.PreviewScreen
+import io.github.thomaswening.abendkasse.profile.Profile
+import io.github.thomaswening.abendkasse.profile.ProfileStore
 import io.github.thomaswening.abendkasse.saving.EmailStep
 import io.github.thomaswening.abendkasse.saving.InvoiceDocuments
 import io.github.thomaswening.abendkasse.saving.InvoiceEmail
@@ -60,18 +63,16 @@ import io.github.thomaswening.abendkasse.saving.OpenedInvoice
 import io.github.thomaswening.abendkasse.saving.OwnCopies
 import io.github.thomaswening.abendkasse.saving.PDF_MIME_TYPE
 import io.github.thomaswening.abendkasse.saving.SaveResult
-import io.github.thomaswening.abendkasse.profile.Profile
-import io.github.thomaswening.abendkasse.profile.ProfileStore
 import io.github.thomaswening.abendkasse.settings.SettingsDraft
 import io.github.thomaswening.abendkasse.settings.SettingsScreen
 import io.github.thomaswening.abendkasse.setup.SetupScreen
 import io.github.thomaswening.abendkasse.setup.SetupState
 import io.github.thomaswening.abendkasse.start.StartScreen
+import java.time.LocalDate
+import java.time.LocalDateTime
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
-import java.time.LocalDate
-import java.time.LocalDateTime
 
 /** What the store holds: nothing read yet, no profile (first start), or the profile. */
 private sealed interface StoredProfile {
@@ -104,9 +105,15 @@ private sealed interface Destination {
 
     /**
      * The invoice form, as the performer filled it in so far, and the [draft] that keeps it. [isReopened] tells a
-     * draft from the start screen from a new invoice.
+     * draft from the start screen from a new invoice. [isRefusedAsUnchanged] is true from the tap that would have corrected
+     * nothing until the next change.
      */
-    data class NewInvoice(val form: InvoiceFormState, val draft: OpenDraft, val isReopened: Boolean) : Destination
+    data class NewInvoice(
+        val form: InvoiceFormState,
+        val draft: OpenDraft,
+        val isReopened: Boolean,
+        val isRefusedAsUnchanged: Boolean = false,
+    ) : Destination
 
     /** The preview of the invoice [save] is about to save, with its first [page] as a picture. */
     class Preview(val save: PendingSave, val page: ImageBitmap) : Destination
@@ -479,12 +486,17 @@ private fun ProfileScreens(
                     today = today,
                     onChange = { changed ->
                         today = currentDay()
-                        destination = shown.copy(form = changed)
+                        destination = shown.copy(form = changed, isRefusedAsUnchanged = false)
                         transfer.scope.launch { shown.draft.keep(changed) }
                     },
                     onGenerate = { checked ->
                         transfer.scope.launch {
-                            val pending = pendingSaveOf(shown.copy(form = checked), profile, data.issuedNumbers, files)
+                            val toSave = shown.copy(form = checked, isRefusedAsUnchanged = false)
+                            if (toSave.correctsNothing(profile, data.issuedNumbers, archive)) {
+                                destination = toSave.copy(isRefusedAsUnchanged = true)
+                                return@launch
+                            }
+                            val pending = pendingSaveOf(toSave, profile, data.issuedNumbers, files)
                             // Without the preview, the save dialog follows the button at once ([REQ-047](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-047)).
                             if (profile.switches.isPreviewOn) {
                                 destination = Destination.Preview(pending, files.documents.pageOf(pending.pdf))
@@ -497,8 +509,9 @@ private fun ProfileScreens(
                         destination = Destination.Start
                         draftActions.leave(shown.draft)
                     },
-                    onEditClient = { client -> destination = Destination.EditClient(ClientEdit(client), shown) },
+                    onEditClient = { client -> destination = Destination.EditClient(ClientEdit(client), shown.copy(isRefusedAsUnchanged = false)) },
                     modifier = modifier,
+                    isRefusedAsUnchanged = shown.isRefusedAsUnchanged,
                     title = if (shown.isReopened) R.string.form_title_draft else R.string.form_title,
                     onDelete = {
                         destination = Destination.Start
@@ -557,6 +570,13 @@ private suspend fun openedCorrection(
     }
     val form = draft.content.toForm(template, remembered, today, corrected = stored)
     return Destination.NewInvoice(form, OpenDraft(drafts, draft.id, opened = form), isReopened = true)
+}
+
+/** Whether this form is a correction that would leave its invoice as it is ([REQ-039](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-039)). */
+private suspend fun Destination.NewInvoice.correctsNothing(profile: Profile, issuedNumbers: IssuedNumbers, archive: InvoiceArchive): Boolean {
+    val corrected = form.correction?.corrected?.number ?: return false
+    val stored = archive.invoice(corrected) ?: return false
+    return form.changesNothing(form.toInvoiceToIssue(profile.performer, issuedNumbers), stored)
 }
 
 /** The PDF of the invoice [form] describes, with the file name and the email the profile's templates give it. */

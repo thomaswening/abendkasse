@@ -67,6 +67,8 @@ private const val CORRECTED_ROW = "2026-002 · 20.09.2026"
 private const val REPLACING_ROW = "2026-003 · 20.09.2026"
 
 private const val GENERATE_LABEL = "Korrigierte Rechnung erstellen"
+private const val UNCHANGED_TEXT =
+    "An der Rechnung hat sich nichts geändert. Zum erneuten Senden oder Speichern öffne sie in der Liste."
 private const val EVENT_LABEL = "Veranstaltung"
 private const val DRAFT_ROW = "Korrektur von 2026-002 · Winter Night"
 
@@ -218,7 +220,6 @@ class CorrectionFlowTest {
     fun `a correction under the same number replaces the invoice in the list and says so`() {
         // Arrange
         openCorrection()
-        typeEvent()
 
         // Act
         generateAndSave()
@@ -265,6 +266,7 @@ class CorrectionFlowTest {
     fun `a corrected invoice never sent keeps its usual file name`() {
         // Arrange
         openCorrection()
+        typeEvent()
         goToPart2()
         tap("Ich habe 2026-002 schon verschickt")
 
@@ -281,6 +283,7 @@ class CorrectionFlowTest {
     fun `a correction under the next number keeps the old invoice and marks it`() {
         // Arrange
         openCorrection()
+        typeEvent()
         goToPart2()
         tap("Neue Nummer: 2026-003")
 
@@ -340,6 +343,7 @@ class CorrectionFlowTest {
     fun `screenshot of the list after a correction under the next number`() {
         // Arrange
         openCorrection()
+        typeEvent()
         goToPart2()
         tap("Neue Nummer: 2026-003")
         generate()
@@ -381,6 +385,51 @@ class CorrectionFlowTest {
         composeRule.onNodeWithText("Neueste öffnen: 2026-003").assertExists()
     }
 
+    /** [REQ-039](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-039) */
+    @Test
+    fun `a correction without a change is refused and saves nothing`() {
+        // Arrange
+        openCorrection()
+        goToPart2()
+
+        // Act
+        tap(GENERATE_LABEL)
+
+        // Assert
+        waitForText(UNCHANGED_TEXT)
+        composeRule.onNodeWithText("2 von 2: Rechnung").assertExists()
+        assertEquals(emptyList<String>(), saveDialog.proposedNames)
+    }
+
+    /** [REQ-039](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-039) */
+    @Test
+    fun `the refusal disappears with the next change`() {
+        // Arrange
+        openCorrection()
+        goToPart2()
+        tap(GENERATE_LABEL)
+        waitForText(UNCHANGED_TEXT)
+
+        // Act
+        tap("Neue Nummer: 2026-003")
+
+        // Assert
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText(UNCHANGED_TEXT).assertDoesNotExist()
+    }
+
+    @Test
+    fun `screenshot of a refused correction`() {
+        // Arrange
+        openCorrection()
+        goToPart2()
+        tap(GENERATE_LABEL)
+        waitForText(UNCHANGED_TEXT)
+
+        // Act and assert
+        composeRule.onRoot().captureRoboImage("$SCREENSHOT_FOLDER/correction-unchanged.png")
+    }
+
     private fun openCorrection() {
         openInvoice()
         tap("Korrigieren")
@@ -396,8 +445,9 @@ class CorrectionFlowTest {
         waitForText("2 von 2: Rechnung")
     }
 
-    /** Goes on from part 1 to the saved invoice, whose save dialog [saveDialog] answers. */
+    /** Changes the event and goes on from part 1 to the saved invoice, whose save dialog [saveDialog] answers. */
     private fun generateAndSave() {
+        typeEvent()
         goToPart2()
         generate()
     }

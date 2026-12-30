@@ -1,5 +1,5 @@
 # abendkasse: Implementation Roadmap
-Draft | 30 December 2026 | Based on [requirements](requirements.md) v0.40
+Draft | 30 December 2026 | Based on [requirements](requirements.md) v0.41
 
 This roadmap says in which order the [first release](glossary.md#first-release) is built.
 Each phase is split into slices.
@@ -228,7 +228,8 @@ Slice 4.3 had two questions to settle first (decided by Thomas, 26 December 2026
   An invoice that was never sent does without both.
 - **Its date.** It starts as the day of the correction, and the [performer](glossary.md#performer) can change it.
 
-Trying the slice added a rule (decided by Thomas, 30 December 2026): only the newest invoice in a row of corrections can be corrected.
+Trying the slice added two rules (decided by Thomas, 30 December 2026): only the newest invoice in a row of corrections can be corrected.
+A correction that would change nothing on the invoice is refused.
 
 **Before phase 5, travel and hotel costs are looked at again** (Thomas, 24 December 2026).
 They have not come up on an invoice yet, but probably will.
