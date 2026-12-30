@@ -602,7 +602,7 @@ Those are excluded by pattern in `lychee.toml`, each with the reason and the dat
 | a host that times out or answers 5xx once | reported that week | a lasting breakage must still be found |
 | a page that refuses GitHub's servers every week but opens in a browser | excluded | the refusal says nothing about the link |
 
-One page is excluded: the finance ministry's VAT handbook on §14 UStG, which answers GitHub with 503.
+One page is excluded: the finance ministry's VAT handbook on §14 [UStG](glossary.md#ustg), which answers GitHub with 503.
 Open it by hand when the requirement that cites it changes ([REQ-012](requirements.md#req-012)).
 
 The run used to start at 06:00 UTC.
