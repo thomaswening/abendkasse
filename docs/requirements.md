@@ -489,6 +489,7 @@ WHEN the performer opens an [invoice draft](#invoice-draft), THEN it SHALL show 
 
 A draft SHALL NOT use up or reserve an invoice number.
 Today SHALL be the day on which the performer taps "Rechnung erstellen", also when the form was open since before midnight.
+A preview left open past midnight SHALL keep the date it shows ([REQ-047](#req-047)).
 The client and the fee SHALL stay the ones chosen in the draft, whatever was invoiced meanwhile.
 The invoice SHALL take the name and city of a known venue, the name and address of a known client, and the profile, as they are when it is generated.
 WHEN the known venue or the known client was deleted meanwhile, THEN the draft SHALL keep its last details.
@@ -502,7 +503,7 @@ WHEN the known venue or the known client was deleted meanwhile, THEN the draft S
   The invoice is dated the day it is written.
   An amount never changes without the performer.
   A corrected address, by contrast, is meant for every invoice still to come.
-- **Decided:** Thomas, 22 December 2026.
+- **Decided:** Thomas, 22 December 2026; 30 December 2026 (a preview keeps its date).
 
 <a id="req-050"></a>**REQ-050 — Invoices prepared before the gig (SHALL).**
 The performer SHALL be able to fill in an [invoice draft](#invoice-draft) for a gig in the future.

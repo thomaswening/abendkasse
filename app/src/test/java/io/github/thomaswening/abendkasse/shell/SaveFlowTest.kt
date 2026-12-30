@@ -105,6 +105,7 @@ class SaveFlowTest {
     private val appRestart by lazy { StateRestorationTester(composeRule) }
 
     private val database = emptyDatabase()
+    private var today = TODAY
     private val archive = InvoiceArchive(database)
     private val documents = FakeDocuments()
     private var emailStep = FakeEmailStep()
@@ -502,6 +503,23 @@ class SaveFlowTest {
         waitForSavedInvoice()
     }
 
+    /** [REQ-053](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-053), [REQ-047](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-047) */
+    @Test
+    fun `a preview left open past midnight is saved with the date it shows`() {
+        // Arrange
+        openForm()
+        tapGenerate()
+        waitForText("Vorschau 2026-001")
+        today = TODAY.plusDays(1)
+
+        // Act
+        composeRule.onNodeWithText("Speichern").performClick()
+
+        // Assert
+        waitForSavedInvoice()
+        assertEquals(TODAY, runBlocking { archive.listed() }.single().invoiceDate)
+    }
+
     @Test
     fun `screenshot of the preview`() {
         // Arrange
@@ -539,7 +557,7 @@ class SaveFlowTest {
                         knownVenues = KnownVenues(database),
                         drafts = Drafts(database),
                         files = files,
-                        currentDay = { TODAY },
+                        currentDay = { today },
                         newInvoiceForm = { form.at(FormPart.INVOICE) },
                     )
                 }
