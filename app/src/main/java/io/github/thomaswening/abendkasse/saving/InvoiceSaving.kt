@@ -36,8 +36,7 @@ internal class InvoiceSaving(
     /** Saves [toIssue], whose PDF is [pdf], at [uri]. */
     suspend fun save(toIssue: InvoiceToIssue, pdf: ByteArray, uri: Uri): SaveResult {
         val number = toIssue.invoice.number
-        if (!ownCopies.prepare(number, pdf)) return SaveResult.NotWritten(number, toIssue.keepsNumber)
-        if (!documents.writeTo(uri, pdf)) {
+        if (!ownCopies.prepare(number, pdf) || !documents.writeTo(uri, pdf)) {
             ownCopies.dropPrepared(number)
             return SaveResult.NotWritten(number, toIssue.keepsNumber)
         }

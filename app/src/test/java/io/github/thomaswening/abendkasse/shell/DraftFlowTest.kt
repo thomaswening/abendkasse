@@ -211,6 +211,21 @@ class DraftFlowTest {
         waitForText("2026-003")
     }
 
+    /** [REQ-053](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-053) */
+    @Test
+    fun `a draft opened after midnight is dated the new day, though the app stayed in front`() {
+        // Arrange
+        storeDraft("Winter Night", FormPart.INVOICE)
+        showApp()
+        today = TODAY.plusDays(1)
+
+        // Act
+        tapRow()
+
+        // Assert
+        waitForText("21.09.2026")
+    }
+
     /** [REQ-052](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-052) */
     @Test
     fun `a draft deleted from its row disappears without a question`() {

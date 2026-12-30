@@ -40,4 +40,8 @@ internal class FakeDocuments(private val isRefusingWrites: Boolean = false) : In
         written.remove(uri)
         deleted += uri
     }
+
+    override suspend fun deleteEmptyAt(uri: Uri) {
+        if (uri !in written) deleted += uri
+    }
 }

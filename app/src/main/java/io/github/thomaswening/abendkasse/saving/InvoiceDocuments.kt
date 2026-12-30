@@ -6,7 +6,6 @@ import android.graphics.Color
 import android.graphics.pdf.PdfRenderer
 import android.net.Uri
 import android.os.ParcelFileDescriptor
-import android.provider.DocumentsContract
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import io.github.thomaswening.abendkasse.invoice.Invoice
@@ -15,8 +14,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
 import java.io.File
-import java.io.FileNotFoundException
-import java.io.IOException
 
 /** The type of an invoice file, which Android's save dialog shows. */
 internal const val PDF_MIME_TYPE = "application/pdf"
@@ -38,11 +35,14 @@ internal interface InvoiceDocuments {
     /** The first page of [pdf] as a picture ([REQ-047](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-047)). */
     suspend fun pageOf(pdf: ByteArray): ImageBitmap
 
-    /** Writes [pdf] to [uri], the place chosen in the save dialog; false if that place refused it. */
+    /** Writes [pdf] to [uri], the place chosen in the save dialog; false if that place refused it ([ChosenPlace.write]). */
     suspend fun writeTo(uri: Uri, pdf: ByteArray): Boolean
 
     /** Deletes the file at [uri] again, if the place allows it. */
     suspend fun deleteAt(uri: Uri)
+
+    /** Deletes the file at [uri] if the save dialog created it and nothing was written to it. */
+    suspend fun deleteEmptyAt(uri: Uri)
 }
 
 /** [InvoiceDocuments] on the phone: [writer] draws the PDF, Android's PdfRenderer the preview. */
@@ -75,25 +75,11 @@ internal class PhoneDocuments(private val context: Context, private val writer: 
         }
     }
 
-    override suspend fun writeTo(uri: Uri, pdf: ByteArray): Boolean = withContext(Dispatchers.IO) {
-        try {
-            val stream = context.contentResolver.openOutputStream(uri, "wt") ?: return@withContext false
-            stream.use { output -> output.write(pdf) }
-            true
-        } catch (problem: IOException) {
-            false
-        }
-    }
+    override suspend fun writeTo(uri: Uri, pdf: ByteArray): Boolean = placeAt(uri).write(pdf)
 
-    override suspend fun deleteAt(uri: Uri) {
-        withContext(Dispatchers.IO) {
-            try {
-                DocumentsContract.deleteDocument(context.contentResolver, uri)
-            } catch (problem: FileNotFoundException) {
-                // Already gone: nothing is left to delete.
-            } catch (problem: UnsupportedOperationException) {
-                // The place does not let apps delete; the file stays, without a number in the list.
-            }
-        }
-    }
+    override suspend fun deleteAt(uri: Uri) = placeAt(uri).delete()
+
+    override suspend fun deleteEmptyAt(uri: Uri) = placeAt(uri).deleteIfEmpty()
+
+    private fun placeAt(uri: Uri) = ChosenPlace(context.contentResolver, uri)
 }

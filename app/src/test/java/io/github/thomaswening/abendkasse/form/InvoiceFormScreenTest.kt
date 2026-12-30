@@ -1368,8 +1368,66 @@ class InvoiceFormScreenTest {
         composeRule.onNodeWithText(GENERATE_LABEL).performScrollTo().performClick()
     }
 
+    /** [REQ-016](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-016), [REQ-006](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-006) */
+    @Test
+    fun `an empty item line is refused with a message below it`() {
+        // Arrange
+        val shown = showForm(FORM_WITH_KNOWN_VENUE.at(FormPart.INVOICE).afterItemLineEdited(""))
+
+        // Act
+        tapGenerate()
+
+        // Assert
+        composeRule.onNodeWithText("Bitte gib die Positionszeile ein.", substring = true, useUnmergedTree = true).assertExists()
+        assertEquals(0, shown.generateCount)
+    }
+
+    /** [REQ-016](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-016), [REQ-048](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-048) */
+    @Test
+    fun `a rate that gives no fee says so below the rate`() {
+        // Arrange
+        val form = COMPLETE_HOURLY_FORM.afterGigDatePicked(LocalDate.of(2026, 3, 29))
+            .afterStartPicked(LocalTime.of(2, 30)).afterEndPicked(LocalTime.of(3, 0))
+
+        // Act
+        showForm(form.at(FormPart.INVOICE))
+
+        // Assert
+        composeRule.onNodeWithText("ergeben kein Honorar über 0,00 EUR", substring = true, useUnmergedTree = true).assertExists()
+    }
+
+    /** [REQ-053](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-053) */
+    @Test
+    fun `an invoice generated after midnight has the new day as its date`() {
+        // Arrange
+        val shown = showForm(COMPLETE_FORM.at(FormPart.INVOICE), currentDay = { TODAY.plusDays(1) })
+
+        // Act
+        tapGenerate()
+
+        // Assert
+        assertEquals(TODAY.plusDays(1), shown.generated?.invoiceDate)
+    }
+
+    /** [REQ-053](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-053), [REQ-012](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-012) */
+    @Test
+    fun `a number typed for the old year is refused when the notes are confirmed in the new year`() {
+        // Arrange
+        var day = TODAY
+        val shown = showForm(FORM_WITH_EVERY_NOTE.at(FormPart.INVOICE).afterNumberTyped("2026-009"), currentDay = { day })
+        tapGenerate()
+        day = LocalDate.of(2027, 1, 1)
+
+        // Act
+        composeRule.onNodeWithText("Trotzdem erstellen").performClick()
+
+        // Assert
+        composeRule.waitForIdle()
+        assertEquals(0, shown.generateCount)
+    }
+
     /** Shows the form, which keeps its own state as the app does, starting from [initial]. */
-    private fun showForm(initial: InvoiceFormState, remembered: Remembered = REMEMBERED): ShownForm {
+    private fun showForm(initial: InvoiceFormState, remembered: Remembered = REMEMBERED, currentDay: () -> LocalDate = { TODAY }): ShownForm {
         val shown = ShownForm()
         composeRule.setContent {
             var state by remember { mutableStateOf(initial) }
@@ -1379,8 +1437,12 @@ class InvoiceFormScreenTest {
                     remembered = remembered,
                     issuedNumbers = ISSUED_NUMBERS,
                     today = TODAY,
+                    currentDay = currentDay,
                     onChange = { changed -> state = changed },
-                    onGenerate = { shown.generateCount += 1 },
+                    onGenerate = { generated ->
+                        shown.generated = generated
+                        shown.generateCount += 1
+                    },
                     onBack = { shown.backCount += 1 },
                     onEditClient = { client -> shown.editedClient = client },
                     onDelete = { shown.deleteCount += 1 }.takeIf { state.hasEntries },
@@ -1397,5 +1459,8 @@ class InvoiceFormScreenTest {
         var backCount = 0
         var deleteCount = 0
         var generateCount = 0
+
+        /** The form as it was last generated, or null. */
+        var generated: InvoiceFormState? = null
     }
 }

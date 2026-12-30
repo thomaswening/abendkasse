@@ -17,6 +17,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ImageBitmap
@@ -201,9 +202,10 @@ internal fun AbendkasseApp(
     val scope = rememberCoroutineScope()
     // One for all screens, so that the message after deleting all data still shows on the setup.
     val snackbarHostState = remember { SnackbarHostState() }
+    val onExport = rememberExport(storedData, snackbarHostState, scope)
     when (val stored = storedProfile) {
         StoredProfile.Loading -> Unit
-        StoredProfile.Missing -> DataTransfer(storedData, snackbarHostState, scope) { dataActions ->
+        StoredProfile.Missing -> DataTransfer(storedData, snackbarHostState, scope, onExport) { dataActions ->
             SetupScreen(
                 onDone = { performer -> scope.launch { store.save(Profile.withDefaults(performer)) } },
                 modifier = modifier,
@@ -214,7 +216,7 @@ internal fun AbendkasseApp(
         is StoredProfile.Present -> ProfileScreens(
             profile = stored.profile,
             onSave = { profile -> scope.launch { store.save(profile) } },
-            transfer = Transfer(storedData, snackbarHostState, scope),
+            transfer = Transfer(storedData, snackbarHostState, scope, onExport),
             knownVenues = knownVenues,
             drafts = drafts,
             files = files,
@@ -228,7 +230,12 @@ internal fun AbendkasseApp(
 }
 
 /** What the settings need to export, import and delete the stored data. */
-private class Transfer(val storedData: StoredData, val snackbarHostState: SnackbarHostState, val scope: CoroutineScope)
+private class Transfer(
+    val storedData: StoredData,
+    val snackbarHostState: SnackbarHostState,
+    val scope: CoroutineScope,
+    val onExport: () -> Unit,
+)
 
 /** The screens once [profile] exists. [onSave] stores a changed profile. */
 @Composable
@@ -247,7 +254,8 @@ private fun ProfileScreens(
 ) {
     val archive = files.archive
     var destination by remember { mutableStateOf<Destination>(Destination.Start) }
-    var isShowingRetentionNotice by remember { mutableStateOf(false) }
+    // Saved, because the email app opens on top of it and Android may close abendkasse meanwhile.
+    var isShowingRetentionNotice by rememberSaveable { mutableStateOf(false) }
     val saving = remember(files) { InvoiceSaving(archive, files.documents, files.ownCopies) }
     val opening = remember(files) { InvoiceOpening(archive, files.documents, files.ownCopies) }
     val openedActions = rememberOpenedInvoiceActions(files, knownVenues, profile, transfer.snackbarHostState, transfer.scope)
@@ -263,6 +271,7 @@ private fun ProfileScreens(
         correctedWithoutEmail = stringResource(R.string.correction_done_no_email_app),
         correctionNotWritten = stringResource(R.string.correction_not_written),
     )
+    val interruptedMessage = stringResource(R.string.save_interrupted)
     val show = { message: String -> transfer.scope.launch { transfer.snackbarHostState.showClosable(message) } }
     val listedDrafts by remember(drafts) { drafts.listed }.collectAsState(initial = null)
     val undoLabel = stringResource(R.string.undo)
@@ -286,7 +295,15 @@ private fun ProfileScreens(
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     var waitingForDialog by remember { mutableStateOf<PendingSave?>(null) }
     val saveDialog = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(PDF_MIME_TYPE)) { uri ->
-        val pending = waitingForDialog ?: return@rememberLauncherForActivityResult
+        val pending = waitingForDialog
+        if (pending == null) {
+            // Android closed abendkasse while the dialog was open. The dialog left an empty file, the form its draft.
+            if (uri != null) {
+                transfer.scope.launch { files.documents.deleteEmptyAt(uri) }
+                show(interruptedMessage)
+            }
+            return@rememberLauncherForActivityResult
+        }
         // A cancelled save returns to the form and uses no number ([REQ-019](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-019)).
         if (uri == null) {
             waitingForDialog = null
@@ -313,8 +330,11 @@ private fun ProfileScreens(
         }
     }
     val openSaveDialog = { pending: PendingSave ->
-        waitingForDialog = pending
-        saveDialog.launch(pending.fileName)
+        // A second tap, before the dialog covers the button, opens no second one.
+        if (waitingForDialog == null) {
+            waitingForDialog = pending
+            saveDialog.launch(pending.fileName)
+        }
     }
     val openNewInvoice = {
         destination = Destination.NewInvoice(newInvoiceForm(profile.itemLineTemplate), OpenDraft(drafts), isReopened = false)
@@ -372,6 +392,7 @@ private fun ProfileScreens(
             storedData = transfer.storedData,
             snackbarHostState = transfer.snackbarHostState,
             scope = transfer.scope,
+            onExport = transfer.onExport,
             onImported = { destination = Destination.Start },
             onReplacingData = undoOffers::withdraw,
         ) { dataActions ->
@@ -394,7 +415,6 @@ private fun ProfileScreens(
             )
         }
         is Destination.EditProfile -> {
-            BackHandler { destination = shown.settings }
             SetupScreen(
                 onDone = { performer ->
                     onSave(profile.copy(performer = performer))
@@ -402,6 +422,7 @@ private fun ProfileScreens(
                 },
                 initialState = SetupState.editing(profile.performer),
                 doneLabel = R.string.setup_save,
+                onLeave = { destination = shown.settings },
                 modifier = modifier,
             )
         }
@@ -471,6 +492,8 @@ private fun ProfileScreens(
             snackbarHostState = transfer.snackbarHostState,
         )
         is Destination.NewInvoice -> {
+            // The app may have stayed in front since before midnight.
+            LaunchedEffect(shown.draft) { today = currentDay() }
             val formData by produceState<FormData?>(null, knownVenues, archive) {
                 value = FormData(readRemembered(), archive.issuedNumbers())
             }
@@ -484,6 +507,7 @@ private fun ProfileScreens(
                     remembered = data.remembered,
                     issuedNumbers = data.issuedNumbers,
                     today = today,
+                    currentDay = currentDay,
                     onChange = { changed ->
                         today = currentDay()
                         destination = shown.copy(form = changed, isRefusedAsUnchanged = false)

@@ -36,7 +36,7 @@ internal class OwnCopies(private val directory: File) {
 
     /**
      * Writes [pdf] next to the copy of [number], which stays as it is until [keepPrepared]; false if the phone refused to
-     * write it. A save that is cut off in between leaves the copy of an invoice being corrected untouched
+     * write it. A save that is cut off in between leaves both files behind, which [read] sorts out
      * ([REQ-039](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-039)).
      */
     suspend fun prepare(number: String, pdf: ByteArray): Boolean = keep(preparedNameOf(number), pdf)
@@ -60,8 +60,13 @@ internal class OwnCopies(private val directory: File) {
 
     private fun preparedNameOf(number: String): String = "$number-prepared"
 
-    /** The copy of [number], or null if it is missing or cannot be read. */
+    /**
+     * The copy of [number], or null if it is missing, cannot be read or may be outdated. A prepared PDF still there means that
+     * a save was cut off, before or after the correction was stored. Neither file is then sure to match the stored invoice, so
+     * both are deleted and the copy is drawn again.
+     */
     suspend fun read(number: String): ByteArray? = withContext(Dispatchers.IO) {
+        if (fileOf(preparedNameOf(number)).delete()) fileOf(number).delete()
         try {
             fileOf(number).takeIf { file -> file.exists() }?.readBytes()
         } catch (problem: IOException) {

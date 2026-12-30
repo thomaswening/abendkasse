@@ -233,8 +233,11 @@ private class PageBuilder(private val measurer: TextMeasurer) {
         elements += PageElement.Rule(leftMm, rightMm, topMm, thicknessPoints)
     }
 
-    /** Breaks [paragraph] at spaces into lines no wider than [maxWidthMm]. An empty paragraph stays one empty line. */
-    private fun wrap(paragraph: String, maxWidthMm: Float, style: TextStyle): List<String> =
+    /** Breaks [text] at its own line breaks, and at spaces into lines no wider than [maxWidthMm]. An empty line stays one. */
+    private fun wrap(text: String, maxWidthMm: Float, style: TextStyle): List<String> =
+        text.lines().flatMap { paragraph -> wrapParagraph(paragraph, maxWidthMm, style) }
+
+    private fun wrapParagraph(paragraph: String, maxWidthMm: Float, style: TextStyle): List<String> =
         paragraph.split(' ').fold(listOf<String>()) { wrapped, word ->
             val candidate = wrapped.lastOrNull()?.let { "$it $word" }
             when {

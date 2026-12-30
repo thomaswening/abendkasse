@@ -26,6 +26,7 @@ internal data class OpenedInvoiceTexts(
     val notWritten: String,
     val noEmailApp: String,
     val notAttached: String,
+    val interrupted: String,
 )
 
 /**
@@ -45,6 +46,7 @@ internal fun rememberOpenedInvoiceActions(
         notWritten = stringResource(R.string.opened_not_written),
         noEmailApp = stringResource(R.string.opened_no_email_app),
         notAttached = stringResource(R.string.opened_not_attached),
+        interrupted = stringResource(R.string.opened_interrupted),
     )
     var waitingForDialog by remember { mutableStateOf<OpenedInvoice?>(null) }
     val outcomes = remember(files, knownVenues, profile, snackbarHostState, scope, texts) {
@@ -53,8 +55,12 @@ internal fun rememberOpenedInvoiceActions(
     val saveDialog = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(PDF_MIME_TYPE)) { uri ->
         val opened = waitingForDialog
         waitingForDialog = null
-        // A cancelled dialog changes nothing: the invoice stays open.
-        if (opened != null && uri != null) outcomes.write(opened, uri)
+        when {
+            // A cancelled dialog changes nothing: the invoice stays open.
+            uri == null -> Unit
+            opened == null -> outcomes.cleanUp(uri)
+            else -> outcomes.write(opened, uri)
+        }
     }
     return OpenedInvoiceActions(
         isWaitingForDialog = waitingForDialog != null,
@@ -115,6 +121,14 @@ private class ResendingAndSaving(
         scope.launch {
             val isWritten = files.documents.writeTo(uri, opened.pdf)
             snackbarHostState.showClosable(if (isWritten) texts.saved.format(opened.number) else texts.notWritten)
+        }
+    }
+
+    /** Android closed abendkasse while the save dialog was open: the file at [uri] stayed empty and the invoice is unknown. */
+    fun cleanUp(uri: Uri) {
+        scope.launch {
+            files.documents.deleteEmptyAt(uri)
+            snackbarHostState.showClosable(texts.interrupted)
         }
     }
 

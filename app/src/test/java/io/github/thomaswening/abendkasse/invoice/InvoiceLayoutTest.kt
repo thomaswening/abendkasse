@@ -373,4 +373,19 @@ class InvoiceLayoutTest {
         val signature = runOf(page, INVENTED_PERFORMER.name)
         assertTrue(signature.topMm + signature.style.lineHeightMm <= FOOTER_RULE_MM)
     }
+
+    /** [REQ-014](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-014) */
+    @Test
+    fun `a line break typed into the item line starts a new line on the page`() {
+        // Arrange
+        val invoice = PAST_MIDNIGHT_GIG_INVOICE.copy(itemDescription = "Set eins, Club Example\nSet zwei, Bar Example")
+
+        // Act
+        val page = layOutInvoice(invoice, FAKE_MEASURER)
+
+        // Assert
+        val first = runOf(page, "Set eins, Club Example")
+        val second = runOf(page, "Set zwei, Bar Example")
+        assertEquals(first.topMm + first.style.lineHeightMm, second.topMm)
+    }
 }

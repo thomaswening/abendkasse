@@ -9,11 +9,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import com.github.takahirom.roborazzi.RobolectricDeviceQualifiers
 import io.github.thomaswening.abendkasse.backup.StoredData
@@ -85,6 +87,9 @@ class OpenedInvoiceFlowTest {
 
     @get:Rule(order = 1)
     val folder = TemporaryFolder()
+
+    /** Android closes the app in the background and starts it anew: only what Android itself saved is left. */
+    private val appRestart by lazy { StateRestorationTester(composeRule) }
 
     private val database = emptyDatabase()
     private val archive = InvoiceArchive(database)
@@ -284,6 +289,44 @@ class OpenedInvoiceFlowTest {
         waitForText("1 von 2: Auftritt")
     }
 
+    /** [REQ-033](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-033) */
+    @Test
+    fun `saving again, answered after Android closed the app, leaves no empty file and says so`() {
+        // Arrange
+        saveDialog.isLeftOpen = true
+        openInvoice()
+        composeRule.onNodeWithText("Erneut speichern").performClick()
+        appRestart.emulateSavedInstanceStateRestore()
+
+        // Act
+        composeRule.runOnIdle { saveDialog.giveAnswer() }
+
+        // Assert
+        waitForText("Das Speichern wurde unterbrochen. Bitte speichere die Rechnung noch einmal.")
+        assertEquals(listOf(CHOSEN_PLACE), documents.deleted)
+    }
+
+    /** [REQ-025](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-025) */
+    @Test
+    fun `an export whose save dialog is answered after Android closed the app is still written`() {
+        // Arrange
+        saveDialog.isLeftOpen = true
+        val exportFile = folder.newFile("export.json")
+        saveDialog.answer = Uri.fromFile(exportFile)
+        openInvoice()
+        composeRule.onNodeWithContentDescription("Zurück").performClick()
+        waitForText("Einstellungen")
+        composeRule.onNodeWithText("Einstellungen").performClick()
+        composeRule.onNodeWithText("Daten exportieren").performScrollTo().performClick()
+        appRestart.emulateSavedInstanceStateRestore()
+
+        // Act
+        composeRule.runOnIdle { saveDialog.giveAnswer() }
+
+        // Assert
+        composeRule.waitUntil(TIMEOUT_MILLIS) { exportFile.readText().contains("2026") }
+    }
+
     /** Opens the invented invoice 2026-002, written to [client], or to one deleted since if that is null. */
     private fun openInvoice(client: ClientRow? = INVENTED_CLIENT_ROW, hasCopy: Boolean = true) {
         if (client != null) runBlocking { database.clients().insert(client.copy(id = CLIENT_ID)) }
@@ -302,7 +345,7 @@ class OpenedInvoiceFlowTest {
             invoices.forEach { invoice -> archive.issue(invoice) }
         }
         val files = InvoiceFiles(archive, documents, OwnCopies(copiesFolder), emailStep)
-        composeRule.setContent {
+        appRestart.setContent {
             CompositionLocalProvider(LocalActivityResultRegistryOwner provides saveDialog) {
                 AbendkasseTheme {
                     AbendkasseApp(

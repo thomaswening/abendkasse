@@ -1,5 +1,5 @@
 # abendkasse: Verifiable Product Requirements
-Version: 0.43 draft | 30 December 2026
+Version: 0.44 draft | 30 December 2026
 
 **Status:**
 
@@ -371,6 +371,8 @@ It SHALL refuse a tax number (*Steuernummer*) without 10 to 13 digits, not count
 It SHALL refuse a VAT ID (*USt-IdNr.*) that is not `DE` and nine digits, or whose last digit is not its check digit.
 It SHALL refuse a small-business ID that is not `DE`, nine digits, a hyphen and five digits.
 Each refusal SHALL show the expected form below the field.
+Android's back SHALL lead to the step before, with everything entered.
+WHEN the performer edits the profile later and leaves the first step with changes, THEN abendkasse SHALL ask before it discards them.
 
 - **Example:** a performer who has no tax number at hand cannot finish the setup.
   Below the field, abendkasse says that one of the three numbers is needed and that no invoice can be made without it.
@@ -405,6 +407,7 @@ Tapping it SHALL list the known clients, those already invoiced for this venue f
 WHEN the performer enters a new client there, THEN abendkasse SHALL ask for the address and the email on the same screen of its own.
 Changing the client SHALL NOT bring a question or a checkbox.
 Part 2 SHALL show the item line ([REQ-006](#req-006)) as it will appear on the invoice, editable by tapping it.
+A line break typed into it SHALL start a new line on the invoice.
 
 - **Acceptance:** for a known venue, the performer fills in at most six fields (venue, event name, date, start time, end time, fee) on two screens; the client is filled in.
   After "Rechnung erstellen", the optional preview ([REQ-047](#req-047)) and the save step, the email opens with the PDF attached.
@@ -485,6 +488,7 @@ WHEN the performer opens an [invoice draft](#invoice-draft), THEN it SHALL show 
 | Flat fee or hourly rate | stays | stays |
 
 A draft SHALL NOT use up or reserve an invoice number.
+Today SHALL be the day on which the performer taps "Rechnung erstellen", also when the form was open since before midnight.
 The client and the fee SHALL stay the ones chosen in the draft, whatever was invoiced meanwhile.
 The invoice SHALL take the name and city of a known venue, the name and address of a known client, and the profile, as they are when it is generated.
 WHEN the known venue or the known client was deleted meanwhile, THEN the draft SHALL keep its last details.
@@ -594,11 +598,11 @@ The invoice SHALL show only the total, not the hours or the rate.
 - **Note:** a rounding rule in the app is a later COULD ([REQ-049](#req-049)).
 
 <a id="req-016"></a>**REQ-016 — Input checks (SHALL).**
-BEFORE generating, abendkasse SHALL refuse an empty required field, a fee or hourly rate of zero or less, a gig date in the future, an invoice date in the future or before the gig date, a new client's postal code that is not five digits, and a new client's email address that cannot be one ([REQ-023](#req-023)), each with a message that names the field.
+BEFORE generating, abendkasse SHALL refuse an empty required field, a fee or hourly rate of zero or less, an hourly rate that gives a fee of zero or less ([REQ-048](#req-048)), a gig date in the future, an invoice date in the future or before the gig date, a new client's postal code that is not five digits, and a new client's email address that cannot be one ([REQ-023](#req-023)), each with a message that names the field.
 "Weiter" ([REQ-014](#req-014)) SHALL check the fields of part 1 in the same way, except that it SHALL let a gig date in the future pass ([REQ-050](#req-050)).
 The screen for a new venue or a new client SHALL check its own fields before it returns to part 1.
 The editors of a stored venue and a stored client ([REQ-011](#req-011)) SHALL make the same checks before they save.
-The required fields SHALL be the venue, the client, the event name, the start and end time, the fee or hourly rate, and the invoice number; for a new venue also its city, and for a new client also its street, postal code and city.
+The required fields SHALL be the venue, the client, the event name, the start and end time, the fee or hourly rate, the item line, and the invoice number; for a new venue also its city, and for a new client also its street, postal code and city.
 IF the profile lacks a mandatory detail of [REQ-005](#req-005), THEN abendkasse SHALL refuse to generate and SHALL say which one.
 abendkasse SHALL show a note below a new client's street that holds no digit, and below the end time of a gig longer than 12 hours.
 A note SHALL NOT block generating.
@@ -616,6 +620,8 @@ WHEN the performer has confirmed the notes of an invoice, THEN abendkasse SHALL 
 - **Rationale:** an invoice missing a mandatory detail may be rejected by the client's bookkeeping.
   The performer then has to write a corrected one.
   The item line, the file name and the email use the event name, so an empty one would leave "…" in the invoice.
+  An empty item line would leave out what the fee is for ([REQ-005](#req-005) (e)).
+  A gig that starts at 02:30 on the night the clocks go forward starts at a time that does not exist, so its rate may give no fee.
   The clients are businesses in Germany, so their postal code has five digits, as the performer's has ([REQ-046](#req-046)).
   A street without a house number is usually a slip, but some addresses have none ("Am Markt"), so it is only noted.
   A slip in the time picker can give a very long gig, which an hourly rate bills in full; a real gig of more than 12 hours is rare, so it is only noted.
@@ -624,7 +630,7 @@ WHEN the performer has confirmed the notes of an invoice, THEN abendkasse SHALL 
   A setting to switch the question off was weighed and left out: it would also silence a slip that bills far too much.
   An invoice is written on the day it is dated, on the night of the gig at the earliest.
   A date in the future or before the gig is a slip of the date picker.
-- **Decided:** Thomas, 19 December 2026 (the event name is required, before slice 3.2; a future invoice date refused, after trying slice 3.2); 20 December 2026 (an invoice date before the gig date and a client's postal code not of five digits refused; notes for a street without a number and a gig over 12 hours; equal times no longer refused, see [REQ-007](#req-007)); 22 December 2026 ("Weiter" checks part 1; one question for all notes, without a setting to switch it off; the note on a typed fee and the check of an email address, before slice 3.6; the client required for every venue and no note on a changed rate, before slice 3.9).
+- **Decided:** Thomas, 19 December 2026 (the event name is required, before slice 3.2; a future invoice date refused, after trying slice 3.2); 20 December 2026 (an invoice date before the gig date and a client's postal code not of five digits refused; notes for a street without a number and a gig over 12 hours; equal times no longer refused, see [REQ-007](#req-007)); 22 December 2026 ("Weiter" checks part 1; one question for all notes, without a setting to switch it off; the note on a typed fee and the check of an email address, before slice 3.6; the client required for every venue and no note on a changed rate, before slice 3.9); 30 December 2026 (an empty item line refused, after the first independent review).
 - **Note:** a client abroad, whose postal code has another form, is not supported yet.
 
 ## 5. PDF and Word document
@@ -674,6 +680,10 @@ WHEN the performer presses the button of [REQ-014](#req-014), THEN abendkasse SH
 The performer SHALL choose the place in that dialog each time, for example a folder in Google Drive.
 abendkasse SHALL also keep its own copy of every PDF it generated.
 WHEN the performer cancels the save dialog, THEN abendkasse SHALL return to the form and SHALL NOT use up the invoice number.
+IF the chosen place refuses the PDF, THEN abendkasse SHALL say so and SHALL NOT use up the invoice number.
+It SHALL then delete the file the save dialog created, but never one the performer chose to overwrite.
+IF Android closes abendkasse while the save dialog is open, THEN abendkasse SHALL delete the empty file the dialog left and SHALL say that the invoice was not saved.
+The invoice draft SHALL still be there ([REQ-051](#req-051)).
 
 - **Rationale:** the PDFs saved where the performer chose are the archive.
   A PDF only attached to an email can be lost with the email.
@@ -1062,3 +1072,4 @@ Git has every earlier wording.
 | 0.41 | 30 Dec 2026 | Trying slice 4.3 | A correction that would change nothing on the invoice is refused ([REQ-039](#req-039)). |
 | 0.42 | 30 Dec 2026 | Before the first release | The Word export comes after v0.1.0 ([REQ-043](#req-043)). How a release is signed and started is in [ADR-0003](adr/0003-signed-releases-from-a-tag.md); corrected: Skip the Fluff has decided on such releases but not built them yet ([REQ-028](#req-028)). |
 | 0.43 | 30 Dec 2026 | First release | v0.1.0 is out. No requirement changes. |
+| 0.44 | 30 Dec 2026 | First independent review | What the review of v0.1.0 found: an empty item line and a rate that gives no fee are refused ([REQ-016](#req-016)); a line break in the item line shows on the invoice ([REQ-014](#req-014)); a refused or interrupted save leaves no broken file ([REQ-019](#req-019)); back in the profile's steps ([REQ-046](#req-046)); a form open past midnight takes the new day ([REQ-053](#req-053)). |

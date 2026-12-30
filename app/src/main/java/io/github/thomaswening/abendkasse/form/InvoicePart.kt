@@ -99,13 +99,15 @@ private fun FeeFields(fields: FieldContext) {
         }
     }
     val isHourly = state.fee.kind == FeeKind.HOURLY
+    val error = fields.messageFor(FormField.FEE)
     FormTextField(
         label = if (isHourly) R.string.form_fee_rate else R.string.form_fee_flat,
         text = state.fee.shownText,
         onEdit = { text -> onChange(state.afterFeeTyped(text)) },
         keyboardType = KeyboardType.Decimal,
-        error = fields.messageFor(FormField.FEE),
-        hint = listOfNotNull(if (isHourly) calculatedFeeText(state) else null, sourceText(state.fee))
+        error = error,
+        // A refused fee has no calculated amount to show.
+        hint = listOfNotNull(if (isHourly && error == null) calculatedFeeText(state) else null, sourceText(state.fee))
             .joinToString("\n")
             .ifEmpty { null },
         modifier = fields.placeOf(FormField.FEE),
@@ -142,7 +144,7 @@ internal fun lengthText(length: Duration): String {
  * The item line as the invoice will show it, editable by tapping it
  * ([REQ-014](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-014),
  * [REQ-006](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-006)).
- * Below it: a hint, that it was changed, that it leaves out the gig date or times, or that it no longer matches the
+ * Below it: that it is missing, a hint, that it was changed, that it leaves out the gig date or times, or that it no longer matches the
  * gig data, with a button to rebuild it.
  */
 @Composable
@@ -150,7 +152,9 @@ private fun ItemLineField(fields: FieldContext) {
     val state = fields.state
     val onChange = fields.onChange
     val isEdited = state.itemLineChoice is ItemLineChoice.Edited
+    val error = fields.messageFor(FormField.ITEM_LINE)
     val note = when {
+        error != null -> error
         state.isItemLineOutdated -> stringResource(R.string.form_item_line_outdated)
         else -> fields.noteFor(FormField.ITEM_LINE)
             ?: stringResource(if (isEdited) R.string.form_item_line_edited else R.string.form_item_line_hint)
@@ -159,7 +163,7 @@ private fun ItemLineField(fields: FieldContext) {
         value = state.itemLine,
         onValueChange = { text -> onChange(state.afterItemLineEdited(text)) },
         label = { Text(stringResource(R.string.form_item_line)) },
-        isError = state.isItemLineOutdated,
+        isError = error != null || state.isItemLineOutdated,
         supportingText = { Text(note) },
         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
         modifier = fields.placeOf(FormField.ITEM_LINE).fillMaxWidth(),

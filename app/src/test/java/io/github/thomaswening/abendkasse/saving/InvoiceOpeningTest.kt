@@ -132,4 +132,19 @@ class InvoiceOpeningTest {
         // Assert
         assertEquals(InvoiceReference(InvoiceNumber(2026, 3), CORRECTED_GIG_INVOICE.invoiceDate), opened.replacedBy)
     }
+
+    /** [REQ-039](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-039) */
+    @Test
+    fun `a copy left behind by a correction that was cut off is drawn again`() = runTest {
+        // Arrange
+        ownCopies.keep("2026-002", ISSUED_PDF)
+        ownCopies.prepare("2026-002", "%PDF-1.4 corrected".toByteArray())
+
+        // Act
+        val opened = requireNotNull(opening.open(ISSUED_NUMBER))
+
+        // Assert
+        assertArrayEquals(FAKE_PDF, opened.pdf)
+        assertEquals(listOf("2026-002.pdf"), folder.root.resolve(OWN_COPIES_FOLDER).list()?.toList())
+    }
 }
