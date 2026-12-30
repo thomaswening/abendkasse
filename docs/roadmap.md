@@ -281,6 +281,8 @@ Their order is not decided yet.
   Until then: type the spaces in the profile.
 - **Several stage names.** A performer can play under more than one name.
   The [profile](glossary.md#profile) holds only one.
+- **A website on the invoice.** The header shows an email address and a phone number, but no website ([REQ-005](requirements.md#req-005)).
+  It needs a field in the profile, in the copy each invoice keeps, in the export file and in the PDF.
 
 ### Later ideas
 
