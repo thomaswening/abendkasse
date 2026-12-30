@@ -26,6 +26,9 @@ The screenshots land in `app/build/outputs/roborazzi/`, the PDFs in `app/build/o
 The test build is called `io.github.thomaswening.abendkasse.debug`.
 It is signed with the debug key committed in `app/debug.keystore`, so every build, from CI or a computer, installs over the previous one.
 Its own ID lets it sit next to the signed [release](#release-workflow), with data of its own.
+On the home screen it is told apart by its name, "abendkasse debug", and an orange icon.
+The release is called "abendkasse" and has the dark blue one.
+A phone that tints its app icons to match the wallpaper shows both in the same colour. There, only the name differs.
 
 ### Version of a test build
 
@@ -628,6 +631,7 @@ No file it writes is edited by hand.
 | `app/src/main/res/drawable/ic_launcher_monochrome.xml` | `mark-mono.svg` |
 | `app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml` | the three layers above |
 | `app/src/main/res/values/ic_launcher_background.xml` | the background colour in the script |
+| `app/src/debug/res/values/ic_launcher_background.xml` | the test build's background colour in the script |
 | `branding/generated/lockup-light.svg`, `lockup-dark.svg` | `mark.svg`, the background colour and the name in Noto Sans Bold |
 | `branding/generated/social-preview.svg`, `social-preview.png` | the dark lockup on the background colour, 1280 × 640 |
 

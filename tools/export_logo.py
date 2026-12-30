@@ -22,6 +22,8 @@ ET.register_namespace("", SVG_NS)
 
 # The launcher's background behind the hand, chosen by Thomas on 19 December 2026.
 BACKGROUND = "#252A3F"
+# The test build's background, so that nobody writes a real invoice in it by mistake.
+TEST_BUILD_BACKGROUND = "#C2410C"
 # The name in the README header: dark on GitHub's light theme, light on its dark theme.
 NAME_COLOUR_LIGHT = "#1F1F24"
 NAME_COLOUR_DARK = "#ECEAE4"
@@ -149,10 +151,13 @@ ADAPTIVE_ICON = f"""<?xml version="1.0" encoding="utf-8"?>
 </adaptive-icon>
 """
 
-BACKGROUND_COLOUR = f"""<?xml version="1.0" encoding="utf-8"?>
+
+def background_colour(value):
+    """The resource file that holds the launcher background of one build."""
+    return f"""<?xml version="1.0" encoding="utf-8"?>
 <!-- Made by tools/export_logo.py. Do not edit by hand. -->
 <resources>
-    <color name="ic_launcher_background">{BACKGROUND}</color>
+    <color name="ic_launcher_background">{value}</color>
 </resources>
 """
 
@@ -236,7 +241,9 @@ def main(root):
     write(res / "drawable/ic_launcher_monochrome.xml",
           vector_drawable(branding / "mark-mono.svg", monochrome=True), written)
     write(res / "mipmap-anydpi-v26/ic_launcher.xml", ADAPTIVE_ICON, written)
-    write(res / "values/ic_launcher_background.xml", BACKGROUND_COLOUR, written)
+    write(res / "values/ic_launcher_background.xml", background_colour(BACKGROUND), written)
+    write(root / "app/src/debug/res/values/ic_launcher_background.xml",
+          background_colour(TEST_BUILD_BACKGROUND), written)
 
     name_group, name_width = name_outline(root / NAME_FONT)
     write(branding / "generated/lockup-light.svg",
