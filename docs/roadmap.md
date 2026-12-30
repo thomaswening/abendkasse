@@ -29,9 +29,9 @@ As of 30 December 2026:
 | [2: Profile and stored data](#phase-2-profile-and-stored-data) | done | 19 December 2026 |
 | [3: Invoice flow](#phase-3-invoice-flow) | done | 22 December 2026 |
 | [4: List, correction and Word export](#phase-4-list-correction-and-word-export) | slices 4.1 to 4.3 done; 4.4 waits until after v0.1.0 | |
-| [5: Signed release](#phase-5-signed-release) | in progress: slice 5.1 of 2 built, tried in full with the first release | |
+| [5: Signed release](#phase-5-signed-release) | in progress: slices 5.1 and 5.2 built; v0.1.0 itself is the last step | |
 
-Next: slice 5.2, the README and the notices, then the [first release](#first-release-v010).
+Next: the [first release](#first-release-v010), v0.1.0.
 The Word export (slice 4.4, [REQ-043](requirements.md#req-043)) comes after the release (decided by Thomas, 30 December 2026).
 
 ```mermaid
