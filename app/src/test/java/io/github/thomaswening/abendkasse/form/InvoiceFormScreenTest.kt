@@ -1426,6 +1426,18 @@ class InvoiceFormScreenTest {
         assertEquals(0, shown.generateCount)
     }
 
+    @Test
+    fun `screenshot of a refused item line and a rate that gives no fee`() {
+        // Arrange
+        val form = COMPLETE_HOURLY_FORM.afterGigDatePicked(LocalDate.of(2026, 3, 29))
+            .afterStartPicked(LocalTime.of(2, 30)).afterEndPicked(LocalTime.of(3, 0)).afterItemLineEdited("")
+        showForm(form.at(FormPart.INVOICE))
+        tapGenerate()
+
+        // Act and assert
+        composeRule.onRoot().captureRoboImage("$SCREENSHOT_FOLDER/form-24-no-item-line-no-fee.png")
+    }
+
     /** Shows the form, which keeps its own state as the app does, starting from [initial]. */
     private fun showForm(initial: InvoiceFormState, remembered: Remembered = REMEMBERED, currentDay: () -> LocalDate = { TODAY }): ShownForm {
         val shown = ShownForm()

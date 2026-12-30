@@ -8,6 +8,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.IOException
 
+/** What a stream returns instead of a byte once nothing is left to read. */
+private const val END_OF_FILE = -1
+
 /**
  * The file at [uri], the place the performer chose in Android's save dialog. The dialog has already created it, empty,
  * unless the performer chose an existing file to overwrite.
@@ -52,12 +55,19 @@ internal class ChosenPlace(private val resolver: ContentResolver, private val ur
         false
     }
 
-    /** Whether the place says that the file is empty. A size it does not know counts as content, to be on the safe side. */
+    /**
+     * Whether the file is certainly empty: the place gives its size as zero, and there is nothing to read in it. A place may
+     * give a wrong size, so in any doubt the file counts as one with content.
+     */
     private fun isEmpty(): Boolean = try {
-        resolver.query(uri, arrayOf(OpenableColumns.SIZE), null, null, null)?.use { row ->
-            row.moveToFirst() && !row.isNull(0) && row.getLong(0) == 0L
-        } ?: false
+        hasSizeZero() && resolver.openInputStream(uri)?.use { input -> input.read() == END_OF_FILE } == true
+    } catch (problem: IOException) {
+        false
     } catch (problem: RuntimeException) {
         false
     }
+
+    private fun hasSizeZero(): Boolean = resolver.query(uri, arrayOf(OpenableColumns.SIZE), null, null, null)?.use { row ->
+        row.moveToFirst() && !row.isNull(0) && row.getLong(0) == 0L
+    } ?: false
 }

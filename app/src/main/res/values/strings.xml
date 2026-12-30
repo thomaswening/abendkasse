@@ -284,7 +284,7 @@
     <string name="save_done">Rechnung %1$s gespeichert</string>
     <string name="save_done_no_email_app">Rechnung %1$s gespeichert. Für den Versand fehlt eine E-Mail-App.</string>
     <string name="save_not_written">Die Datei konnte nicht gespeichert werden. Die Nummer %1$s ist noch frei.</string>
-    <string name="save_interrupted">Das Speichern wurde unterbrochen. Die Rechnung liegt noch in den Entwürfen.</string>
+    <string name="save_interrupted">Das Speichern wurde unterbrochen. Die Rechnung wurde nicht gespeichert.</string>
     <string name="save_number_issued">Die Nummer %1$s ist schon vergeben. Es wurde nichts gespeichert.</string>
     <!-- Worded by Thomas, 20 December 2026 (REQ-021). -->
     <string name="retention_title">Rechnungen aufbewahren</string>

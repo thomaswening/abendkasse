@@ -680,10 +680,10 @@ WHEN the performer presses the button of [REQ-014](#req-014), THEN abendkasse SH
 The performer SHALL choose the place in that dialog each time, for example a folder in Google Drive.
 abendkasse SHALL also keep its own copy of every PDF it generated.
 WHEN the performer cancels the save dialog, THEN abendkasse SHALL return to the form and SHALL NOT use up the invoice number.
-IF the chosen place refuses the PDF, THEN abendkasse SHALL say so and SHALL NOT use up the invoice number.
+IF the chosen place refuses the PDF, or the phone has no room for abendkasse's own copy, THEN abendkasse SHALL say so and SHALL NOT use up the invoice number.
 It SHALL then delete the file the save dialog created, but never one the performer chose to overwrite.
 IF Android closes abendkasse while the save dialog is open, THEN abendkasse SHALL delete the empty file the dialog left and SHALL say that the invoice was not saved.
-The invoice draft SHALL still be there ([REQ-051](#req-051)).
+An invoice draft SHALL stay as it was ([REQ-051](#req-051)).
 
 - **Rationale:** the PDFs saved where the performer chose are the archive.
   A PDF only attached to an email can be lost with the email.

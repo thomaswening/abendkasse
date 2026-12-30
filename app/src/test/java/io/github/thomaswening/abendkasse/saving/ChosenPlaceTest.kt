@@ -121,6 +121,20 @@ class ChosenPlaceTest {
         // Assert
         assertEquals(0, provider.deleteCount)
     }
+
+    /** [REQ-019](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-019) */
+    @Test
+    fun `cleaning up leaves a file alone whose place wrongly calls it empty`() = runTest {
+        // Arrange
+        provider.file.writeText("An older invoice")
+        provider.saysEmpty = true
+
+        // Act
+        place.deleteIfEmpty()
+
+        // Assert
+        assertEquals(0, provider.deleteCount)
+    }
 }
 
 /** An app that keeps one document in [file], and refuses to have it written while there is a [refusal]. */
@@ -128,15 +142,18 @@ internal class InventedDocuments : ContentProvider() {
     lateinit var file: File
     var refusal: RuntimeException? = null
     var knowsSize = true
+    var saysEmpty = false
     var deleteCount = 0
 
     override fun onCreate(): Boolean = true
 
     override fun query(uri: Uri, columns: Array<String>?, where: String?, values: Array<String>?, order: String?): Cursor =
-        MatrixCursor(arrayOf(OpenableColumns.SIZE)).apply { addRow(arrayOf(file.length().takeIf { knowsSize })) }
+        MatrixCursor(arrayOf(OpenableColumns.SIZE)).apply { addRow(arrayOf(shownSize())) }
+
+    private fun shownSize(): Long? = if (saysEmpty) 0 else file.length().takeIf { knowsSize }
 
     override fun openFile(uri: Uri, mode: String): ParcelFileDescriptor {
-        refusal?.let { problem -> throw problem }
+        if (mode != "r") refusal?.let { problem -> throw problem }
         return ParcelFileDescriptor.open(file, ParcelFileDescriptor.parseMode(mode))
     }
 

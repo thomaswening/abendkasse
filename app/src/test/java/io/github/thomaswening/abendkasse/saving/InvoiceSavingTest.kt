@@ -216,11 +216,14 @@ class InvoiceSavingTest {
         // Arrange
         folder.root.resolve("$OWN_COPIES_FOLDER/2026-002-prepared.pdf").mkdirs()
 
+        val documents = FakeDocuments()
+
         // Act
-        val result = saving().save(TO_ISSUE, FAKE_PDF, CHOSEN_PLACE)
+        val result = saving(documents).save(TO_ISSUE, FAKE_PDF, CHOSEN_PLACE)
 
         // Assert
         assertEquals(SaveResult.NotWritten("2026-002"), result)
+        assertEquals(listOf(CHOSEN_PLACE), documents.deleted)
         assertEquals(emptyList<String>(), folder.root.resolve(OWN_COPIES_FOLDER).list()?.toList())
     }
 

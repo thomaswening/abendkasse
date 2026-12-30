@@ -297,7 +297,7 @@ private fun ProfileScreens(
     val saveDialog = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(PDF_MIME_TYPE)) { uri ->
         val pending = waitingForDialog
         if (pending == null) {
-            // Android closed abendkasse while the dialog was open. The dialog left an empty file, the form its draft.
+            // Android closed abendkasse while the dialog was open. The dialog left an empty file.
             if (uri != null) {
                 transfer.scope.launch { files.documents.deleteEmptyAt(uri) }
                 show(interruptedMessage)

@@ -6,6 +6,7 @@ import java.io.File
 import java.io.IOException
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
+import java.util.concurrent.ConcurrentHashMap
 
 /** The folder in the app's own files that holds the copies; the backup rules leave it out. */
 internal const val OWN_COPIES_FOLDER = "invoices"
@@ -19,6 +20,19 @@ internal const val OWN_COPIES_FOLDER = "invoices"
  * ([REQ-021](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-021)).
  */
 internal class OwnCopies(private val directory: File) {
+
+    /** The numbers whose copy is being replaced right now. Their prepared PDF is not left over from a save cut off. */
+    private val beingReplaced = ConcurrentHashMap.newKeySet<String>()
+
+    /** Runs [save], from [prepare] to [keepPrepared], while [read] leaves the prepared PDF of [number] alone. */
+    suspend fun <Result> whileReplacing(number: String, save: suspend () -> Result): Result {
+        beingReplaced += number
+        return try {
+            save()
+        } finally {
+            beingReplaced -= number
+        }
+    }
 
     /** The copy of the invoice [number], such as `2026-003.pdf`. */
     fun fileOf(number: String): File = directory.resolve("$number.pdf")
@@ -66,7 +80,7 @@ internal class OwnCopies(private val directory: File) {
      * both are deleted and the copy is drawn again.
      */
     suspend fun read(number: String): ByteArray? = withContext(Dispatchers.IO) {
-        if (fileOf(preparedNameOf(number)).delete()) fileOf(number).delete()
+        if (number !in beingReplaced && fileOf(preparedNameOf(number)).delete()) fileOf(number).delete()
         try {
             fileOf(number).takeIf { file -> file.exists() }?.readBytes()
         } catch (problem: IOException) {

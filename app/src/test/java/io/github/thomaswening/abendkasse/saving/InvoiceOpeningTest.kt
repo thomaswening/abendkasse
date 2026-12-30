@@ -28,6 +28,9 @@ import org.robolectric.annotation.GraphicsMode
 /** The PDF as it was issued, told apart from [FAKE_PDF], which [FakeDocuments] draws. */
 private val ISSUED_PDF = "%PDF-1.4 as issued".toByteArray()
 
+/** The PDF of its correction. */
+private val CORRECTED_PDF = "%PDF-1.4 corrected".toByteArray()
+
 private val ISSUED_NUMBER = InvoiceNumber(2026, 2)
 
 /** Tests of opening an issued invoice ([REQ-033](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-033)). */
@@ -138,7 +141,7 @@ class InvoiceOpeningTest {
     fun `a copy left behind by a correction that was cut off is drawn again`() = runTest {
         // Arrange
         ownCopies.keep("2026-002", ISSUED_PDF)
-        ownCopies.prepare("2026-002", "%PDF-1.4 corrected".toByteArray())
+        ownCopies.prepare("2026-002", CORRECTED_PDF)
 
         // Act
         val opened = requireNotNull(opening.open(ISSUED_NUMBER))
@@ -146,5 +149,22 @@ class InvoiceOpeningTest {
         // Assert
         assertArrayEquals(FAKE_PDF, opened.pdf)
         assertEquals(listOf("2026-002.pdf"), folder.root.resolve(OWN_COPIES_FOLDER).list()?.toList())
+    }
+
+    /** [REQ-039](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-039) */
+    @Test
+    fun `an invoice opened while its correction is being saved leaves the corrected copy alone`() = runTest {
+        // Arrange
+        ownCopies.keep("2026-002", ISSUED_PDF)
+
+        // Act
+        ownCopies.whileReplacing("2026-002") {
+            ownCopies.prepare("2026-002", CORRECTED_PDF)
+            opening.open(ISSUED_NUMBER)
+            ownCopies.keepPrepared("2026-002")
+        }
+
+        // Assert
+        assertArrayEquals(CORRECTED_PDF, ownCopies.fileOf("2026-002").readBytes())
     }
 }

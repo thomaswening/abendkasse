@@ -481,7 +481,7 @@ class SaveFlowTest {
         composeRule.runOnIdle { saveDialog.giveAnswer() }
 
         // Assert
-        waitForText("Das Speichern wurde unterbrochen. Die Rechnung liegt noch in den Entwürfen.")
+        waitForText("Das Speichern wurde unterbrochen. Die Rechnung wurde nicht gespeichert.")
         composeRule.waitUntil(TIMEOUT_MILLIS) { documents.deleted == listOf(CHOSEN_PLACE) }
     }
 
