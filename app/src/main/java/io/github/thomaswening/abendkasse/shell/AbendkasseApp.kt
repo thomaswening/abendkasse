@@ -22,8 +22,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.LifecycleResumeEffect
-import androidx.lifecycle.compose.LocalLifecycleOwner
-import androidx.lifecycle.withResumed
 import io.github.thomaswening.abendkasse.R
 import io.github.thomaswening.abendkasse.addressbook.ClientEdit
 import io.github.thomaswening.abendkasse.addressbook.ClientEditorScreen
@@ -63,6 +61,8 @@ import io.github.thomaswening.abendkasse.saving.OpenedInvoice
 import io.github.thomaswening.abendkasse.saving.OwnCopies
 import io.github.thomaswening.abendkasse.saving.PDF_MIME_TYPE
 import io.github.thomaswening.abendkasse.saving.SaveResult
+import io.github.thomaswening.abendkasse.saving.ShareStep
+import io.github.thomaswening.abendkasse.sending.SendOccasion
 import io.github.thomaswening.abendkasse.settings.SettingsDraft
 import io.github.thomaswening.abendkasse.settings.SettingsScreen
 import io.github.thomaswening.abendkasse.setup.SetupScreen
@@ -145,7 +145,7 @@ private sealed interface Destination {
 /**
  * An invoice on its way to the save dialog: the form it came from, to return to, the invoice, its PDF, the file name
  * the dialog proposes ([REQ-020](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-020)) and the
- * [email] that follows ([REQ-022](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-022)).
+ * [email] that can carry it ([REQ-022](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-022)).
  */
 private class PendingSave(
     val form: Destination.NewInvoice,
@@ -157,14 +157,15 @@ private class PendingSave(
 
 /**
  * What the app needs to save and send an invoice: the [archive], the files
- * ([REQ-019](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-019)) and the email
- * ([REQ-022](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-022)).
+ * ([REQ-019](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-019)), the email
+ * and the share menu ([REQ-022](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-022)).
  */
 internal class InvoiceFiles(
     val archive: InvoiceArchive,
     val documents: InvoiceDocuments,
     val ownCopies: OwnCopies,
     val emailStep: EmailStep,
+    val shareStep: ShareStep,
 )
 
 /** What the invoice form offers and suggests, and the numbers it checks against. */
@@ -250,17 +251,15 @@ private fun ProfileScreens(
     var isShowingRetentionNotice by remember { mutableStateOf(false) }
     val saving = remember(files) { InvoiceSaving(archive, files.documents, files.ownCopies) }
     val opening = remember(files) { InvoiceOpening(archive, files.documents, files.ownCopies) }
-    val openedActions = rememberOpenedInvoiceActions(files, knownVenues, profile, transfer.snackbarHostState, transfer.scope)
+    val sendChoice = rememberSendChoice(files, transfer.snackbarHostState, transfer.scope)
+    val openedActions =
+        rememberOpenedInvoiceActions(files, knownVenues, profile, sendChoice, transfer.snackbarHostState, transfer.scope)
     // Back from an opened invoice, the list is where the performer left it. After any other screen it starts at the top.
     val isListInUse = destination is Destination.Start || destination is Destination.IssuedInvoice
     val listState = remember(isListInUse) { LazyListState() }
     val messages = SaveMessages(
-        saved = stringResource(R.string.save_done),
-        savedWithoutEmail = stringResource(R.string.save_done_no_email_app),
         notWritten = stringResource(R.string.save_not_written),
         numberIssued = stringResource(R.string.save_number_issued),
-        corrected = stringResource(R.string.correction_done),
-        correctedWithoutEmail = stringResource(R.string.correction_done_no_email_app),
         correctionNotWritten = stringResource(R.string.correction_not_written),
     )
     val show = { message: String -> transfer.scope.launch { transfer.snackbarHostState.showClosable(message) } }
@@ -283,7 +282,6 @@ private fun ProfileScreens(
         onPauseOrDispose {}
     }
     // Remembered outside the save dialog, which runs in another app while this one may be paused.
-    val lifecycle = LocalLifecycleOwner.current.lifecycle
     var waitingForDialog by remember { mutableStateOf<PendingSave?>(null) }
     val saveDialog = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(PDF_MIME_TYPE)) { uri ->
         val pending = waitingForDialog ?: return@rememberLauncherForActivityResult
@@ -300,9 +298,8 @@ private fun ProfileScreens(
                 is SaveResult.Saved -> {
                     destination = Destination.Start
                     isShowingRetentionNotice = result.isFirstInvoice
-                    // Android lets an app open another one only while it is in front, which it may not be again yet.
-                    val isEmailOpen = lifecycle.withResumed { files.emailStep.open(pending.email) }
-                    show(messages.after(result, isEmailOpen))
+                    val occasion = if (result.isCorrectedInPlace) SendOccasion.CORRECTED else SendOccasion.SAVED
+                    sendChoice.ask(InvoiceToSend(result.number, occasion, pending.email, pending.pdf))
                 }
                 is SaveResult.NotWritten -> show(messages.after(result))
                 is SaveResult.NotIssued -> {
@@ -335,10 +332,13 @@ private fun ProfileScreens(
     LaunchedEffect(isNewInvoiceRequested, canOpenNewInvoice) {
         if (!isNewInvoiceRequested || !canOpenNewInvoice) return@LaunchedEffect
         destination.openDraft()?.let(draftActions::leave)
+        sendChoice.close()
         openNewInvoice()
         onNewInvoiceOpened()
     }
-    if (isShowingRetentionNotice) {
+    SendChoiceSheet(sendChoice)
+    // One question at a time: the notice waits until the performer has chosen how to send the invoice.
+    if (isShowingRetentionNotice && sendChoice.waiting == null) {
         RetentionNotice(onDismiss = { isShowingRetentionNotice = false })
     }
     when (val shown = destination) {
@@ -603,24 +603,14 @@ private suspend fun pendingSaveOf(
 }
 
 /**
- * The texts that follow a save, read while composing because the save runs outside it. Each takes the number. A correction
- * that keeps its number has its own ([REQ-039](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-039)).
+ * The texts that follow a save that did not work, read while composing because the save runs outside it. Each takes the
+ * number. A correction that keeps its number has its own ([REQ-039](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-039)).
  */
 private class SaveMessages(
-    val saved: String,
-    val savedWithoutEmail: String,
     val notWritten: String,
     val numberIssued: String,
-    val corrected: String,
-    val correctedWithoutEmail: String,
     val correctionNotWritten: String,
 ) {
-    fun after(result: SaveResult.Saved, isEmailOpen: Boolean): String {
-        val withEmail = if (result.isCorrectedInPlace) corrected else saved
-        val withoutEmail = if (result.isCorrectedInPlace) correctedWithoutEmail else savedWithoutEmail
-        return (if (isEmailOpen) withEmail else withoutEmail).format(result.number)
-    }
-
     fun after(result: SaveResult.NotWritten): String =
         (if (result.isCorrectedInPlace) correctionNotWritten else notWritten).format(result.number)
 }

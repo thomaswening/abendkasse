@@ -67,7 +67,7 @@ class OpenedInvoiceScreenTest {
         // Assert
         composeRule.onNodeWithText("Rechnung 2026-002").assertIsDisplayed()
         composeRule.onNodeWithContentDescription("Rechnung 2026-002 als PDF").assertIsDisplayed()
-        composeRule.onNodeWithText("Erneut senden").assertIsDisplayed()
+        composeRule.onNodeWithText("Senden").assertIsDisplayed()
         composeRule.onNodeWithText("Erneut speichern").assertIsDisplayed()
     }
 
@@ -131,13 +131,13 @@ class OpenedInvoiceScreenTest {
                 end1 = center + Offset(200f, 0f),
             )
         }
-        val buttonPosition = composeRule.onNodeWithText("Erneut senden").fetchSemanticsNode().positionInRoot
+        val buttonPosition = composeRule.onNodeWithText("Senden").fetchSemanticsNode().positionInRoot
 
         // Act
         composeRule.onRoot().performTouchInput { swipeUp(startY = centerY + 40f, endY = centerY - 40f) }
 
         // Assert
-        assertEquals(buttonPosition, composeRule.onNodeWithText("Erneut senden").fetchSemanticsNode().positionInRoot)
+        assertEquals(buttonPosition, composeRule.onNodeWithText("Senden").fetchSemanticsNode().positionInRoot)
     }
 
     @Test

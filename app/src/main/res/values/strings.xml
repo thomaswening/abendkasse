@@ -237,7 +237,6 @@
     <string name="correction_unchanged">An der Rechnung hat sich nichts geändert. Zum erneuten Senden oder Speichern öffne sie in der Liste.</string>
     <string name="correction_already_replaced">%1$s wurde schon durch %2$s ersetzt. Diese Korrektur geht nicht mehr.</string>
     <string name="correction_done">Rechnung %1$s korrigiert</string>
-    <string name="correction_done_no_email_app">Rechnung %1$s korrigiert. Für den Versand fehlt eine E-Mail-App.</string>
     <string name="correction_not_written">Die Datei konnte nicht gespeichert werden. Die Rechnung %1$s ist, wie sie war.</string>
 
     <!-- The one question about all notes (REQ-016) -->
@@ -280,7 +279,6 @@
     <string name="preview_page">Rechnung %1$s als PDF</string>
     <string name="preview_save">Speichern</string>
     <string name="save_done">Rechnung %1$s gespeichert</string>
-    <string name="save_done_no_email_app">Rechnung %1$s gespeichert. Für den Versand fehlt eine E-Mail-App.</string>
     <string name="save_not_written">Die Datei konnte nicht gespeichert werden. Die Nummer %1$s ist noch frei.</string>
     <string name="save_number_issued">Die Nummer %1$s ist schon vergeben. Es wurde nichts gespeichert.</string>
     <!-- Worded by Thomas, 20 December 2026 (REQ-021). -->
@@ -288,16 +286,26 @@
     <string name="retention_text">Rechnungen musst du acht Jahre lang aufbewahren (§\u00A014b UStG). Dein Archiv sind die PDFs, die du speicherst, etwa in Google Drive. Die Kopie in abendkasse ist kein Archiv: Sie geht verloren, wenn du die App deinstallierst oder ihre Daten löschst.</string>
     <string name="retention_confirm">Verstanden</string>
 
+    <!-- How to send an invoice (REQ-022). Tried by Thomas as a click dummy, 30 December 2026. -->
+    <string name="send_title">Rechnung %1$s senden</string>
+    <string name="send_email">Per E-Mail senden</string>
+    <string name="send_email_to">An %1$s</string>
+    <string name="send_email_without_address">Keine E-Mail-Adresse gespeichert</string>
+    <string name="send_share">Mit anderer App teilen</string>
+    <string name="send_share_detail">Zum Beispiel WhatsApp, Telegram oder Google Drive</string>
+    <string name="send_later">Später senden</string>
+    <string name="send_later_detail">Du findest sie in der Liste</string>
+    <string name="send_no_email_app">Für den Versand per E-Mail fehlt eine E-Mail-App.</string>
+    <string name="send_no_file">Die PDF konnte nicht übergeben werden. Vielleicht ist der Speicher des Handys voll.</string>
+
     <!-- An opened invoice (REQ-033) -->
     <string name="opened_title">Rechnung %1$s</string>
-    <string name="opened_send">Erneut senden</string>
+    <string name="opened_send">Senden</string>
     <string name="opened_correct">Korrigieren</string>
     <string name="opened_replaced_by">Ersetzt durch die Rechnung %1$s vom %2$s. Korrigieren kannst du nur die neueste Rechnung.</string>
     <string name="opened_open_newest">Neueste öffnen: %1$s</string>
     <string name="opened_save">Erneut speichern</string>
     <!-- Agreed with Thomas, 24 December 2026. -->
     <string name="opened_redrawn">Die PDF-Kopie fehlte. abendkasse hat sie aus den gespeicherten Daten neu erstellt. Maßgeblich bleibt die PDF, die du gespeichert oder gesendet hast.</string>
-    <string name="opened_no_email_app">Für den Versand fehlt eine E-Mail-App.</string>
-    <string name="opened_not_attached">Die PDF konnte nicht an die E-Mail angehängt werden. Vielleicht ist der Speicher des Handys voll.</string>
     <string name="opened_not_written">Die Datei konnte nicht gespeichert werden. Bitte versuche es an einem anderen Ort.</string>
 </resources>

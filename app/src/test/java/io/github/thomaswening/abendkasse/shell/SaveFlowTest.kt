@@ -35,6 +35,7 @@ import io.github.thomaswening.abendkasse.profile.Profile
 import io.github.thomaswening.abendkasse.profile.inMemoryProfileStore
 import io.github.thomaswening.abendkasse.saving.FakeDocuments
 import io.github.thomaswening.abendkasse.saving.FakeEmailStep
+import io.github.thomaswening.abendkasse.saving.FakeShareStep
 import io.github.thomaswening.abendkasse.saving.InvoiceEmail
 import io.github.thomaswening.abendkasse.saving.OWN_COPIES_FOLDER
 import io.github.thomaswening.abendkasse.saving.OwnCopies
@@ -55,8 +56,6 @@ import org.robolectric.annotation.GraphicsMode
 /** How long a test waits for the store, the database and the files, in milliseconds. */
 private const val TIMEOUT_MILLIS = 5_000L
 
-/** How long a test waits for a message to go away, in milliseconds: a short snackbar shows for four seconds. */
-private const val SNACKBAR_TIMEOUT_MILLIS = 10_000L
 
 /** Where CI collects the screenshots for the pull request's demo report. */
 private const val SCREENSHOT_FOLDER = "build/outputs/roborazzi"
@@ -104,6 +103,7 @@ class SaveFlowTest {
     private val archive = InvoiceArchive(database)
     private val documents = FakeDocuments()
     private var emailStep = FakeEmailStep()
+    private val shareStep = FakeShareStep()
     private val saveDialog = FakeSaveDialog(answer = CHOSEN_PLACE)
 
     /** [REQ-047](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-047) */
@@ -272,12 +272,14 @@ class SaveFlowTest {
 
     /** [REQ-021](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-021) */
     @Test
-    fun `the first saved invoice brings the retention notice`() {
+    fun `the first saved invoice brings the retention notice once its way out is chosen`() {
         // Arrange
         openForm(PROFILE_WITHOUT_PREVIEW)
 
-        // Act
         tapGenerate()
+
+        // Act
+        choose("Später senden")
 
         // Assert
         waitForText("Rechnungen aufbewahren")
@@ -290,10 +292,9 @@ class SaveFlowTest {
         // Arrange
         openForm(PROFILE_WITHOUT_PREVIEW)
         tapGenerate()
+        choose("Später senden")
         waitForText("Verstanden")
         composeRule.onNodeWithText("Verstanden").performClick()
-        // The message about the first invoice covers the form's button until it is gone.
-        waitForTextGone("Rechnung 2026-001 gespeichert")
         saveDialog.answer = Uri.parse("content://invented.documents/Rechnungen/Rechnung_2026-002_Keller-Example.pdf")
         composeRule.onNodeWithText("Neue Rechnung").performClick()
 
@@ -302,19 +303,22 @@ class SaveFlowTest {
 
         // Assert
         waitForText("2026-002 · 20.09.2026")
+        choose("Später senden")
         assertEquals(0, composeRule.onAllNodesWithText("Rechnungen aufbewahren").fetchSemanticsNodes().size)
     }
 
     /** [REQ-022](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-022), [REQ-023](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-023), [REQ-001](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-001) */
     @Test
-    fun `a saved invoice opens the email with the PDF, the recipient and the filled templates`() {
-        // Act
+    fun `the email of a saved invoice holds the PDF, the recipient and the filled templates`() {
+        // Arrange
         openForm(PROFILE_WITHOUT_PREVIEW, FORM_WITH_CLIENT_EMAIL)
         tapGenerate()
 
+        // Act
+        choose("Per E-Mail senden")
+
         // Assert
-        waitForSavedInvoice()
-        val email = emailStep.opened.single()
+        val email = waitForEmail()
         assertEquals("kasse@example.org", email.recipient)
         assertEquals("Rechnung 2026-001 – Example Night, 19.09.2026", email.text.subject)
         assertEquals("Rechnung_2026-001_Keller-Example.pdf", email.attachmentName)
@@ -323,7 +327,7 @@ class SaveFlowTest {
 
     /** [REQ-022](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-022), [REQ-019](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-019) */
     @Test
-    fun `a cancelled save opens no email`() {
+    fun `a cancelled save asks nothing about sending`() {
         // Arrange
         saveDialog.answer = null
         openForm(PROFILE_WITHOUT_PREVIEW)
@@ -333,7 +337,7 @@ class SaveFlowTest {
 
         // Assert
         waitForSaveDialog()
-        assertEquals(emptyList<InvoiceEmail>(), emailStep.opened)
+        composeRule.onNodeWithText("Per E-Mail senden").assertDoesNotExist()
     }
 
     /** [REQ-022](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-022) */
@@ -342,13 +346,77 @@ class SaveFlowTest {
         // Arrange
         emailStep = FakeEmailStep(hasEmailApp = false)
         openForm(PROFILE_WITHOUT_PREVIEW)
+        tapGenerate()
+
+        // Act
+        choose("Per E-Mail senden")
+
+        // Assert
+        waitForText("Für den Versand per E-Mail fehlt eine E-Mail-App.")
+        waitForSavedInvoice()
+    }
+
+    /** [REQ-022](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-022) */
+    @Test
+    fun `after saving nothing opens until the performer chooses`() {
+        // Arrange
+        openForm(PROFILE_WITHOUT_PREVIEW)
 
         // Act
         tapGenerate()
 
         // Assert
-        waitForText("Rechnung 2026-001 gespeichert. Für den Versand fehlt eine E-Mail-App.")
+        waitForText("Rechnung 2026-001 gespeichert")
         waitForSavedInvoice()
+        assertEquals(0, emailStep.opened.size + shareStep.shared.size)
+    }
+
+    /** [REQ-022](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-022) */
+    @Test
+    fun `a saved invoice is shared with another app as the PDF alone`() {
+        // Arrange
+        openForm(PROFILE_WITHOUT_PREVIEW)
+        tapGenerate()
+
+        // Act
+        choose("Mit anderer App teilen")
+
+        // Assert
+        composeRule.waitUntil(TIMEOUT_MILLIS) { shareStep.shared.isNotEmpty() }
+        val (pdf, name) = shareStep.shared.single()
+        assertTrue(pdf.exists())
+        assertEquals("Rechnung_2026-001_Keller-Example.pdf", name)
+        assertEquals(emptyList<InvoiceEmail>(), emailStep.opened)
+    }
+
+    /** [REQ-022](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-022) */
+    @Test
+    fun `sending later opens no app and leaves the invoice in the list`() {
+        // Arrange
+        openForm(PROFILE_WITHOUT_PREVIEW)
+        tapGenerate()
+
+        // Act
+        choose("Später senden")
+
+        // Assert
+        waitForSavedInvoice()
+        composeRule.onNodeWithText("Per E-Mail senden").assertDoesNotExist()
+        assertEquals(0, emailStep.opened.size + shareStep.shared.size)
+    }
+
+    /** [REQ-022](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-022), [REQ-021](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-021) */
+    @Test
+    fun `the retention notice waits until the performer has chosen`() {
+        // Arrange
+        openForm(PROFILE_WITHOUT_PREVIEW)
+
+        // Act
+        tapGenerate()
+
+        // Assert
+        waitForText("Später senden")
+        composeRule.onNodeWithText("Rechnungen aufbewahren").assertDoesNotExist()
     }
 
     /** [REQ-011](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-011), [REQ-023](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-023), [REQ-019](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-019) */
@@ -389,10 +457,10 @@ class SaveFlowTest {
 
         // Act
         tapGenerate()
+        choose("Per E-Mail senden")
 
         // Assert
-        waitForSavedInvoice()
-        assertEquals("buchhaltung@example.com", emailStep.opened.single().recipient)
+        assertEquals("buchhaltung@example.com", waitForEmail().recipient)
     }
 
     /** [REQ-011](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-011), [REQ-023](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-023) */
@@ -405,12 +473,13 @@ class SaveFlowTest {
 
         // Act
         tapGenerate()
+        choose("Per E-Mail senden")
 
         // Assert
         waitForSavedInvoice()
         assertEquals(before, storedClients().filter { client -> client.name != "Keller Kultur e. V." })
         assertEquals(2, storedClients().size)
-        assertEquals("kasse@example.org", emailStep.opened.single().recipient)
+        assertEquals("kasse@example.org", waitForEmail().recipient)
     }
 
     /** [REQ-011](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-011), [REQ-019](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-019) */
@@ -462,6 +531,7 @@ class SaveFlowTest {
         // Arrange
         openForm(PROFILE_WITHOUT_PREVIEW)
         tapGenerate()
+        choose("Später senden")
         waitForText("Rechnungen aufbewahren")
         waitForSavedInvoice()
 
@@ -473,7 +543,7 @@ class SaveFlowTest {
     private fun openForm(profile: Profile = INVENTED_PROFILE, form: InvoiceFormState = COMPLETE_FORM_WITH_NEW_CLIENT) {
         val store = inMemoryProfileStore()
         runBlocking { store.save(profile) }
-        val files = InvoiceFiles(archive, documents, OwnCopies(folder.root.resolve(OWN_COPIES_FOLDER)), emailStep)
+        val files = InvoiceFiles(archive, documents, OwnCopies(folder.root.resolve(OWN_COPIES_FOLDER)), emailStep, shareStep)
         composeRule.setContent {
             CompositionLocalProvider(LocalActivityResultRegistryOwner provides saveDialog) {
                 AbendkasseTheme {
@@ -509,6 +579,17 @@ class SaveFlowTest {
         composeRule.onNodeWithText("Rechnung erstellen").performScrollTo().performClick()
     }
 
+    /** Taps [way] in the choice that follows a save. */
+    private fun choose(way: String) {
+        waitForText(way)
+        composeRule.onNodeWithText(way).performClick()
+    }
+
+    private fun waitForEmail(): InvoiceEmail {
+        composeRule.waitUntil(TIMEOUT_MILLIS) { emailStep.opened.isNotEmpty() }
+        return emailStep.opened.single()
+    }
+
     /** Waits until the save dialog was shown and answered. The form alone says nothing: it stays while the PDF is made. */
     private fun waitForSaveDialog() = composeRule.waitUntil(TIMEOUT_MILLIS) {
         composeRule.waitForIdle()
@@ -520,10 +601,6 @@ class SaveFlowTest {
      * that ends earlier closes it while the app still uses it, and fails now and then.
      */
     private fun waitForSavedInvoice() = waitForText("2026-001 · 20.09.2026")
-
-    private fun waitForTextGone(text: String) {
-        composeRule.waitUntil(SNACKBAR_TIMEOUT_MILLIS) { composeRule.onAllNodesWithText(text).fetchSemanticsNodes().isEmpty() }
-    }
 
     private fun waitForText(text: String) {
         composeRule.waitUntil(TIMEOUT_MILLIS) { composeRule.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty() }

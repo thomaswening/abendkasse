@@ -101,13 +101,21 @@ Nothing is saved yet.
 
 ## Step 6: Send it
 
-Your email app opens with a new email.
-If you have several email apps, Android asks which one to use.
-The invoice is attached, and the subject and the text are filled in.
+abendkasse asks how you want to send the invoice.
+Version 0.1.0 does not ask yet: it opens the email at once.
 
-1. Check the address in the **To** field, or type it in.
-2. Add your name below *Mit freundlichen Grüßen*. abendkasse does not do that yet.
-3. Send the email.
+<img src="../images/send.png" alt="The invoice 2026-001 is saved. Three choices: send by email, share with another app, send later" width="240">
+
+- **Per E-Mail senden** (send by email) opens a new email with the invoice attached. The subject and the text are filled in.
+- **Mit anderer App teilen** (share with another app) hands the PDF to WhatsApp or any other app. [Send an invoice by WhatsApp](../how-to/send-by-whatsapp.md) shows how.
+- **Später senden** (send later) sends nothing. The invoice waits on the start screen: tap it, then **Senden** (send).
+
+To send it by email:
+
+1. Tap **Per E-Mail senden**. If you have several email apps, Android asks which one to use.
+2. Check the address in the **To** field, or type it in.
+3. Add your name below *Mit freundlichen Grüßen*. abendkasse does not do that yet.
+4. Send the email.
 
 Go back to abendkasse.
 After your first invoice, it reminds you to keep your invoices for eight years.
@@ -116,7 +124,7 @@ Tap **Verstanden** (understood).
 
 ## What you have now
 
-Your invoice is sent.
+Your invoice is written and, unless you chose to send it later, sent.
 The PDF is in the folder you chose, and the start screen lists the invoice.
 
 <img src="../images/start.png" alt="The start screen lists Bar Example, invoice 2026-001 of 17 August 2026, 200 euros" width="240">

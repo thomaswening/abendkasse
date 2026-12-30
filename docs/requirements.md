@@ -1,5 +1,5 @@
 # abendkasse: Verifiable Product Requirements
-Version: 0.43 draft | 30 December 2026
+Version: 0.44 draft | 30 December 2026
 
 **Status:**
 
@@ -69,11 +69,11 @@ The Word export is also opened in Microsoft Word on Thomas's Windows laptop ([RE
 ## 1. Purpose and users
 
 <a id="req-001"></a>**REQ-001 — Purpose (SHALL).**
-abendkasse SHALL turn the gig data of one gig into a finished invoice PDF, store it and hand it to the performer's email ready to send, so that the performer types only the [gig data](#gig-data) and presses one button.
+abendkasse SHALL turn the gig data of one gig into a finished invoice PDF, store it and hand it ready to send to the app the performer chooses ([REQ-022](#req-022)), so that the performer types only the [gig data](#gig-data) and presses one button.
 
 - **Rationale:** writing an invoice after a gig is a small task that gets postponed because of the friction of copying fixed data, counting invoice numbers and attaching files.
   The tagline states the goal: "Gig done. Invoice sent."
-- **Decided:** Thomas, in the intake, 11 November 2026.
+- **Decided:** Thomas, in the intake, 11 November 2026; 30 December 2026 (any app, not only the email).
 
 <a id="req-002"></a>**REQ-002 — First user: a DJ under the small-business rule (SHALL).**
 The first release SHALL serve a DJ who invoices clubs and event companies in Germany under the [small-business rule](glossary.md#small-business-rule).
@@ -565,7 +565,7 @@ flowchart TD
 - **Decided:** Thomas, 11 November 2026 (the three cases); 17 December 2026 (the switches and their first values; [OPEN-I](#open-i)); 22 December 2026 (a typed fee stays, with a note; the highest number is the last invoice; before slice 3.6); 22 December 2026 (client and fee from the last time, with the line that names the gig, before slice 3.9; replaces the rule that a rate not kept for the venue is never proposed).
 
 <a id="req-047"></a>**REQ-047 — Preview before saving (SHALL).**
-WHILE the preview switch in the profile is on, abendkasse SHALL show the PDF after the button of [REQ-014](#req-014) and SHALL save and send only after the performer confirms.
+WHILE the preview switch in the profile is on, abendkasse SHALL show the PDF after the button of [REQ-014](#req-014) and SHALL go on to saving and sending only after the performer confirms.
 WHILE it is off, abendkasse SHALL go straight to the save step.
 The switch SHALL be on after installation.
 
@@ -670,13 +670,13 @@ The PDF SHALL stay the invoice that is sent and archived.
 ## 6. Saving and archive
 
 <a id="req-019"></a>**REQ-019 — The PDF is saved before it is sent (SHALL).**
-WHEN the performer presses the button of [REQ-014](#req-014), THEN abendkasse SHALL open Android's save dialog for the PDF before it opens the email.
+WHEN the performer presses the button of [REQ-014](#req-014), THEN abendkasse SHALL open Android's save dialog for the PDF before the invoice can be sent ([REQ-022](#req-022)).
 The performer SHALL choose the place in that dialog each time, for example a folder in Google Drive.
 abendkasse SHALL also keep its own copy of every PDF it generated.
 WHEN the performer cancels the save dialog, THEN abendkasse SHALL return to the form and SHALL NOT use up the invoice number.
 
 - **Rationale:** the PDFs saved where the performer chose are the archive.
-  A PDF only attached to an email can be lost with the email.
+  A PDF that was only sent can be lost with the message.
   Saving through the dialog reaches Google Drive without abendkasse signing in to anything ([REQ-024](#req-024)).
   abendkasse's own copy lets the list re-send and export an invoice offline ([REQ-033](#req-033)).
 - **Decided:** Thomas, 17 December 2026 (the dialog each time; abendkasse's own copy).
@@ -715,12 +715,13 @@ It SHALL say that abendkasse's own copy is not an archive.
 abendkasse SHALL list the invoices it generated, newest first, with number, date, venue and fee.
 Invoice drafts SHALL be listed apart from them ([REQ-052](#req-052)).
 WHEN the performer taps an invoice in the list, THEN abendkasse SHALL open its PDF from abendkasse's own copy ([REQ-019](#req-019)).
-From there, the performer SHALL be able to send the invoice again and save it again.
+From there, the performer SHALL be able to send the invoice, whether or not it was sent before, and save it again.
 Once the Word export is built, it SHALL start from there too ([REQ-043](#req-043)).
 Every invoice SHALL also be correctable from there ([REQ-039](#req-039)).
 An invoice replaced by one with another number SHALL stay in the list and SHALL name that number: "Ersetzt durch 2026-017".
 WHEN it is opened, THEN a line above the page SHALL name the number and the date of the invoice that replaced it.
-Sending again SHALL open the email of [REQ-022](#req-022), to the client's address as it is stored at that moment ([REQ-023](#req-023)).
+Sending SHALL offer the email and the other apps of [REQ-022](#req-022).
+The email SHALL go to the client's address as it is stored at that moment ([REQ-023](#req-023)).
 Saving again SHALL open Android's save dialog and SHALL NOT use a number.
 IF abendkasse's own copy is missing, THEN abendkasse SHALL create the PDF again from the stored invoice, keep it as its copy and say so above the page.
 It SHALL also say that the PDF the performer saved or sent is the one that counts.
@@ -733,22 +734,31 @@ It SHALL also say that the PDF the performer saved or sent is the one that count
   Looking at the invoice also comes before re-sending it or exporting it as Word.
 - **Rationale:** the stored invoice holds everything the PDF shows, so a new one has the same number, date, addresses and amount.
   A later version of abendkasse may draw it differently or word a fixed text differently, so the performer is told.
-- **Decided:** Thomas, 17 December 2026 (a simple list in the first release; search later, [REQ-045](#req-045)); opening an invoice by tapping it, after trying the click dummy; 24 December 2026 (every invoice can be corrected; a missing copy is created again and said so, before slice 4.2); 26 December 2026 (how a replaced invoice is marked, after trying a click dummy).
+- **Decided:** Thomas, 17 December 2026 (a simple list in the first release; search later, [REQ-045](#req-045)); opening an invoice by tapping it, after trying the click dummy; 24 December 2026 (every invoice can be corrected; a missing copy is created again and said so, before slice 4.2); 26 December 2026 (how a replaced invoice is marked, after trying a click dummy); 30 December 2026 (another app as well as the email, after trying a click dummy).
 
 ## 7. Sending
 
-<a id="req-022"></a>**REQ-022 — Email pre-filled with the PDF attached (SHALL).**
-AFTER the PDF is saved, abendkasse SHALL open an email with the PDF attached, a subject and a body text pre-filled from templates in the profile.
+<a id="req-022"></a>**REQ-022 — Send by email or with another app (SHALL).**
+AFTER the PDF is saved, abendkasse SHALL let the performer choose: send it by email, share it with another app, or send it later.
+WHEN the performer chooses another app, THEN abendkasse SHALL open Android's share menu with the PDF and without a text.
+WHEN the performer chooses the email, THEN abendkasse SHALL open an email with the PDF attached, a subject and a body text pre-filled from templates in the profile.
 Android SHALL let the performer pick the email app; with "Always", the email opens directly in that app afterwards.
 The performer SHALL be able to edit both templates in the profile, with placeholders for the invoice number, event name, gig date and venue: `{Nummer}`, `{Veranstaltung}`, `{Datum}` and `{Veranstaltungsort}`, named as in the item line's template ([REQ-006](#req-006)).
 The performer SHALL review and send it.
 abendkasse SHALL NOT send anything itself.
 
 - **Example:** the default subject "Rechnung {Nummer} – {Veranstaltung}, {Datum}" gives "Rechnung 2026-003 – Example Night, 19.09.2026".
+- **Example:** the performer knows the organiser well and shares the PDF with WhatsApp, with a line written there.
+  A large club in another city gets the email with its formal text.
+- **Rationale:** which app fits depends on how well the performer knows the recipient, so abendkasse asks each time.
+  A message to someone they know is personal and written on the spot, so abendkasse adds no text.
+  Android's share menu offers every app that takes a PDF, so no app needs support of its own.
+- **Rationale:** an invoice may be written before it is due to be sent.
+  It then waits in the list ([REQ-033](#req-033)).
 - **Rationale:** sending stays under the performer's control.
   abendkasse needs no email account.
   The chooser keeps working if the performer changes email apps.
-- **Decided:** Thomas, 17 December 2026 (Android's email step with the app chooser; [OPEN-B](#open-b)); 18 December 2026 (the placeholder names).
+- **Decided:** Thomas, 17 December 2026 (Android's email step with the app chooser; [OPEN-B](#open-b)); 18 December 2026 (the placeholder names); 30 December 2026 (the choice after saving and any other app, after trying a click dummy).
 
 <a id="req-023"></a>**REQ-023 — Client email address (SHOULD).**
 abendkasse SHOULD store an optional email address per client.
@@ -922,11 +932,15 @@ A later release COULD add items besides the fee.
 <a id="req-037"></a>**REQ-037 — Cancellation invoices (COULD).**
 A later release COULD issue a cancellation invoice (*Stornorechnung*) that refers to a wrong invoice.
 
-<a id="req-040"></a>**REQ-040 — Fixed folder in Google Drive (COULD).**
-A later release COULD save each PDF into a fixed Google Drive folder without the save dialog ([REQ-019](#req-019)).
+<a id="req-040"></a>**REQ-040 — Fixed folder (COULD).**
+A later release COULD save each PDF into a fixed folder, on the phone or in Google Drive, without the save dialog ([REQ-019](#req-019)).
 
-- **Note:** it needs a sign-in with Google, a registered app there and the network permission that [REQ-024](#req-024) rules out for the first release.
-- **Decided:** Thomas, 17 December 2026 (the dialog in the first release instead).
+- **Rationale:** the PDFs usually go to the same folder, so the dialog costs a step each time.
+- **Note:** Android lets the performer choose a folder on the phone once.
+  It does not allow the Downloads folder itself, only a folder inside it.
+- **Note:** whether Google Drive offers its folders this way is not known.
+  If it does not, a Drive folder needs a sign-in with Google, a registered app there and the network permission that [REQ-024](#req-024) rules out.
+- **Decided:** Thomas, 17 December 2026 (the dialog in the first release instead); 30 December 2026 (a folder on the phone too, to be investigated at some point; the dialog stays for now).
 
 <a id="req-044"></a>**REQ-044 — Desktop version (COULD).**
 A later release COULD run abendkasse on a computer.
@@ -1062,3 +1076,4 @@ Git has every earlier wording.
 | 0.41 | 30 Dec 2026 | Trying slice 4.3 | A correction that would change nothing on the invoice is refused ([REQ-039](#req-039)). |
 | 0.42 | 30 Dec 2026 | Before the first release | The Word export comes after v0.1.0 ([REQ-043](#req-043)). How a release is signed and started is in [ADR-0003](adr/0003-signed-releases-from-a-tag.md); corrected: Skip the Fluff has decided on such releases but not built them yet ([REQ-028](#req-028)). |
 | 0.43 | 30 Dec 2026 | First release | v0.1.0 is out. No requirement changes. |
+| 0.44 | 30 Dec 2026 | Slice 6.1 | After saving, the performer chooses between the email, any other app and sending later ([REQ-022](#req-022)); an opened invoice offers the same ([REQ-033](#req-033)). [REQ-001](#req-001), [REQ-019](#req-019) and [REQ-047](#req-047) speak of sending instead of the email. A fixed folder on the phone joins the one in Google Drive as a later possibility ([REQ-040](#req-040)). |

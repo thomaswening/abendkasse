@@ -9,7 +9,7 @@ Gig done. Invoice sent.
 
 abendkasse writes invoices for DJs after the gig.
 You type in only what changes ([venue](docs/glossary.md#venue), event, date, times, fee) and press one button.
-abendkasse fills in everything else, generates the PDF, saves it with your other invoices and opens your email with the PDF attached.
+abendkasse fills in everything else, generates the PDF, saves it with your other invoices and hands it to your email, WhatsApp or any other app.
 You review and send.
 
 It is a free Android app, for Android 10 and later.
@@ -51,10 +51,11 @@ The order of what comes next is in the [roadmap](docs/roadmap.md#milestone-2-eve
 ## Status
 
 The [first release](docs/glossary.md#first-release), [0.1.0](https://github.com/thomaswening/abendkasse/releases/tag/v0.1.0), is out since 30 December 2026.
-abendkasse takes the [performer](docs/glossary.md#performer)'s details once, keeps an unfinished invoice as a [draft](docs/requirements.md#invoice-draft), turns a gig into an invoice PDF, saves it where you choose and opens your email with it attached.
+abendkasse takes the [performer](docs/glossary.md#performer)'s details once, keeps an unfinished invoice as a [draft](docs/requirements.md#invoice-draft), turns a gig into an invoice PDF, saves it where you choose and hands it to your email or any other app.
 Earlier invoices can be opened, sent, saved again and corrected.
 It was built for its author, a DJ who uses it for real invoices.
-Sending by WhatsApp comes next ([where the project stands](docs/roadmap.md#where-the-project-stands)).
+Sending with any app, such as WhatsApp, is newer than 0.1.0 and comes with the next release.
+What is built next is in the [roadmap](docs/roadmap.md#where-the-project-stands).
 
 To install it, download the signed [APK](docs/glossary.md#apk) from the [releases page](https://github.com/thomaswening/abendkasse/releases/latest).
 [Install and update abendkasse](docs/user/how-to/install-and-update.md) shows how.
