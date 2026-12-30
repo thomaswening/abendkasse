@@ -1354,6 +1354,16 @@ class InvoiceFormScreenTest {
         composeRule.onRoot().captureRoboImage("$SCREENSHOT_FOLDER/correction-part-1.png")
     }
 
+    /** [REQ-039](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-039), [REQ-021](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-021) */
+    @Test
+    fun `a correction that keeps its number asks to keep the PDF of a version already sent`() {
+        // Act
+        showForm(CORRECTION_FORM.at(FormPart.INVOICE))
+
+        // Assert
+        composeRule.onNodeWithText("Hast du sie schon verschickt, bewahre sie acht Jahre lang auf", substring = true).assertExists()
+    }
+
     private fun tapGenerate() {
         composeRule.onNodeWithText(GENERATE_LABEL).performScrollTo().performClick()
     }

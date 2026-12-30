@@ -26,6 +26,7 @@ import androidx.compose.ui.unit.dp
 import io.github.thomaswening.abendkasse.R
 import io.github.thomaswening.abendkasse.components.InvoicePage
 import io.github.thomaswening.abendkasse.components.ScreenBar
+import io.github.thomaswening.abendkasse.invoice.InvoiceNumber
 import io.github.thomaswening.abendkasse.invoice.formatGermanDate
 import io.github.thomaswening.abendkasse.saving.OpenedInvoice
 
@@ -41,7 +42,8 @@ private val PAGE_BORDER = 1.dp
 /**
  * An issued invoice, [opened] from the list: its page and below it "Erneut senden", which calls [onSend], "Korrigieren",
  * which calls [onCorrect] ([REQ-039](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-039)), and
- * "Erneut speichern", which calls [onSaveAgain] ([REQ-033](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-033)).
+ * "Erneut speichern", which calls [onSaveAgain]. An invoice that was replaced cannot be corrected: a button to the newest one,
+ * which calls [onOpenNewest], takes the place of "Korrigieren" ([REQ-033](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-033)).
  * Lines above the page say which invoice replaced this one and if the PDF had to be drawn again. Everything scrolls together, so that the buttons stay
  * reachable on a small screen and with large text.
  */
@@ -50,6 +52,7 @@ internal fun OpenedInvoiceScreen(
     opened: OpenedInvoice,
     onSend: () -> Unit,
     onCorrect: () -> Unit,
+    onOpenNewest: (InvoiceNumber) -> Unit,
     onSaveAgain: () -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
@@ -88,23 +91,31 @@ internal fun OpenedInvoiceScreen(
                     .border(PAGE_BORDER, MaterialTheme.colorScheme.outlineVariant)
                     .clipToBounds(),
             )
-            Actions(onSend, onCorrect, onSaveAgain)
+            Actions(onSend, onSaveAgain) {
+                val newest = opened.newest
+                if (opened.replacedBy == null || newest == null) {
+                    SecondaryButton(stringResource(R.string.opened_correct), onCorrect)
+                } else {
+                    SecondaryButton(stringResource(R.string.opened_open_newest, newest.toString())) { onOpenNewest(newest) }
+                }
+            }
         }
     }
 }
 
-/** What the performer can do with the invoice, one button below the other. */
+/** What the performer can do with the invoice, one button below the other, with [correction] in the middle. */
 @Composable
-private fun Actions(onSend: () -> Unit, onCorrect: () -> Unit, onSaveAgain: () -> Unit) {
+private fun Actions(onSend: () -> Unit, onSaveAgain: () -> Unit, correction: @Composable () -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(BUTTON_SPACING)) {
         Button(onClick = onSend, modifier = Modifier.fillMaxWidth()) {
             Text(stringResource(R.string.opened_send))
         }
-        OutlinedButton(onClick = onCorrect, modifier = Modifier.fillMaxWidth()) {
-            Text(stringResource(R.string.opened_correct))
-        }
-        OutlinedButton(onClick = onSaveAgain, modifier = Modifier.fillMaxWidth()) {
-            Text(stringResource(R.string.opened_save))
-        }
+        correction()
+        SecondaryButton(stringResource(R.string.opened_save), onSaveAgain)
     }
+}
+
+@Composable
+private fun SecondaryButton(label: String, onClick: () -> Unit) {
+    OutlinedButton(onClick = onClick, modifier = Modifier.fillMaxWidth()) { Text(label) }
 }

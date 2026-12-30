@@ -167,6 +167,7 @@ Version 8 introduced corrections ([REQ-039](requirements.md#req-039)).
 A correction under the same number changes the row of the invoice.
 One under the next number is a row of its own, and the old row gets `replacedBy`.
 `replaces` is only what the invoice prints, so correcting an invoice again never loses which number replaced which.
+An invoice with a `replacedBy` is refused as the one to correct, so the numbers form a single row that ends at the newest invoice.
 The database does not check these links: an invoice is only ever deleted together with all the others.
 
 The pair of year and counter is the key of `issued_numbers`, so the database itself refuses a number issued twice ([REQ-012](requirements.md#req-012)).

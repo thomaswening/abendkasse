@@ -6,7 +6,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
@@ -46,6 +48,9 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+
+/** The button that deletes a draft without a venue. */
+private const val DRAFT_BIN = "Entwurf löschen: Noch ohne Veranstaltungsort"
 
 /** How long a test waits for the store and the database, in milliseconds. */
 private const val TIMEOUT_MILLIS = 5_000L
@@ -320,6 +325,24 @@ class DraftFlowTest {
         assertTrue(isNewInvoiceRequested)
     }
 
+    /** [REQ-052](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-052) */
+    @Test
+    fun `drafts deleted one after the other come back together`() {
+        // Arrange
+        storeDraft("Rotation Night")
+        storeDraft("Winter Night")
+        showApp()
+        deleteTopRow(thenLeft = arrayOf("Rotation Night"))
+        deleteTopRow(thenLeft = emptyArray())
+        waitForText("2 Entwürfe gelöscht")
+
+        // Act
+        composeRule.onNodeWithText("Rückgängig").performClick()
+
+        // Assert
+        waitForDrafts("Winter Night", "Rotation Night")
+    }
+
     @Test
     fun `screenshot of a deleted draft that can be brought back`() {
         // Arrange
@@ -330,6 +353,20 @@ class DraftFlowTest {
 
         // Act and assert
         composeRule.onRoot().captureRoboImage("$SCREENSHOT_FOLDER/draft-deleted-light.png")
+    }
+
+    @Test
+    fun `screenshot of two deleted drafts that can be brought back together`() {
+        // Arrange
+        storeDraft("Rotation Night")
+        storeDraft("Winter Night")
+        showApp()
+        deleteTopRow(thenLeft = arrayOf("Rotation Night"))
+        deleteTopRow(thenLeft = emptyArray())
+        waitForText("2 Entwürfe gelöscht")
+
+        // Act and assert
+        composeRule.onRoot().captureRoboImage("$SCREENSHOT_FOLDER/drafts-deleted-light.png")
     }
 
     private fun showApp() {
@@ -372,8 +409,17 @@ class DraftFlowTest {
 
     private fun deleteFromRow() {
         waitForText(WINTER_NIGHT_ROW)
-        composeRule.onNodeWithContentDescription("Entwurf löschen: Noch ohne Veranstaltungsort").performClick()
+        composeRule.onNodeWithContentDescription(DRAFT_BIN).performClick()
     }
+
+    /** Deletes the draft listed first and waits until only those for the events [thenLeft] are stored. */
+    private fun deleteTopRow(thenLeft: Array<String>) {
+        composeRule.waitUntil(TIMEOUT_MILLIS) { countOfBins() == thenLeft.size + 1 }
+        composeRule.onAllNodesWithContentDescription(DRAFT_BIN).onFirst().performClick()
+        waitForDrafts(*thenLeft)
+    }
+
+    private fun countOfBins(): Int = composeRule.onAllNodesWithContentDescription(DRAFT_BIN).fetchSemanticsNodes().size
 
     private fun tapRow() {
         waitForText(WINTER_NIGHT_ROW)

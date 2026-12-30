@@ -264,6 +264,8 @@ private fun ProfileScreens(
     }
     val draftActions = rememberDraftActions(drafts, transfer.snackbarHostState, transfer.scope, undoOffers)
     val deletedMessage = stringResource(R.string.stored_deleted)
+    val deletedVenuesMessage = stringResource(R.string.venues_deleted_several)
+    val deletedClientsMessage = stringResource(R.string.clients_deleted_several)
     val savedMessage = stringResource(R.string.editor_saved)
     val listedVenues by remember(knownVenues) { knownVenues.listedVenues }.collectAsState(initial = null)
     val listedClients by remember(knownVenues) { knownVenues.listedClients }.collectAsState(initial = null)
@@ -313,6 +315,13 @@ private fun ProfileScreens(
     val readRemembered = suspend {
         Remembered(knownVenues.mostRecentFirst(), knownVenues.clients(), knownVenues.pastInvoices(), profile.switches)
     }
+    val openInvoice: suspend (InvoiceNumber) -> Unit = { number ->
+        val openedFrom = destination
+        val opened = opening.open(number)
+        // The performer may have tapped something else while the PDF was read.
+        if (opened != null && destination == openedFrom) destination = Destination.IssuedInvoice(opened)
+    }
+    val alreadyReplaced = stringResource(R.string.correction_already_replaced)
     // The shortcut waits for the save dialog to close, and for changes to the settings, the profile, a venue or a
     // client to be saved or discarded. An invoice being written stays behind as a draft.
     val canOpenNewInvoice = waitingForDialog == null && !openedActions.isWaitingForDialog && !destination.hasUnsavedChanges(profile)
@@ -333,19 +342,20 @@ private fun ProfileScreens(
             onOpenDraft = { listed ->
                 transfer.scope.launch {
                     val content = drafts.content(listed.id) ?: return@launch
-                    val corrected = content.correction?.let { correction -> archive.invoice(InvoiceNumber(correction.year, correction.sequence)) }
+                    val correctedNumber = content.correction?.let { correction -> InvoiceNumber(correction.year, correction.sequence) }
+                    val replacement = correctedNumber?.let { number -> archive.replacementOf(number) }
+                    if (correctedNumber != null && replacement != null) {
+                        openInvoice(correctedNumber)
+                        show(alreadyReplaced.format(correctedNumber, replacement.number))
+                        return@launch
+                    }
+                    val corrected = correctedNumber?.let { number -> archive.invoice(number) }
                     val form = content.toForm(profile.itemLineTemplate, readRemembered(), currentDay(), corrected)
                     destination = Destination.NewInvoice(form, OpenDraft(drafts, listed.id, opened = form), isReopened = true)
                 }
             },
             onDeleteDraft = { listed -> draftActions.delete(listed.id) },
-            onOpenInvoice = { listed ->
-                transfer.scope.launch {
-                    val opened = opening.open(listed.number) ?: return@launch
-                    // The performer may have tapped something else while the PDF was read.
-                    if (destination == Destination.Start) destination = Destination.IssuedInvoice(opened)
-                }
-            },
+            onOpenInvoice = { listed -> transfer.scope.launch { openInvoice(listed.number) } },
             listState = listState,
             onOpenSettings = { destination = Destination.Settings(SettingsDraft.of(profile)) },
             modifier = modifier,
@@ -395,6 +405,7 @@ private fun ProfileScreens(
                 undoOffers.offer(
                     delete = { knownVenues.delete(venue) },
                     message = { deleted -> deletedMessage.format(deleted.venue.name) },
+                    severalMessage = deletedVenuesMessage,
                     restore = { deleted -> knownVenues.restore(deleted) },
                 )
             },
@@ -409,6 +420,7 @@ private fun ProfileScreens(
                 undoOffers.offer(
                     delete = { knownVenues.delete(client) },
                     message = { deleted -> deletedMessage.format(deleted.client.name) },
+                    severalMessage = deletedClientsMessage,
                     restore = { deleted -> knownVenues.restore(deleted) },
                 )
             },
@@ -510,6 +522,7 @@ private fun ProfileScreens(
                     }
                 }
             },
+            onOpenNewest = { number -> transfer.scope.launch { openInvoice(number) } },
             onSaveAgain = { openedActions.onSaveAgain(shown.opened) },
             onBack = { destination = Destination.Start },
             modifier = modifier,

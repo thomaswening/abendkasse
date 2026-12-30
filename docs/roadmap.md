@@ -1,5 +1,5 @@
 # abendkasse: Implementation Roadmap
-Draft | 26 December 2026 | Based on [requirements](requirements.md) v0.38
+Draft | 30 December 2026 | Based on [requirements](requirements.md) v0.40
 
 This roadmap says in which order the [first release](glossary.md#first-release) is built.
 Each phase is split into slices.
@@ -227,6 +227,8 @@ Slice 4.3 had two questions to settle first (decided by Thomas, 26 December 2026
   The title is "Berichtigte Rechnung", with the line "Ersetzt die Rechnung 2026-014 vom 21.12.2026." below it.
   An invoice that was never sent does without both.
 - **Its date.** It starts as the day of the correction, and the [performer](glossary.md#performer) can change it.
+
+Trying the slice added a rule (decided by Thomas, 30 December 2026): only the newest invoice in a row of corrections can be corrected.
 
 **Before phase 5, travel and hotel costs are looked at again** (Thomas, 24 December 2026).
 They have not come up on an invoice yet, but probably will.

@@ -10,7 +10,8 @@ import java.io.IOException
 /**
  * An issued invoice opened from the list: what abendkasse [stored], its [pdf] and the first [page] as a picture.
  * [isRedrawn] is true if abendkasse's own copy was missing and the PDF had to be drawn again. [replacedBy] is the invoice that
- * replaced this one, or null ([REQ-039](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-039)).
+ * replaced this one, or null, and [newest] the last one in the row of its corrections, itself if it was not replaced
+ * ([REQ-039](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-039)).
  */
 internal class OpenedInvoice(
     val stored: StoredInvoice,
@@ -18,6 +19,7 @@ internal class OpenedInvoice(
     val page: ImageBitmap,
     val isRedrawn: Boolean,
     val replacedBy: InvoiceReference? = null,
+    val newest: InvoiceNumber? = replacedBy?.number,
 ) {
     val number: String
         get() = stored.invoice.number
@@ -38,23 +40,24 @@ internal class InvoiceOpening(
     suspend fun open(number: InvoiceNumber): OpenedInvoice? {
         val stored = archive.invoice(number) ?: return null
         val replacedBy = archive.replacementOf(number)
-        return fromCopy(stored, replacedBy) ?: redrawn(stored, replacedBy)
+        val newest = archive.newestOf(number)
+        return fromCopy(stored, replacedBy, newest) ?: redrawn(stored, replacedBy, newest)
     }
 
     /** [stored] with the PDF of its copy, or null if that is missing or damaged. */
-    private suspend fun fromCopy(stored: StoredInvoice, replacedBy: InvoiceReference?): OpenedInvoice? {
+    private suspend fun fromCopy(stored: StoredInvoice, replacedBy: InvoiceReference?, newest: InvoiceNumber): OpenedInvoice? {
         val pdf = ownCopies.read(stored.invoice.number) ?: return null
         return try {
-            OpenedInvoice(stored, pdf, documents.pageOf(pdf), isRedrawn = false, replacedBy)
+            OpenedInvoice(stored, pdf, documents.pageOf(pdf), isRedrawn = false, replacedBy, newest)
         } catch (problem: IOException) {
             // Not a whole PDF, for example because the phone switched off while the copy was written.
             null
         }
     }
 
-    private suspend fun redrawn(stored: StoredInvoice, replacedBy: InvoiceReference?): OpenedInvoice {
+    private suspend fun redrawn(stored: StoredInvoice, replacedBy: InvoiceReference?, newest: InvoiceNumber): OpenedInvoice {
         val pdf = documents.pdfOf(stored.invoice)
         ownCopies.keep(stored.invoice.number, pdf)
-        return OpenedInvoice(stored, pdf, documents.pageOf(pdf), isRedrawn = true, replacedBy)
+        return OpenedInvoice(stored, pdf, documents.pageOf(pdf), isRedrawn = true, replacedBy, newest)
     }
 }

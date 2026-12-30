@@ -531,20 +531,6 @@ class InvoiceArchiveTest {
 
     /** [REQ-039](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-039) */
     @Test
-    fun `a replaced invoice stays marked when it is corrected itself`() = runTest {
-        // Arrange
-        archive.issue(STORED_FLAT_INVOICE)
-        archive.issue(CORRECTION_UNDER_NEW_NUMBER)
-
-        // Act
-        archive.issue(CORRECTION)
-
-        // Assert
-        assertEquals(InvoiceNumber(2026, 3), archive.replacementOf(InvoiceNumber(2026, 2))?.number)
-    }
-
-    /** [REQ-039](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-039) */
-    @Test
     fun `a correction of an invoice that is gone stores nothing`() = runTest {
         // Act
         val result = archive.issue(CORRECTION)
@@ -567,6 +553,56 @@ class InvoiceArchiveTest {
 
         // Assert
         assertNull(drafts.content(draftId))
+    }
+
+    /** [REQ-039](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-039) */
+    @Test
+    fun `a replaced invoice is not corrected again, under neither number`() = runTest {
+        // Arrange
+        archive.issue(STORED_FLAT_INVOICE)
+        archive.issue(CORRECTION_UNDER_NEW_NUMBER)
+        val underThirdNumber = CORRECTION.copy(invoice = CORRECTED_GIG_INVOICE.copy(number = "2026-004"))
+
+        // Act
+        val results = listOf(archive.issue(CORRECTION), archive.issue(underThirdNumber))
+
+        // Assert
+        assertEquals(listOf(IssueResult.AlreadyReplaced, IssueResult.AlreadyReplaced), results)
+        assertEquals(STORED_FLAT_INVOICE, archive.invoice(InvoiceNumber(2026, 2)))
+        assertEquals(InvoiceNumber(2026, 3), archive.replacementOf(InvoiceNumber(2026, 2))?.number)
+    }
+
+    /** [REQ-039](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-039) */
+    @Test
+    fun `the replacement can be corrected, which leaves the first invoice's mark as it was`() = runTest {
+        // Arrange
+        issueInvoiceCorrectedTwice()
+
+        // Act
+        val replacedBy = archive.listed().associate { listed -> listed.number.sequence to listed.replacedBy?.sequence }
+
+        // Assert
+        assertEquals(mapOf(2 to 3, 3 to 4, 4 to null), replacedBy)
+    }
+
+    /** [REQ-039](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-039) */
+    @Test
+    fun `the newest invoice is found from every one before it`() = runTest {
+        // Arrange
+        issueInvoiceCorrectedTwice()
+
+        // Act
+        val newest = listOf(2, 3, 4).map { sequence -> archive.newestOf(InvoiceNumber(2026, sequence)) }
+
+        // Assert
+        assertEquals(List(3) { InvoiceNumber(2026, 4) }, newest)
+    }
+
+    /** Issues 2026-002, its correction 2026-003 and that one's correction 2026-004. */
+    private suspend fun issueInvoiceCorrectedTwice() {
+        archive.issue(STORED_FLAT_INVOICE)
+        archive.issue(CORRECTION_UNDER_NEW_NUMBER)
+        archive.issue(CORRECTION.copy(invoice = CORRECTED_GIG_INVOICE.copy(number = "2026-004"), corrected = InvoiceNumber(2026, 3)))
     }
 }
 

@@ -45,8 +45,7 @@ Quotes are short excerpts; the linked pages hold the full wording.
   §14 (4) no. 4 UStG asks for a number issued once, and the corrected invoice is the same invoice.
 - Whether the first version must be kept next to the corrected one.
   [§14b UStG](https://www.gesetze-im-internet.de/ustg_1980/__14b.html) asks for a copy of every invoice issued, for eight years ([REQ-021](../requirements.md#req-021)).
-  That suggests keeping a first version that was sent.
-  No text read here settles it.
+  It names no exception for an invoice corrected later, and no text read here speaks of that case.
 
 ## Conclusion
 
@@ -61,3 +60,5 @@ Decided by Thomas, 26 December 2026:
 - An invoice that was never sent can do without both.
 - The date is the day of the correction, and the performer can change it.
 - The number can be kept in a new year.
+
+Decided by Thomas, 30 December 2026: abendkasse follows the text of §14b UStG and asks the performer to keep a version already sent for eight years.

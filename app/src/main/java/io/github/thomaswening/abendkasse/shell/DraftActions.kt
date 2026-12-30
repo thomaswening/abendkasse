@@ -15,9 +15,9 @@ import kotlinx.coroutines.launch
 
 /**
  * The texts that follow leaving or deleting a draft. [deletedNamed] takes the venue or the event of the deleted one,
- * [deleted] is for a draft with neither.
+ * [deleted] is for a draft with neither and [deletedSeveral] takes how many were deleted in a row.
  */
-internal data class DraftTexts(val kept: String, val deleted: String, val deletedNamed: String) {
+internal data class DraftTexts(val kept: String, val deleted: String, val deletedNamed: String, val deletedSeveral: String) {
     /** The message after deleting [draft], so that two deleted one after the other can be told apart. */
     fun deletedMessage(draft: DraftContent): String {
         val name = draft.venueName.ifBlank { draft.eventName }
@@ -37,6 +37,7 @@ internal fun rememberDraftActions(
         kept = stringResource(R.string.draft_kept),
         deleted = stringResource(R.string.draft_deleted),
         deletedNamed = stringResource(R.string.draft_deleted_named),
+        deletedSeveral = stringResource(R.string.draft_deleted_several),
     )
     return remember(drafts, snackbarHostState, scope, undoOffers, texts) {
         DraftActions(drafts, snackbarHostState, scope, undoOffers, texts)
@@ -69,5 +70,10 @@ internal class DraftActions(
     fun delete(draft: OpenDraft) = offeringUndo { draft.delete() }
 
     private fun offeringUndo(delete: suspend () -> DraftRow?) =
-        undoOffers.offer(delete, message = { deleted -> texts.deletedMessage(deleted.content) }, restore = drafts::restore)
+        undoOffers.offer(
+            delete = delete,
+            message = { deleted -> texts.deletedMessage(deleted.content) },
+            severalMessage = texts.deletedSeveral,
+            restore = drafts::restore,
+        )
 }

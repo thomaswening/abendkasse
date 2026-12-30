@@ -23,6 +23,7 @@
     <string name="draft_kept">Als Entwurf gespeichert</string>
     <string name="draft_deleted">Entwurf gelöscht</string>
     <string name="draft_deleted_named">Entwurf gelöscht: %1$s</string>
+    <string name="draft_deleted_several">%1$d Entwürfe gelöscht</string>
 
     <!-- Setup of the profile on first start (REQ-046), also used to edit the profile -->
     <string name="setup_title">Dein Profil</string>
@@ -91,6 +92,8 @@
     <string name="client_name">Firma oder Name</string>
     <string name="stored_delete">Löschen: %1$s, %2$s</string>
     <string name="stored_deleted">Gelöscht: %1$s</string>
+    <string name="venues_deleted_several">%1$d Veranstaltungsorte gelöscht</string>
+    <string name="clients_deleted_several">%1$d Rechnungsadressen gelöscht</string>
     <string name="editor_save">Speichern</string>
     <string name="editor_saved">Gespeichert</string>
     <string name="editor_note">Gilt für jede neue Rechnung. Andere Rechnungen, die du schon erstellt hast, bleiben, wie sie sind.</string>
@@ -225,7 +228,8 @@
     <string name="correction_no_note">Die Rechnung sieht aus wie jede andere.</string>
     <string name="correction_new_number">Neue Nummer: %1$s</string>
     <string name="correction_new_number_detail">%1$s bleibt in der Liste. Auf der neuen steht: %2$s</string>
-    <string name="correction_saved_file">Die PDF von %1$s, die du selbst gespeichert hast, kann abendkasse nicht ersetzen. Lösche sie, wenn du sie nicht mehr brauchst.</string>
+    <string name="correction_saved_file">Die PDF von %1$s, die du selbst gespeichert hast, kann abendkasse nicht ersetzen. Hast du sie schon verschickt, bewahre sie acht Jahre lang auf (§\u00A014b UStG).</string>
+    <string name="correction_already_replaced">%1$s wurde schon durch %2$s ersetzt. Diese Korrektur geht nicht mehr.</string>
     <string name="correction_done">Rechnung %1$s korrigiert</string>
     <string name="correction_done_no_email_app">Rechnung %1$s korrigiert. Für den Versand fehlt eine E-Mail-App.</string>
     <string name="correction_not_written">Die Datei konnte nicht gespeichert werden. Die Rechnung %1$s ist, wie sie war.</string>
@@ -282,7 +286,8 @@
     <string name="opened_title">Rechnung %1$s</string>
     <string name="opened_send">Erneut senden</string>
     <string name="opened_correct">Korrigieren</string>
-    <string name="opened_replaced_by">Ersetzt durch die Rechnung %1$s vom %2$s.</string>
+    <string name="opened_replaced_by">Ersetzt durch die Rechnung %1$s vom %2$s. Korrigieren kannst du nur die neueste Rechnung.</string>
+    <string name="opened_open_newest">Neueste öffnen: %1$s</string>
     <string name="opened_save">Erneut speichern</string>
     <!-- Agreed with Thomas, 24 December 2026. -->
     <string name="opened_redrawn">Die PDF-Kopie fehlte. abendkasse hat sie aus den gespeicherten Daten neu erstellt. Maßgeblich bleibt die PDF, die du gespeichert oder gesendet hast.</string>
