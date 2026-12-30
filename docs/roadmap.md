@@ -43,7 +43,9 @@ flowchart LR
   p4 --> p5["Phase 5<br/>in progress"]
   p5 --> word["Slice 4.4<br/>Word export<br/>after v0.1.0"]
   classDef done fill:#2e7d32,color:#fff
+  classDef doing fill:#f9a825,color:#000
   class p0,p1,p2,p3,p4 done
+  class p5 doing
 ```
 
 ## How each slice is reviewed (client mode)
