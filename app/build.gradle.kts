@@ -31,8 +31,10 @@ android {
         applicationId = "io.github.thomaswening.abendkasse"
         minSdk = 29 // Android 10 ([ADR-0002](https://github.com/thomaswening/abendkasse/blob/main/docs/adr/0002-native-android-app-structure-and-build.md), point 9)
         targetSdk = 36
-        versionCode = 1
+        // The version of the next release. The release tag must match it
+        // (https://github.com/thomaswening/abendkasse/blob/main/docs/development.md#release-workflow).
         versionName = "0.1.0"
+        versionCode = versionCodeOf(versionName!!)
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -55,6 +57,9 @@ android {
             versionNameSuffix = if (ciBuildNumber == null) "-debug" else "-debug.$ciBuildNumber"
         }
     }
+
+    // The release build has no signing config on purpose: Gradle and its plugins never see the signing key
+    // ([ADR-0003](https://github.com/thomaswening/abendkasse/blob/main/docs/adr/0003-signed-releases-from-a-tag.md), point 2).
 
     buildFeatures {
         compose = true
@@ -143,13 +148,15 @@ tasks.withType<Test>().configureEach {
     }
 }
 
+/** The versionCode of a test build from a computer, below that of every build from CI. */
+val computerBuildVersionCode = 1
+
 // Android refuses to install a test build over one with a higher versionCode, so an older CI build cannot
-// replace a newer one, whose database it might not be able to open.
+// replace a newer one, whose database it might not be able to open. A test build never takes the release's
+// versionCode, which would be above the CI run numbers.
 androidComponents {
     onVariants(selector().withBuildType("debug")) { variant ->
-        if (ciBuildNumber != null) {
-            variant.outputs.forEach { output -> output.versionCode.set(ciBuildNumber) }
-        }
+        variant.outputs.forEach { output -> output.versionCode.set(ciBuildNumber ?: computerBuildVersionCode) }
     }
 }
 
@@ -208,4 +215,17 @@ abstract class CheckNoInternetPermission : DefaultTask() {
         const val ANDROID_NAMESPACE = "http://schemas.android.com/apk/res/android"
         val NETWORK_PERMISSIONS = setOf("android.permission.INTERNET")
     }
+}
+
+/**
+ * Android's versionCode for a release's versionName: major × 1,000,000 + minor × 1,000 + patch, such as
+ * 0.2.1 → 2,001. It rises with every release, so every release installs over the one before
+ * ([REQ-028](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-028)).
+ */
+fun versionCodeOf(versionName: String): Int {
+    val parts = versionName.split(".").map(String::toInt)
+    require(parts.size == 3) { "versionName '$versionName' is not major.minor.patch" }
+    val (major, minor, patch) = parts
+    require(minor < 1_000 && patch < 1_000) { "minor and patch must stay below 1,000: $versionName" }
+    return major * 1_000_000 + minor * 1_000 + patch
 }

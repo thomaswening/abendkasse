@@ -133,6 +133,12 @@ Example: on Android, tapping "Share" and picking Gmail opens a new email with th
 
 - See also: [Web Share API](#web-share-api)
 
+<a id="signing-key"></a>**signing key** *(engineering)*: the secret key that signs every release of an Android app.
+Android installs an update only if it is signed with the same key as the installed app.
+Example: whoever loses abendkasse's key can never update the installed app again.
+
+- See also: [APK](#apk)
+
 <a id="small-business-rule"></a>**small-business rule** (*Kleinunternehmerregelung*, §19 UStG) *(domain)*: the German rule that a business with small turnover charges no VAT.
 Since 1 January 2025 it applies while the turnover was at most €25,000 in the previous year and stays at most €100,000 in the current year.
 The invoice must then say that no VAT is charged.

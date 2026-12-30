@@ -12,6 +12,7 @@ The SDK's folder goes into `local.properties` (`sdk.dir=...`), which Android Stu
 | What | Command |
 |---|---|
 | Build the debug [APK](glossary.md#apk) and check its manifest | `./gradlew assembleDebug` |
+| Build the release APK, without a signature | `./gradlew assembleRelease` |
 | Unit tests and screenshots | `./gradlew testDebugUnitTest -PtestScope=unit` |
 | Architecture tests | `./gradlew testDebugUnitTest -PtestScope=architecture` |
 | Every test that runs without a phone | `./gradlew testDebugUnitTest` |
@@ -24,7 +25,7 @@ The screenshots land in `app/build/outputs/roborazzi/`, the PDFs in `app/build/o
 
 The test build is called `io.github.thomaswening.abendkasse.debug`.
 It is signed with the debug key committed in `app/debug.keystore`, so every build, from CI or a computer, installs over the previous one.
-Its own ID lets it sit next to the signed release later.
+Its own ID lets it sit next to the signed [release](#release-workflow), with data of its own.
 
 ### Version of a test build
 
@@ -34,6 +35,7 @@ Its own ID lets it sit next to the signed release later.
 |---|---|---|
 | CI run 123 of the [build workflow](#build-workflow) | `0.1.0-debug.123` | 123 |
 | a computer | `0.1.0-debug` | 1 |
+| the [release workflow](#release-workflow) | `0.1.0` | 1000, calculated from the version |
 
 | On the phone now | Installing CI run 122 | Installing CI run 123 | Installing a computer's build |
 |---|---|---|---|
@@ -55,6 +57,7 @@ Runs on `main` are never cancelled.
 ```mermaid
 flowchart LR
   trigger["pull request<br/>or push to main"] --> apk["apk<br/>build + manifest check"]
+  trigger --> releasebuild["release-build<br/>build + manifest check"]
   trigger --> unit["unit-tests<br/>tests + screenshots"]
   trigger --> arch["architecture-tests<br/>Konsist"]
   trigger --> needed{"invoice-pdf-needed:<br/>push to main, or a file<br/>the PDF depends on?"}
@@ -70,6 +73,8 @@ flowchart LR
 The rounded boxes are the files each job attaches to the run, under "Artifacts" on the run's summary page.
 The APK is attached as the file itself, not a zip, and kept for 90 days.
 On a pull request, job `apk` also writes the [test-build link](#test-build-link) into the description.
+Job `release-build` builds the release APK without a signature and keeps nothing.
+It shows a broken release build on the pull request, not only when a release is due.
 After job `apk`, job `test-build-release` publishes the APK as the [test-build release](#test-build-release).
 
 ### Manifest check
@@ -79,7 +84,7 @@ After job `apk`, job `test-build-release` publishes the APK as the [test-build r
 Without the permission, Android refuses every network connection of the app, even one a library makes by mistake.
 The merged manifest is checked, not `app/src/main/AndroidManifest.xml`, because a library can add the permission to it.
 
-The Gradle task `checkDebugManifestHasNoInternet` runs before any APK is packaged: in job `apk`, in job `invoice-pdf` and in `installDebug` on a computer.
+The Gradle task `checkDebugManifestHasNoInternet`, or `checkReleaseManifestHasNoInternet` for a release, runs before any APK is packaged: in jobs `apk`, `release-build` and `invoice-pdf` and in `installDebug` on a computer.
 It reads every `uses-permission` in the merged manifest and fails with:
 
 ```text
@@ -512,7 +517,8 @@ Then install a build that has them, or uninstall the test build, which deletes i
 1. Install [Obtainium](https://github.com/ImranR98/Obtainium/releases).
 2. Add the app with the address `https://github.com/thomaswening/abendkasse`. Before adding it, set:
    - "Include prereleases" on;
-   - "Version source" to "Version from release title".
+   - "Version source" to "Version from release title";
+   - "Filter Release Titles by Regular Expression" to `-debug`. Without it, Obtainium takes a real release for the newest build, because it was published later than `test-build`.
 3. In Obtainium's settings, set the background checking interval to 15 minutes, the shortest it offers. Leave "Enable background silent installs" off, so that no build is installed without a tap.
 
 **When it fails:** the pull request's own "Test build" link still works.
@@ -521,13 +527,87 @@ Then install a build that has them, or uninstall the test build, which deletes i
 - `Artifact not found`: the APK's name in job `apk` and `APK_NAME` in this job differ.
 - The job shows as "Cancelled": a newer build was waiting for the pre-release too and took its place. Nothing to do.
 - The pre-release has no APK: a run was cancelled between deleting the old APK and uploading the new one. The next build fills it, or rerun the job.
-- Obtainium says "Could not find a suitable release": "Include prereleases" is off. The test build is the only release, and it is a pre-release.
+- Obtainium says "Could not find a suitable release": "Include prereleases" is off. The test build is a pre-release.
 - Obtainium offers no update although the pre-release has a newer version: "Version source" is not "Version from release title". The release tag and the publish date never change.
+- Obtainium offers `0.1.0` without `-debug` for the test build: the title filter of step 2 is missing.
 - The title is empty or the step "Read the APK's version" fails: Gradle's `output-metadata.json` next to the APK has changed its layout. Correct the path in that step.
 - If the pre-release itself looks wrong, delete it and its tag `test-build` on GitHub. The next build creates both again.
 
 The tag stays on the commit it was created from.
 Only the notes say which commit the APK was built from.
+
+**The signed release gets an entry of its own**, with the same address and Obtainium's defaults: "Include prereleases" stays off, so the test build never shows up there.
+Its title is exactly the version too, such as `0.1.0`.
+
+## Release workflow
+
+`.github/workflows/release.yml` publishes a signed [release](glossary.md#apk) when a tag such as `v0.1.0` is pushed ([ADR-0003](adr/0003-signed-releases-from-a-tag.md)).
+A failure publishes nothing and changes no earlier release.
+
+| Job | Does | Sees the [signing key](glossary.md#signing-key) |
+|---|---|---|
+| `build` | checks the tag, builds the APK without a signature | no |
+| `publish` | waits for Thomas's approval, signs, checks the fingerprint, creates the release with `abendkasse-0.1.0.apk` | yes |
+
+**Making a release:**
+
+1. A pull request sets `versionName` in `app/build.gradle.kts` to the new version. Thomas merges it. For v0.1.0 it is set already.
+2. Wait until the [build workflow](#build-workflow) is green on `main`.
+3. Put the tag on `main` and push it:
+
+   ```powershell
+   git fetch origin
+   git tag v0.1.0 origin/main
+   git push origin v0.1.0
+   ```
+
+4. On the repository's "Actions" page, Thomas opens the run "release" and approves it with "Review deployments".
+
+### What it checks
+
+| Rule | Accepted | Refused |
+|---|---|---|
+| The tagged commit is on `main`: only merged changes are released. | the newest commit of `main` | a commit of an open pull request |
+| The tag is `v` and the APK's version: what the app shows is what the release page says. | `v0.1.0` with `versionName = "0.1.0"` | `v0.2.0` with `versionName = "0.1.0"` |
+| The merged manifest asks for no internet permission. | [manifest check](#manifest-check) | [manifest check](#manifest-check) |
+| The signed APK has abendkasse's own fingerprint: Android refuses an update signed with another key. | the fingerprint in `release.yml` | any other; `tools/sign-release.sh` then deletes the APK |
+
+### When a release fails
+
+Delete the tag, fix the cause and set the tag again: `git push --delete origin v0.1.0`, then `git tag --delete v0.1.0`.
+Never do this once the release is published. Then the fix is a new version.
+
+- "is not on main": the tag sits on the wrong commit.
+- "app/build.gradle.kts has versionName …": the version was not raised, or the tag has a typo.
+- `RELEASE_CERTIFICATE_SHA256 is not a SHA-256 fingerprint`: the value in `release.yml` is missing or cut off.
+- "keystore password was incorrect" or "failed to decrypt": the secret `RELEASE_KEYSTORE_PASSWORD` is wrong.
+- "Signed with the wrong key": the secret `RELEASE_KEYSTORE_BASE64` holds another keystore. Never adjust the fingerprint to make it pass: the installed app would refuse the release.
+- `HTTP 403` when publishing: the job lacks `contents: write`.
+- The run waits: nobody has approved it. After 30 days GitHub gives up.
+
+### Trying the signing locally
+
+`tools/sign-release.sh` signs with any keystore, so it is tried with a throwaway key, never with the real one:
+
+```bash
+keytool -genkeypair -storetype PKCS12 -keystore throwaway.p12 -alias throwaway -keyalg RSA -keysize 4096 -dname "CN=throwaway" -storepass throwaway123
+keytool -list -v -keystore throwaway.p12 -storepass throwaway123   # shows the SHA256 fingerprint
+RELEASE_KEYSTORE_FILE=throwaway.p12 RELEASE_KEYSTORE_PASSWORD=throwaway123 RELEASE_KEY_ALIAS=throwaway \
+  RELEASE_CERTIFICATE_SHA256=<the fingerprint> \
+  ./tools/sign-release.sh app/build/outputs/apk/release/abendkasse-release-unsigned.apk abendkasse-throwaway.apk
+```
+
+### The environment `release`
+
+Set up once, under the repository's "Settings", then "Environments".
+
+| Setting | Value |
+|---|---|
+| Required reviewers | Thomas |
+| Deployment branches and tags | only tags `v*` |
+| Secret `RELEASE_KEYSTORE_BASE64` | the keystore file, base64-encoded |
+| Secret `RELEASE_KEYSTORE_PASSWORD` | its password |
+| Secret `RELEASE_KEY_ALIAS` | `abendkasse` |
 
 ## Logo export
 

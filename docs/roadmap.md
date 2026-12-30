@@ -1,5 +1,5 @@
 # abendkasse: Implementation Roadmap
-Draft | 30 December 2026 | Based on [requirements](requirements.md) v0.41
+Draft | 30 December 2026 | Based on [requirements](requirements.md) v0.42
 
 This roadmap says in which order the [first release](glossary.md#first-release) is built.
 Each phase is split into slices.
@@ -20,7 +20,7 @@ How the app is built is decided in [ADR-0002](adr/0002-native-android-app-struct
 ## Where the project stands
 
 Updated after each completed slice, in that slice's own pull request.
-As of 26 December 2026:
+As of 30 December 2026:
 
 | Phase | State | Finished |
 |---|---|---|
@@ -28,20 +28,24 @@ As of 26 December 2026:
 | [1: Invoice PDF](#phase-1-invoice-pdf) | done | 17 December 2026 |
 | [2: Profile and stored data](#phase-2-profile-and-stored-data) | done | 19 December 2026 |
 | [3: Invoice flow](#phase-3-invoice-flow) | done | 22 December 2026 |
-| [4: List, correction and Word export](#phase-4-list-correction-and-word-export) | in progress: slices 4.1 to 4.3 of 4 done | |
-| [5: Signed release](#phase-5-signed-release) | not started | |
+| [4: List, correction and Word export](#phase-4-list-correction-and-word-export) | slices 4.1 to 4.3 done; 4.4 waits until after v0.1.0 | |
+| [5: Signed release](#phase-5-signed-release) | in progress: slices 5.1 and 5.2 built; v0.1.0 itself is the last step | |
 
-Next: slice 4.4, the Word export ([REQ-043](requirements.md#req-043)). It completes phase 4.
+Next: the [first release](#first-release-v010), v0.1.0.
+The Word export (slice 4.4, [REQ-043](requirements.md#req-043)) comes after the release (decided by Thomas, 30 December 2026).
 
 ```mermaid
 flowchart LR
   p0["Phase 0<br/>done"] --> p1["Phase 1<br/>done"]
   p1 --> p2["Phase 2<br/>done"]
   p2 --> p3["Phase 3<br/>done"]
-  p3 --> p4["Phase 4<br/>in progress"]
-  p4 --> p5["Phase 5<br/>not started"]
+  p3 --> p4["Phase 4<br/>slices 4.1 to 4.3<br/>done"]
+  p4 --> p5["Phase 5<br/>in progress"]
+  p5 --> word["Slice 4.4<br/>Word export<br/>after v0.1.0"]
   classDef done fill:#2e7d32,color:#fff
-  class p0,p1,p2,p3 done
+  classDef doing fill:#f9a825,color:#000
+  class p0,p1,p2,p3,p4 done
+  class p5 doing
 ```
 
 ## How each slice is reviewed (client mode)
@@ -61,7 +65,7 @@ Every slice's pull request opens with a demo report:
 4. **What CI verified:** the checks and the tests that ran, named by requirement.
 5. **What was not verified:** what only a phone or a person can check, for example how Gmail shows the attachment.
 6. **What Claude decided alone:** details below the level of the requirements, such as a label or the order of fields, as a list Thomas can veto.
-7. **What needs Thomas:** a question, a decision or an action, such as generating the signing key.
+7. **What needs Thomas:** a question, a decision or an action, such as generating the [signing key](glossary.md#signing-key).
 
 Every code file of a slice is in the **skip** tier of the attention table: CI vouches for it.
 The demo report, and any change to a document under `docs/`, is what Thomas reads.
@@ -92,8 +96,9 @@ flowchart LR
   p0["Phase 0<br/>Foundations"] --> p1["Phase 1<br/>Invoice PDF"]
   p1 --> p2["Phase 2<br/>Profile and stored data"]
   p2 --> p3["Phase 3<br/>Invoice flow"]
-  p3 --> p4["Phase 4<br/>List, correction, Word"]
+  p3 --> p4["Phase 4<br/>List and correction"]
   p4 --> p5["Phase 5<br/>Signed release"]
+  p5 --> word["Slice 4.4<br/>Word export"]
   p0 -.- m0(["First APK on the phone"])
   p3 -.- m3(["First complete invoice<br/>from a test build"])
   p5 -.- m5(["v0.1.0: Thomas's invoices<br/>from now on"])
@@ -218,7 +223,7 @@ What it changed is in the requirements since version 0.36.
 | 4.1 Venues and clients | Editing a venue (name, city) and a client (name, address, email) in editors of their own; the client's also opens from an invoice. Two venues with the same name in different cities. Deleting either while their invoices stay in the list and open drafts keep their last details. | [REQ-011](requirements.md#req-011) (editing), [REQ-042](requirements.md#req-042) (deleting), [REQ-053](requirements.md#req-053) (edited or deleted venue) | Screenshots of the edit screens; the list after deleting a venue |
 | 4.2 Opening an invoice | Tapping an entry opens its PDF from abendkasse's own copy, with "send again" and "save again" below it. A missing copy, for example after a restored backup, is created again, and the screen says so. "Alle Daten löschen" also deletes the copies. | [REQ-033](requirements.md#req-033), [REQ-042](requirements.md#req-042) (copies) | Screenshots of an opened invoice and its actions |
 | 4.3 Correcting an invoice | Correct and regenerate any invoice, under the same number by default or under the next one. The client's stored address can be changed on the way. | [REQ-039](requirements.md#req-039) | The PDF before and after a correction; the list in both cases |
-| 4.4 Word export | The `.docx` filled from the template, saved through the save dialog. | [REQ-043](requirements.md#req-043) | The Word file next to the PDF of the same invented invoice; the try-it path to open it in Word on the laptop |
+| 4.4 Word export (after v0.1.0) | The `.docx` filled from the template, saved through the save dialog. | [REQ-043](requirements.md#req-043) | The Word file next to the PDF of the same invented invoice; the try-it path to open it in Word on the laptop |
 
 Slice 4.3 had two questions to settle first (decided by Thomas, 26 December 2026, after trying a click dummy):
 
@@ -231,9 +236,12 @@ Slice 4.3 had two questions to settle first (decided by Thomas, 26 December 2026
 Trying the slice added two rules (decided by Thomas, 30 December 2026): only the newest invoice in a row of corrections can be corrected.
 A correction that would change nothing on the invoice is refused.
 
-**Before phase 5, travel and hotel costs are looked at again** (Thomas, 24 December 2026).
+**The Word export waits until after v0.1.0** (decided by Thomas, 30 December 2026).
+It is a SHOULD, and a signed release for real invoices matters more.
+
+**After v0.1.0, travel and hotel costs are looked at again** (Thomas, 24 December 2026; moved behind the release on 30 December 2026, because the next gig has none).
 They have not come up on an invoice yet, but probably will.
-Until then, they need the Word export or a later release ([REQ-036](requirements.md#req-036)).
+Until then, abendkasse has no place for them ([REQ-036](requirements.md#req-036)).
 
 - Requirements: [REQ-011](requirements.md#req-011), [REQ-033](requirements.md#req-033), [REQ-039](requirements.md#req-039), [REQ-042](requirements.md#req-042), [REQ-043](requirements.md#req-043), [REQ-053](requirements.md#req-053)
 - Resolves: nothing
@@ -245,11 +253,11 @@ The release pipeline comes last (decided by Thomas, 17 December 2026).
 Until then, every APK is a test build signed with a throwaway debug key.
 Moving from a test build to the signed release means reinstalling, which loses the test data unless it is exported first ([REQ-025](requirements.md#req-025)).
 So Thomas's real invoices start with v0.1.0.
-Before this phase, Thomas generates abendkasse's signing key and backs it up, as for Skip the Fluff.
+In this phase, Thomas generates abendkasse's signing key, backs it up and enters it on GitHub ([ADR-0003](adr/0003-signed-releases-from-a-tag.md)).
 
 | Slice | Delivers | Requirements | What Thomas sees |
 |---|---|---|---|
-| 5.1 Signed release in CI | The release job from Skip the Fluff: build and sign the APK when a release is created, in a `release` environment that needs Thomas's approval. | [REQ-028](requirements.md#req-028) | A test release on the GitHub releases page; the approval step |
+| 5.1 Signed release in CI | A release job started by a version tag: it builds the APK, then signs and publishes it in a `release` environment that needs Thomas's approval. Skip the Fluff had decided on such a job but not built it. | [REQ-028](requirements.md#req-028) | Pictures of the release build on an emulator; the approval step with v0.1.0 itself |
 | 5.2 README and notices | The README's privacy note, the statement that abendkasse is not tax advice, in the README and in the app, and the retention notice in the documentation. | [REQ-042](requirements.md#req-042) (note), [REQ-032](requirements.md#req-032), [REQ-021](requirements.md#req-021) (documentation) | The README; a screenshot of the notice in the app |
 
 - Requirements: [REQ-021](requirements.md#req-021), [REQ-028](requirements.md#req-028), [REQ-032](requirements.md#req-032), [REQ-042](requirements.md#req-042)
@@ -263,7 +271,7 @@ It covers sections 1 to 9 of the requirements for Thomas's case: one DJ under th
 Thomas installs it and makes his own invoices with it from then on, instead of his Word template.
 Its logo and app icon are done, made with the `logo-design` skill ([pull request #31](https://github.com/thomaswening/abendkasse/pull/31), 19 December 2026).
 
-Not in it: everything [REQ-004](requirements.md#req-004) leaves out and section 10 lists, such as search, VAT, a rounding rule for hourly fees or a fixed Drive folder.
+Not in it: the Word export ([REQ-043](requirements.md#req-043)), which follows after it, everything [REQ-004](requirements.md#req-004) leaves out and section 10 lists, such as search, VAT, a rounding rule for hourly fees or a fixed Drive folder.
 
 ### Later ideas
 
