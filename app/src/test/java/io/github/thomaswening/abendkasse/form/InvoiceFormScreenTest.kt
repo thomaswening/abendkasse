@@ -7,7 +7,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
-import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
@@ -20,6 +19,7 @@ import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.RobolectricDeviceQualifiers
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.github.takahirom.roborazzi.captureScreenRoboImage
+import io.github.thomaswening.abendkasse.components.createAppComposeRule
 import io.github.thomaswening.abendkasse.database.FormPart
 import io.github.thomaswening.abendkasse.database.KnownClient
 import io.github.thomaswening.abendkasse.database.STORED_FLAT_INVOICE
@@ -114,7 +114,7 @@ private val CORRECTION_FORM = STORED_FLAT_INVOICE.forVenue(CLUB_EXAMPLE.id).toCl
 class InvoiceFormScreenTest {
 
     @get:Rule
-    val composeRule = createComposeRule()
+    val composeRule = createAppComposeRule()
 
     /** [REQ-014](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-014) */
     @Test

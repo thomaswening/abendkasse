@@ -4,7 +4,6 @@ import androidx.compose.ui.test.assertAll
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.isToggleable
-import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
@@ -14,6 +13,7 @@ import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.RobolectricDeviceQualifiers
 import com.github.takahirom.roborazzi.captureScreenRoboImage
 import com.github.takahirom.roborazzi.captureRoboImage
+import io.github.thomaswening.abendkasse.components.createAppComposeRule
 import io.github.thomaswening.abendkasse.components.isTallEnoughToTap
 import io.github.thomaswening.abendkasse.invoice.INVENTED_PROFILE
 import io.github.thomaswening.abendkasse.shell.AbendkasseTheme
@@ -59,7 +59,7 @@ private val OWN_PATTERN_WITHOUT_NUMBER = DEFAULT_DRAFT.copy(fileNameChoice = Fil
 class SettingsScreenTest {
 
     @get:Rule
-    val composeRule = createComposeRule()
+    val composeRule = createAppComposeRule()
 
     /** [REQ-020](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-020) */
     @Test

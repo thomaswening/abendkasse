@@ -1,13 +1,13 @@
 package io.github.thomaswening.abendkasse.start
 
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
-import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import com.github.takahirom.roborazzi.RobolectricDeviceQualifiers
 import com.github.takahirom.roborazzi.captureRoboImage
+import io.github.thomaswening.abendkasse.components.createAppComposeRule
 import io.github.thomaswening.abendkasse.database.IssuedNumberRow
 import io.github.thomaswening.abendkasse.database.ListedDraft
 import io.github.thomaswening.abendkasse.database.ListedInvoice
@@ -63,7 +63,7 @@ private const val SCREENSHOT_FOLDER = "build/outputs/roborazzi"
 class StartScreenTest {
 
     @get:Rule
-    val composeRule = createComposeRule()
+    val composeRule = createAppComposeRule()
 
     /** [REQ-009](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-009) */
     @Test

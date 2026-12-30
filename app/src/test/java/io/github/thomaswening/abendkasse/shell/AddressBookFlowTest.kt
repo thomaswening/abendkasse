@@ -3,7 +3,6 @@ package io.github.thomaswening.abendkasse.shell
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -14,6 +13,7 @@ import androidx.compose.ui.test.performTextReplacement
 import com.github.takahirom.roborazzi.RobolectricDeviceQualifiers
 import com.github.takahirom.roborazzi.captureRoboImage
 import io.github.thomaswening.abendkasse.backup.StoredData
+import io.github.thomaswening.abendkasse.components.createAppComposeRule
 import io.github.thomaswening.abendkasse.database.Drafts
 import io.github.thomaswening.abendkasse.database.INVENTED_CLIENT_ROW
 import io.github.thomaswening.abendkasse.database.InvoiceArchive
@@ -74,7 +74,7 @@ class AddressBookFlowTest {
     }
 
     @get:Rule(order = 1)
-    val composeRule = createComposeRule()
+    val composeRule = createAppComposeRule()
 
     @get:Rule(order = 1)
     val folder = TemporaryFolder()

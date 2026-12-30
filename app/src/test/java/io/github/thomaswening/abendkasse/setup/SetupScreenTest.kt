@@ -2,7 +2,6 @@ package io.github.thomaswening.abendkasse.setup
 
 import androidx.compose.ui.test.assertAll
 import androidx.compose.ui.test.isSelectable
-import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
@@ -10,6 +9,7 @@ import androidx.compose.ui.test.performTextReplacement
 import com.github.takahirom.roborazzi.RobolectricDeviceQualifiers
 import com.github.takahirom.roborazzi.captureRoboImage
 import io.github.thomaswening.abendkasse.components.SystemBack
+import io.github.thomaswening.abendkasse.components.createAppComposeRule
 import io.github.thomaswening.abendkasse.components.isTallEnoughToTap
 import io.github.thomaswening.abendkasse.invoice.INVENTED_PERFORMER
 import io.github.thomaswening.abendkasse.invoice.Performer
@@ -42,7 +42,7 @@ private val DRAFT_WITHOUT_TAX_NUMBER = COMPLETE_DRAFT.with(PerformerField.TAX_NU
 class SetupScreenTest {
 
     @get:Rule
-    val composeRule = createComposeRule()
+    val composeRule = createAppComposeRule()
 
     private val systemBack = SystemBack()
 

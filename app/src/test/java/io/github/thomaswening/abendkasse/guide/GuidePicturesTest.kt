@@ -1,10 +1,10 @@
 package io.github.thomaswening.abendkasse.guide
 
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
 import com.github.takahirom.roborazzi.RobolectricDeviceQualifiers
 import com.github.takahirom.roborazzi.captureRoboImage
+import io.github.thomaswening.abendkasse.components.createAppComposeRule
 import io.github.thomaswening.abendkasse.database.FormPart
 import io.github.thomaswening.abendkasse.database.KnownClient
 import io.github.thomaswening.abendkasse.database.KnownVenue
@@ -95,7 +95,7 @@ private val CORRECTION_FORM = StoredInvoice(
 class GuidePicturesTest {
 
     @get:Rule
-    val composeRule = createComposeRule()
+    val composeRule = createAppComposeRule()
 
     @Test
     fun `the tutorial's form gives the invoice whose PDF the tutorial shows`() {
@@ -151,6 +151,7 @@ class GuidePicturesTest {
             remembered = NOTHING_REMEMBERED,
             issuedNumbers = issuedNumbers,
             today = state.invoiceDate,
+            currentDay = { state.invoiceDate },
             onChange = {},
             onGenerate = {},
             onBack = {},
