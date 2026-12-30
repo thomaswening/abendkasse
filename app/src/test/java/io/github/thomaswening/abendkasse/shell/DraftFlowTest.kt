@@ -5,7 +5,6 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.SemanticsActions
-import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
@@ -19,6 +18,7 @@ import androidx.compose.ui.test.performTextInput
 import com.github.takahirom.roborazzi.RobolectricDeviceQualifiers
 import com.github.takahirom.roborazzi.captureRoboImage
 import io.github.thomaswening.abendkasse.backup.StoredData
+import io.github.thomaswening.abendkasse.components.createAppComposeRule
 import io.github.thomaswening.abendkasse.database.Drafts
 import io.github.thomaswening.abendkasse.database.FormPart
 import io.github.thomaswening.abendkasse.database.InvoiceArchive
@@ -86,7 +86,7 @@ class DraftFlowTest {
     }
 
     @get:Rule(order = 1)
-    val composeRule = createComposeRule()
+    val composeRule = createAppComposeRule()
 
     @get:Rule(order = 1)
     val folder = TemporaryFolder()

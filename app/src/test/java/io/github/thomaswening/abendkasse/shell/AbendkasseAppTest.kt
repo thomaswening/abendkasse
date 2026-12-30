@@ -1,6 +1,5 @@
 package io.github.thomaswening.abendkasse.shell
 
-import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -10,6 +9,7 @@ import androidx.compose.ui.test.performTextInput
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import com.github.takahirom.roborazzi.RobolectricDeviceQualifiers
 import io.github.thomaswening.abendkasse.backup.StoredData
+import io.github.thomaswening.abendkasse.components.createAppComposeRule
 import io.github.thomaswening.abendkasse.database.Drafts
 import io.github.thomaswening.abendkasse.database.InvoiceArchive
 import io.github.thomaswening.abendkasse.database.KnownVenues
@@ -47,7 +47,7 @@ private const val STORE_TIMEOUT_MILLIS = 5_000L
 class AbendkasseAppTest {
 
     @get:Rule
-    val composeRule = createComposeRule()
+    val composeRule = createAppComposeRule()
 
     @get:Rule
     val folder = TemporaryFolder()
