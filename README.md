@@ -25,6 +25,11 @@ Earlier invoices can be opened, sent, saved again and corrected.
 A Word export follows later ([where the project stands](docs/roadmap.md#where-the-project-stands)).
 The [first release](docs/glossary.md#first-release) serves one German performer under the [small-business rule](docs/glossary.md#small-business-rule) (§19 UStG): its author, a DJ.
 It will be published as a signed [APK](docs/glossary.md#apk) on the GitHub releases page.
+Every release is signed with the same [key](docs/glossary.md#signing-key), whose certificate has this SHA-256 fingerprint:
+
+```text
+4D:0F:8D:A8:74:68:CA:1F:9B:1E:15:0D:1E:C6:92:96:A3:52:E6:92:24:16:C8:86:C4:2D:68:61:7A:EF:DC:B5
+```
 
 - [Requirements](docs/requirements.md): what the first release must do, and the decisions still open.
 - [Roadmap](docs/roadmap.md): the order in which the first release is built, phase by phase.
