@@ -7,7 +7,8 @@ name: docs-weekly
 
 on:
   schedule:
-    - cron: "0 6 * * 1" # Mondays, 06:00 UTC
+    # Not early in the morning: at 06:00 UTC, gesetze-im-internet.de timed out on two Mondays.
+    - cron: "0 12 * * 1" # Mondays, 12:00 UTC
   workflow_dispatch:
 
 permissions:
