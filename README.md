@@ -35,7 +35,8 @@ Every release is signed with the same [key](docs/glossary.md#signing-key), whose
 - [Glossary](docs/glossary.md): the terms these documents use.
 - [Development](docs/development.md): how to build and test the app, and what each CI check wants.
 
-This project is worked in client mode: its author decides the requirements and checks the behaviour, Claude writes the code. <!-- glossary-ignore: client -->
+The code is written by Claude, an AI model by Anthropic.
+The author decides what the app does and tries it out before a change is merged.
 
 ## Your data
 

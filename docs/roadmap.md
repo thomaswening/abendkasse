@@ -28,7 +28,7 @@ As of 30 December 2026:
 
 Next: slice 6.1, sending an invoice by WhatsApp (decided by Thomas, 30 December 2026).
 
-## How each slice is reviewed (client mode)
+## How each slice is reviewed
 
 Thomas reviews the behaviour of each slice, not its code.
 Every slice's pull request opens with a demo report:
