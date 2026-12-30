@@ -15,6 +15,17 @@ You review and send.
 It is a free Android app, for Android 10 and later.
 No app store, no account, no server: abendkasse has no permission to use the internet, so your data stays on your phone until you send or save an invoice.
 
+**New here? Start with [Your first invoice](docs/user/tutorials/first-invoice.md).**
+It takes you from installing the app to sending the invoice, with pictures.
+You need to know nothing about GitHub or programming.
+
+Guides for single tasks:
+
+- [Install and update abendkasse](docs/user/how-to/install-and-update.md)
+- [Correct an invoice](docs/user/how-to/correct-an-invoice.md)
+- [Move to a new phone](docs/user/how-to/move-to-a-new-phone.md)
+- [Send an invoice by WhatsApp](docs/user/how-to/send-by-whatsapp.md)
+
 ## Is it for you?
 
 abendkasse works for you if all of these are true:
@@ -46,6 +57,7 @@ It was built for its author, a DJ who uses it for real invoices.
 Sending by WhatsApp comes next ([where the project stands](docs/roadmap.md#where-the-project-stands)).
 
 To install it, download the signed [APK](docs/glossary.md#apk) from the [releases page](https://github.com/thomaswening/abendkasse/releases/latest).
+[Install and update abendkasse](docs/user/how-to/install-and-update.md) shows how.
 Every release is signed with the same [key](docs/glossary.md#signing-key), whose certificate has this SHA-256 fingerprint:
 
 ```text
