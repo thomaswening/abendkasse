@@ -40,7 +40,7 @@ private val BUTTON_SPACING = 8.dp
 private val PAGE_BORDER = 1.dp
 
 /**
- * An issued invoice, [opened] from the list: its page and below it "Erneut senden", which calls [onSend], "Korrigieren",
+ * An issued invoice, [opened] from the list: its page and below it "Senden", which calls [onSend], "Korrigieren",
  * which calls [onCorrect] ([REQ-039](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-039)), and
  * "Erneut speichern", which calls [onSaveAgain]. An invoice that was replaced cannot be corrected: a button to the newest one,
  * which calls [onOpenNewest], takes the place of "Korrigieren" ([REQ-033](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-033)).

@@ -9,7 +9,7 @@ abendkasse writes a corrected one from it, so you change only what is wrong.
 4. Under **Rechnungsnummer** (number of the invoice), [choose a number](#choose-the-number).
 5. Tap **Korrigierte Rechnung erstellen** (create corrected invoice).
 6. Check the invoice and save it, as you did the first time. The file name ends in `berichtigt` (corrected) if the invoice says that it replaces another one.
-7. Your email app opens with the corrected invoice attached.
+7. Choose how to send the corrected invoice, or tap **Später senden** (send later).
 
 ## Choose the number
 
@@ -34,4 +34,4 @@ If you have already sent that one, keep it too: for eight years, like every invo
 ## If it does not work
 
 - **There is no button "Korrigieren".** This invoice was already replaced by one with a new number. Tap **Neueste öffnen** (open the newest) and correct that one.
-- **abendkasse says that nothing has changed.** It writes a corrected invoice only if something is different. To send or save the same invoice again, open it and tap **Erneut senden** (send again) or **Erneut speichern** (save again).
+- **abendkasse says that nothing has changed.** It writes a corrected invoice only if something is different. To send or save the same invoice again, open it and tap **Senden** (send) or **Erneut speichern** (save again).

@@ -1,5 +1,5 @@
 # abendkasse: Implementation Roadmap
-Draft | 30 December 2026 | Based on [requirements](requirements.md) v0.43
+Draft | 30 December 2026 | Based on [requirements](requirements.md) v0.44
 
 This roadmap says what is built next, and in which order.
 The [first release](glossary.md#first-release), v0.1.0, is out since 30 December 2026.
@@ -24,9 +24,9 @@ As of 30 December 2026:
 | Milestone | State | Finished |
 |---|---|---|
 | [1: The first release](#milestone-1-the-first-release) | done: [v0.1.0](https://github.com/thomaswening/abendkasse/releases/tag/v0.1.0) | 30 December 2026 |
-| [2: Everyday use](#milestone-2-everyday-use) | in progress: slice 6.2 done | |
+| [2: Everyday use](#milestone-2-everyday-use) | in progress: slices 6.1 and 6.2 done | |
 
-Next: slice 6.1, sending an invoice by WhatsApp (decided by Thomas, 30 December 2026).
+Next: slice 6.3, the details on the invoice and in the email (Claude's proposal).
 
 ## How each slice is reviewed
 
@@ -78,13 +78,12 @@ A slice that changes where the [performer](glossary.md#performer) does something
 ### Phase 6: Everyday use
 
 Thomas decided on 30 December 2026 that 6.2 comes first and 6.1 second.
-When 6.1 changes how an invoice is sent, it also updates the tutorial and the WhatsApp guide.
 The order of the others is Claude's proposal.
 
 | Slice | Delivers | Why | Until then |
 |---|---|---|---|
 | 6.2 User documentation (done, 30 December 2026) | A [tutorial](user/tutorials/first-invoice.md) with pictures that leads to the first invoice. How-to guides for single tasks: [installing and updating](user/how-to/install-and-update.md), [correcting an invoice](user/how-to/correct-an-invoice.md), [moving to a new phone](user/how-to/move-to-a-new-phone.md), [sending by WhatsApp](user/how-to/send-by-whatsapp.md). | v0.1.0 is public, and all documents so far were for building the app, none for using it. | |
-| 6.1 Send by WhatsApp | An invoice goes to WhatsApp as well as to an email app. | Thomas sends some invoices by WhatsApp. Today, abendkasse only offers email apps ([REQ-022](requirements.md#req-022)). | [share the saved PDF](user/how-to/send-by-whatsapp.md) from the phone's file app or Google Drive |
+| 6.1 Send with any app (done, 30 December 2026) | After saving, the performer chooses: by email, with another app such as WhatsApp, or later. An opened invoice offers the same ([REQ-022](requirements.md#req-022), [REQ-033](requirements.md#req-033)). | Thomas sends invoices by WhatsApp to people he knows and by email to those he does not. The slice was planned for WhatsApp only. Android's share menu covers every app. | |
 | 6.3 Profile details | The performer's name below the email. A phone number in groups of digits, such as "+49 171 39200 12". A website in the invoice's header. An IBAN shown in groups of four while it is typed. | The email ends with "Mit freundlichen Grüßen" and no name. A number without spaces is hard to type off ([REQ-005](requirements.md#req-005)). The invoice groups the IBAN already, the field does so only after saving. | add the name to the email text in the settings; type the spaces in the profile |
 | 6.4 Review at the end of the setup | A first step that says which invoices abendkasse is for. A last step that shows everything typed in, before the setup ends ([REQ-046](requirements.md#req-046)). | A typing mistake in the name, the address or the phone number would reach every invoice. A mistyped IBAN is refused already. | check the profile in the settings |
 | 6.5 Colours | Colours of abendkasse's own, taken from its icon, instead of Android's standard ones. | The screens look tidy but lifeless. | |
@@ -105,6 +104,10 @@ Not decided yet.
 
 Taken up only if the need arises:
 
+- **A fixed folder for the PDFs** (Thomas, 30 December 2026), without the save dialog each time ([REQ-040](requirements.md#req-040)).
+  To be investigated at some point; the save dialog stays for now.
+  A folder on the phone is possible.
+  Whether Google Drive offers one has to be tried on a phone.
 - **A guided tour in the app** (Thomas, 30 December 2026).
   The tutorial of slice 6.2 comes first. It shows where someone new gets stuck.
 - **Invoices in English** (Thomas, 30 December 2026), for a [client](glossary.md#client) in Germany who works in English.

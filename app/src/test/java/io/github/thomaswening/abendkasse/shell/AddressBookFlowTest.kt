@@ -29,6 +29,7 @@ import io.github.thomaswening.abendkasse.invoice.INVENTED_PROFILE
 import io.github.thomaswening.abendkasse.profile.inMemoryProfileStore
 import io.github.thomaswening.abendkasse.saving.FakeDocuments
 import io.github.thomaswening.abendkasse.saving.FakeEmailStep
+import io.github.thomaswening.abendkasse.saving.FakeShareStep
 import io.github.thomaswening.abendkasse.saving.OWN_COPIES_FOLDER
 import io.github.thomaswening.abendkasse.saving.OwnCopies
 import kotlinx.coroutines.runBlocking
@@ -276,7 +277,7 @@ class AddressBookFlowTest {
     private fun showApp() {
         val store = inMemoryProfileStore()
         runBlocking { store.save(INVENTED_PROFILE) }
-        val files = InvoiceFiles(InvoiceArchive(database), FakeDocuments(), OwnCopies(folder.root.resolve(OWN_COPIES_FOLDER)), FakeEmailStep())
+        val files = InvoiceFiles(InvoiceArchive(database), FakeDocuments(), OwnCopies(folder.root.resolve(OWN_COPIES_FOLDER)), FakeEmailStep(), FakeShareStep())
         composeRule.setContent {
             AbendkasseTheme {
                 AbendkasseApp(

@@ -22,6 +22,7 @@ import io.github.thomaswening.abendkasse.saving.OWN_COPIES_FOLDER
 import io.github.thomaswening.abendkasse.saving.OwnCopies
 import io.github.thomaswening.abendkasse.saving.PhoneDocuments
 import io.github.thomaswening.abendkasse.saving.PhoneEmailStep
+import io.github.thomaswening.abendkasse.saving.PhoneShareStep
 
 /** The app's one window. It shows the setup on first start, then the start screen, the invoice form and the preview. */
 class MainActivity : ComponentActivity() {
@@ -47,6 +48,7 @@ class MainActivity : ComponentActivity() {
             documents = PhoneDocuments(applicationContext, InvoicePdfWriter(InvoiceFonts.fromAssets(assets))),
             ownCopies = ownCopies,
             emailStep = PhoneEmailStep(this),
+            shareStep = PhoneShareStep(this),
         )
         setContent {
             AbendkasseTheme {

@@ -34,6 +34,7 @@ import io.github.thomaswening.abendkasse.profile.inMemoryProfileStore
 import io.github.thomaswening.abendkasse.saving.FAKE_PDF
 import io.github.thomaswening.abendkasse.saving.FakeDocuments
 import io.github.thomaswening.abendkasse.saving.FakeEmailStep
+import io.github.thomaswening.abendkasse.saving.FakeShareStep
 import io.github.thomaswening.abendkasse.saving.InvoiceEmail
 import io.github.thomaswening.abendkasse.saving.OWN_COPIES_FOLDER
 import io.github.thomaswening.abendkasse.saving.OwnCopies
@@ -66,7 +67,7 @@ private const val INVOICE_ROW = "2026-002 · 21.09.2026"
 private const val LONG_LIST_LENGTH = 40
 
 /**
- * Tests of opening an issued invoice from the list, sending it again and saving it again
+ * Tests of opening an issued invoice from the list, sending it and saving it again
  * ([REQ-033](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-033)).
  */
 @RunWith(RobolectricTestRunner::class)
@@ -91,17 +92,18 @@ class OpenedInvoiceFlowTest {
     private val saveDialog = FakeSaveDialog(answer = CHOSEN_PLACE)
     private var documents = FakeDocuments()
     private var emailStep = FakeEmailStep()
+    private val shareStep = FakeShareStep()
     private var isNewInvoiceRequested by mutableStateOf(false)
     private val copiesFolder by lazy { folder.root.resolve(OWN_COPIES_FOLDER) }
 
     /** [REQ-033](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-033), [REQ-022](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-022), [REQ-023](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-023) */
     @Test
-    fun `sending again opens the email with the PDF, the client's address and the filled templates`() {
+    fun `the email of an opened invoice holds the PDF, the client's address and the filled templates`() {
         // Arrange
         openInvoice()
 
         // Act
-        composeRule.onNodeWithText("Erneut senden").performClick()
+        chooseToSend("Per E-Mail senden")
 
         // Assert
         val email = waitForEmail()
@@ -113,12 +115,12 @@ class OpenedInvoiceFlowTest {
 
     /** [REQ-033](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-033), [REQ-023](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-023) */
     @Test
-    fun `sending again goes to the address the client has now`() {
+    fun `the email goes to the address the client has now`() {
         // Arrange
         openInvoice(client = INVENTED_CLIENT_ROW.copy(email = "neu@example.com"))
 
         // Act
-        composeRule.onNodeWithText("Erneut senden").performClick()
+        chooseToSend("Per E-Mail senden")
 
         // Assert
         assertEquals("neu@example.com", waitForEmail().recipient)
@@ -126,12 +128,12 @@ class OpenedInvoiceFlowTest {
 
     /** [REQ-033](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-033), [REQ-042](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-042) */
     @Test
-    fun `an invoice whose client was deleted is sent again without an address`() {
+    fun `an invoice whose client was deleted is sent without an address`() {
         // Arrange
         openInvoice(client = null)
 
         // Act
-        composeRule.onNodeWithText("Erneut senden").performClick()
+        chooseToSend("Per E-Mail senden")
 
         // Assert
         assertEquals("", waitForEmail().recipient)
@@ -139,16 +141,16 @@ class OpenedInvoiceFlowTest {
 
     /** [REQ-022](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-022) */
     @Test
-    fun `sending again on a phone without an email app says what is missing`() {
+    fun `sending by email on a phone without an email app says what is missing`() {
         // Arrange
         emailStep = FakeEmailStep(hasEmailApp = false)
         openInvoice()
 
         // Act
-        composeRule.onNodeWithText("Erneut senden").performClick()
+        chooseToSend("Per E-Mail senden")
 
         // Assert
-        waitForText("Für den Versand fehlt eine E-Mail-App.")
+        waitForText("Für den Versand per E-Mail fehlt eine E-Mail-App.")
     }
 
     /** [REQ-033](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-033) */
@@ -159,11 +161,43 @@ class OpenedInvoiceFlowTest {
         openInvoice(hasCopy = false)
 
         // Act
-        composeRule.onNodeWithText("Erneut senden").performClick()
+        chooseToSend("Per E-Mail senden")
 
         // Assert
-        waitForText("Die PDF konnte nicht an die E-Mail angehängt werden. Vielleicht ist der Speicher des Handys voll.")
+        waitForText("Die PDF konnte nicht übergeben werden. Vielleicht ist der Speicher des Handys voll.")
         assertEquals(emptyList<InvoiceEmail>(), emailStep.opened)
+    }
+
+    /** [REQ-033](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-033), [REQ-022](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-022) */
+    @Test
+    fun `an opened invoice is shared with another app under the name of its file`() {
+        // Arrange
+        openInvoice()
+
+        // Act
+        chooseToSend("Mit anderer App teilen")
+
+        // Assert
+        composeRule.waitUntil(TIMEOUT_MILLIS) { shareStep.shared.isNotEmpty() }
+        val (pdf, name) = shareStep.shared.single()
+        assertArrayEquals(FAKE_PDF, pdf.readBytes())
+        assertTrue(name.startsWith("Rechnung_2026-002_"))
+        assertEquals(emptyList<InvoiceEmail>(), emailStep.opened)
+    }
+
+    /** [REQ-033](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-033), [REQ-022](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-022) */
+    @Test
+    fun `a missing copy is made again before it is shared`() {
+        // Arrange
+        openInvoice()
+        assertTrue(OwnCopies(copiesFolder).fileOf("2026-002").delete())
+
+        // Act
+        chooseToSend("Mit anderer App teilen")
+
+        // Assert
+        composeRule.waitUntil(TIMEOUT_MILLIS) { shareStep.shared.isNotEmpty() }
+        assertTrue(shareStep.shared.single().first.exists())
     }
 
     /** [REQ-033](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-033), [REQ-020](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-020) */
@@ -192,7 +226,7 @@ class OpenedInvoiceFlowTest {
 
         // Assert
         waitForText("Rechnung 2026-002 gespeichert")
-        composeRule.onNodeWithText("Erneut senden").assertIsDisplayed()
+        composeRule.onNodeWithText("Senden").assertIsDisplayed()
         assertEquals(1, runBlocking { archive.listed() }.size)
     }
 
@@ -208,7 +242,7 @@ class OpenedInvoiceFlowTest {
 
         // Assert
         composeRule.waitUntil(TIMEOUT_MILLIS) { saveDialog.proposedNames.isNotEmpty() }
-        composeRule.onNodeWithText("Erneut senden").assertIsDisplayed()
+        composeRule.onNodeWithText("Senden").assertIsDisplayed()
         assertTrue(documents.written.isEmpty())
     }
 
@@ -261,7 +295,7 @@ class OpenedInvoiceFlowTest {
         val row = "2026-001 · 01.03.2026"
         composeRule.onNode(hasScrollToIndexAction()).performScrollToNode(hasText(row))
         composeRule.onNodeWithText(row).performClick()
-        waitForText("Erneut senden")
+        waitForText("Senden")
 
         // Act
         composeRule.onNodeWithContentDescription("Zurück").performClick()
@@ -284,6 +318,13 @@ class OpenedInvoiceFlowTest {
         waitForText("1 von 2: Auftritt")
     }
 
+    /** Taps "Senden" and then [way] in the choice that follows. */
+    private fun chooseToSend(way: String) {
+        composeRule.onNodeWithText("Senden").performClick()
+        waitForText(way)
+        composeRule.onNodeWithText(way).performClick()
+    }
+
     /** Opens the invented invoice 2026-002, written to [client], or to one deleted since if that is null. */
     private fun openInvoice(client: ClientRow? = INVENTED_CLIENT_ROW, hasCopy: Boolean = true) {
         if (client != null) runBlocking { database.clients().insert(client.copy(id = CLIENT_ID)) }
@@ -291,7 +332,7 @@ class OpenedInvoiceFlowTest {
         val invoice = if (client == null) STORED_FLAT_INVOICE else STORED_FLAT_INVOICE.toClient(CLIENT_ID)
         showApp(listOf(invoice))
         composeRule.onNodeWithText(INVOICE_ROW).performClick()
-        waitForText("Erneut senden")
+        waitForText("Senden")
     }
 
     /** Shows the app with [invoices] issued and waits for its list. */
@@ -301,7 +342,7 @@ class OpenedInvoiceFlowTest {
             store.save(INVENTED_PROFILE)
             invoices.forEach { invoice -> archive.issue(invoice) }
         }
-        val files = InvoiceFiles(archive, documents, OwnCopies(copiesFolder), emailStep)
+        val files = InvoiceFiles(archive, documents, OwnCopies(copiesFolder), emailStep, shareStep)
         composeRule.setContent {
             CompositionLocalProvider(LocalActivityResultRegistryOwner provides saveDialog) {
                 AbendkasseTheme {

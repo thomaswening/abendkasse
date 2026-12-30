@@ -233,17 +233,19 @@ Issuing the invoice deletes its draft in the same transaction, so neither can be
 On Windows, `AbendkasseDatabaseTest` opens the older database by its full path with a driver.
 Room's test helper otherwise compares file names by `/` and fails there; on Linux both ways work.
 
-### Email and shortcut
+### Sending and shortcut
 
-abendkasse hands a saved invoice to the email app and sends nothing itself ([REQ-022](requirements.md#req-022)).
+abendkasse hands a saved invoice to the app the performer chooses and sends nothing itself ([REQ-022](requirements.md#req-022)).
 
-- **Which copy.** The attachment is abendkasse's own copy of the PDF, under the name proposed for the saved file.
-- **Sending again.** An invoice opened from the list is sent the same way ([REQ-033](requirements.md#req-033)).
-  A missing or damaged copy is drawn again from the stored invoice when the invoice is opened, so the email never lacks its attachment.
+- **Which copy.** The PDF handed over is abendkasse's own copy of the PDF, under the name proposed for the saved file.
+- **From the list.** An opened invoice offers the same choice, except "Später senden" ([REQ-033](requirements.md#req-033)).
+  A missing or damaged copy is drawn again from the stored invoice when the invoice is opened, so there is always a PDF to send.
 - **Who may read it.** A `FileProvider` shares only the folder of these copies (`app/src/main/res/xml/shared_files.xml`), one file at a time, with the app the performer picks.
-- **Which apps.** Only email apps are offered, in Android's own chooser, because abendkasse's own would have no "Always".
+- **By email.** Only email apps are offered, in Android's own chooser, because abendkasse's own would have no "Always".
   The request names no file type: with `application/pdf`, Android 16 found no email app although Gmail was installed.
   Robolectric does not notice this, so a change to this step needs a try on an emulator or a phone.
+- **With another app.** Android's share menu offers every app that takes a PDF.
+  It opens each time and has no "Always", which would tie every later invoice to one app.
 
 The shortcut "Neue Rechnung" ([REQ-046](requirements.md#req-046)) is published each time abendkasse starts, not declared in the manifest.
 A declared one has to name the application ID, which differs between the test build and the release.
@@ -251,7 +253,9 @@ A declared one has to name the application ID, which differs between the test bu
 | Rule | Test | Reported | Accepted |
 |---|---|---|---|
 | The email holds the recipient, the filled templates and the PDF ([REQ-022](requirements.md#req-022), [REQ-023](requirements.md#req-023)) | `InvoiceEmailTest`, `EmailTemplatesTest` | a missing attachment, `{Nummer}` left in the subject | "Rechnung 2026-003 – Example Night, 19.09.2026" |
-| The email opens after the invoice is saved, and only then | `SaveFlowTest` | an email after a cancelled save | one email per saved invoice |
+| The share menu gets the PDF, without a text, and asks each time ([REQ-022](requirements.md#req-022)) | `InvoiceShareTest` | only email apps offered, a text beside the PDF | every app that takes a PDF |
+| After a save the performer chooses, and nothing opens before that ([REQ-022](requirements.md#req-022)) | `SaveFlowTest`, `SendSheetTest` | an email that opens by itself, a choice after a cancelled save | one app opened per choice, none after "Später senden" |
+| The note on keeping invoices comes after the choice, not over it ([REQ-021](requirements.md#req-021)) | `SaveFlowTest` | both at once | the note once the choice is made |
 | An invoice opens from its own copy; a missing or damaged one is drawn again and kept, and the screen says so ([REQ-033](requirements.md#req-033)) | `InvoiceOpeningTest`, `OpenedInvoiceScreenTest` | an invoice that does not open, or a new PDF without the note | the kept PDF without a note; a new one with it |
 | Sending or saving again uses no number and changes nothing stored | `OpenedInvoiceFlowTest` | a second invoice in the list | the same list, the email to the client's present address |
 | The shortcut never loses an entry | `DraftFlowTest` | the invoice being written gone | it stays as a draft |

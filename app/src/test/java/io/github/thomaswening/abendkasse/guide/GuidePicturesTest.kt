@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.test.onRoot
 import com.github.takahirom.roborazzi.RobolectricDeviceQualifiers
 import com.github.takahirom.roborazzi.captureRoboImage
+import com.github.takahirom.roborazzi.captureScreenRoboImage
 import io.github.thomaswening.abendkasse.components.createAppComposeRule
 import io.github.thomaswening.abendkasse.database.FormPart
 import io.github.thomaswening.abendkasse.database.KnownClient
@@ -25,6 +26,8 @@ import io.github.thomaswening.abendkasse.invoice.InvoiceNumber
 import io.github.thomaswening.abendkasse.invoice.IssuedNumbers
 import io.github.thomaswening.abendkasse.invoice.ItemLineTemplate
 import io.github.thomaswening.abendkasse.setup.PerformerDraft
+import io.github.thomaswening.abendkasse.sending.SendOccasion
+import io.github.thomaswening.abendkasse.sending.SendSheet
 import io.github.thomaswening.abendkasse.setup.SetupScreen
 import io.github.thomaswening.abendkasse.setup.SetupState
 import io.github.thomaswening.abendkasse.setup.SetupStep
@@ -125,19 +128,37 @@ class GuidePicturesTest {
     fun `picture of the fee and the number`() = drawForm("fee", TUTORIAL_FORM.at(FormPart.INVOICE))
 
     @Test
-    fun `picture of the start screen with the first invoice`() = draw("start") {
-        StartScreen(
-            invoices = listOf(
-                ListedInvoice(FIRST_NUMBER, INVOICE_DAY, EVENING_GIG.venueName, EVENING_GIG_INVOICE.amounts.netCents),
-            ),
-            onNewInvoice = {},
-            onOpenSettings = {},
-        )
+    fun `picture of the start screen with the first invoice`() = draw("start") { StartScreenWithFirstInvoice() }
+
+    @Test
+    fun `picture of the choice how to send`() {
+        composeRule.setContent {
+            AbendkasseTheme {
+                StartScreenWithFirstInvoice()
+                SendSheet(
+                    number = EVENING_GIG_INVOICE.number,
+                    occasion = SendOccasion.SAVED,
+                    recipient = CLIENT_EMAIL,
+                    onEmail = {},
+                    onShare = {},
+                    onClose = {},
+                )
+            }
+        }
+        composeRule.waitForIdle()
+        captureScreenRoboImage("$PICTURE_FOLDER/send.png")
     }
 
     @Test
     fun `picture of the correction's number`() =
         drawForm("correction", CORRECTION_FORM.at(FormPart.INVOICE), IssuedNumbers(setOf(FIRST_NUMBER)))
+
+    @Composable
+    private fun StartScreenWithFirstInvoice() = StartScreen(
+        invoices = listOf(ListedInvoice(FIRST_NUMBER, INVOICE_DAY, EVENING_GIG.venueName, EVENING_GIG_INVOICE.amounts.netCents)),
+        onNewInvoice = {},
+        onOpenSettings = {},
+    )
 
     private fun filledSetupAt(step: SetupStep) = SetupState(draft = PerformerDraft.of(INVENTED_PERFORMER), step = step)
 

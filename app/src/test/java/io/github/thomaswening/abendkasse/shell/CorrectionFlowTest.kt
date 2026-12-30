@@ -37,6 +37,7 @@ import io.github.thomaswening.abendkasse.profile.inMemoryProfileStore
 import io.github.thomaswening.abendkasse.saving.FAKE_PDF
 import io.github.thomaswening.abendkasse.saving.FakeDocuments
 import io.github.thomaswening.abendkasse.saving.FakeEmailStep
+import io.github.thomaswening.abendkasse.saving.FakeShareStep
 import io.github.thomaswening.abendkasse.saving.OWN_COPIES_FOLDER
 import io.github.thomaswening.abendkasse.saving.OwnCopies
 import kotlinx.coroutines.flow.first
@@ -142,7 +143,7 @@ class CorrectionFlowTest {
         waitForText(INVOICE_ROW)
         // A draft is stored in the background: once the invoice was read again, it would be there.
         composeRule.onNodeWithText(INVOICE_ROW).performClick()
-        waitForText("Erneut senden")
+        waitForText("Senden")
         assertEquals(0, draftCount())
     }
 
@@ -243,6 +244,7 @@ class CorrectionFlowTest {
 
         // Assert
         waitForText(CORRECTED_ROW)
+        tap("Später senden")
         composeRule.onNodeWithText("Rechnungen aufbewahren").assertDoesNotExist()
     }
 
@@ -254,9 +256,10 @@ class CorrectionFlowTest {
 
         // Act
         generateAndSave()
+        tap("Per E-Mail senden")
 
         // Assert
-        waitForText(CORRECTED_ROW)
+        composeRule.waitUntil(TIMEOUT_MILLIS) { emailStep.opened.isNotEmpty() }
         assertEquals(listOf("Rechnung_2026-002_Club-Example_berichtigt.pdf"), saveDialog.proposedNames)
         assertEquals("Rechnung_2026-002_Club-Example_berichtigt.pdf", emailStep.opened.single().attachmentName)
     }
@@ -333,7 +336,7 @@ class CorrectionFlowTest {
         openCorrection()
         generateAndSave()
         waitForText(CORRECTED_ROW)
-        waitForText("Rechnung 2026-002 korrigiert")
+        tap("Später senden")
 
         // Act and assert
         composeRule.onRoot().captureRoboImage("$SCREENSHOT_FOLDER/correction-list-same-number.png")
@@ -487,7 +490,7 @@ class CorrectionFlowTest {
             if (isReplaced) archive.issue(REPLACING_INVOICE)
             OwnCopies(copiesFolder()).keep("2026-002", FAKE_PDF)
         }
-        val files = InvoiceFiles(archive, documents, OwnCopies(copiesFolder()), emailStep)
+        val files = InvoiceFiles(archive, documents, OwnCopies(copiesFolder()), emailStep, FakeShareStep())
         composeRule.setContent {
             CompositionLocalProvider(LocalActivityResultRegistryOwner provides saveDialog) {
                 AbendkasseTheme {
@@ -505,7 +508,7 @@ class CorrectionFlowTest {
         }
         waitForText(INVOICE_ROW)
         composeRule.onNodeWithText(INVOICE_ROW).performClick()
-        waitForText("Erneut senden")
+        waitForText("Senden")
     }
 
     private fun copiesFolder() = folder.root.resolve(OWN_COPIES_FOLDER)
