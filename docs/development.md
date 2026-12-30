@@ -112,6 +112,11 @@ The tests run on the build machine with [Robolectric](glossary.md#robolectric), 
 The screenshot tests draw each screen with [Roborazzi](glossary.md#roborazzi) and save it as a picture for the demo report.
 They compare nothing, so a changed screen never fails them.
 
+Every screen test uses `createAppComposeRule()`, not Compose's own `createComposeRule()`.
+With Compose's own rule, work that comes back from the database or a file continued on a background thread.
+Now and then that failed a test with a `CalledFromWrongThreadException`, although the app was fine.
+An [architecture test](#architecture-tests) keeps it that way.
+
 **When it fails:** download the `unit-test-reports` artifact and open `index.html`.
 Each failed test is named as a sentence that says what should have happened.
 
@@ -309,16 +314,17 @@ If the file's layout must change too, raise `EXPORT_VERSION` and let the import 
 
 ### Architecture tests
 
-**The production code follows the dependency rules** (job `architecture-tests`).
+**The code follows the dependency rules** (job `architecture-tests`).
 [Konsist](glossary.md#konsist) reads the Kotlin sources and checks each rule.
 
 | Rule | Reported | Accepted |
 |---|---|---|
 | Nothing uses the network ([REQ-024](requirements.md#req-024)) | an import from `java.net`, `javax.net`, `android.webkit`, `okhttp3`, `retrofit2` or `io.ktor.client` | `android.net.Uri`, which names a file and opens no connection |
 | Screen texts live in `strings.xml` ([REQ-009](requirements.md#req-009)) | `Text("Neue Rechnung")`, `text = "Neue Rechnung"` | `Text(stringResource(R.string.start_new_invoice))` |
+| Screen tests use the project's Compose rule ([why](#unit-tests-and-screenshots)) | a test that imports `createComposeRule` | `createAppComposeRule()` |
 
 **When it fails:** the message names the rule and the file.
-Move the text into `app/src/main/res/values/strings.xml`, or remove the network import.
+Move the text into `app/src/main/res/values/strings.xml`, remove the network import, or use `createAppComposeRule()`.
 
 ### Invoice PDF
 

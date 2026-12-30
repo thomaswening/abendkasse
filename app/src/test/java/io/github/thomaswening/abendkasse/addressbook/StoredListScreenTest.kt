@@ -1,12 +1,12 @@
 package io.github.thomaswening.abendkasse.addressbook
 
-import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import com.github.takahirom.roborazzi.RobolectricDeviceQualifiers
 import com.github.takahirom.roborazzi.captureRoboImage
+import io.github.thomaswening.abendkasse.components.createAppComposeRule
 import io.github.thomaswening.abendkasse.database.KnownVenue
 import io.github.thomaswening.abendkasse.form.CLUB_EXAMPLE
 import io.github.thomaswening.abendkasse.form.EXAMPLE_EVENTS
@@ -34,7 +34,7 @@ private val VENUES = listOf(CLUB_EXAMPLE, STADTHALLE_KIEL, STADTHALLE_LUEBECK)
 class StoredListScreenTest {
 
     @get:Rule
-    val composeRule = createComposeRule()
+    val composeRule = createAppComposeRule()
 
     /** [REQ-011](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-011) */
     @Test
