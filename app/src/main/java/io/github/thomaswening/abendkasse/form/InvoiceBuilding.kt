@@ -14,10 +14,13 @@ import io.github.thomaswening.abendkasse.invoice.Performer
 /**
  * The invoice this form describes, by [performer], ready to be issued
  * ([REQ-014](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-014)).
- * Every text loses its leading and trailing spaces. The number is the typed one or the proposal of [issued].
+ * Every text loses its leading and trailing spaces. The number is the typed one or the proposal of [issued]. A correction
+ * keeps the number of the invoice it corrects or takes the proposal, and says what it replaces
+ * ([REQ-039](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-039)).
  * Throws [IllegalStateException] for a form that does not pass its checks.
  */
 internal fun InvoiceFormState.toInvoiceToIssue(performer: Performer, issued: IssuedNumbers): InvoiceToIssue {
+    val number = checkNotNull(InvoiceNumber.parse(number(issued).trim())) { "The number ${number(issued)} is not of the form YYYY-NNN." }
     val gig = Gig(
         eventName = eventName.trim(),
         venueName = venue.name.trim(),
@@ -36,20 +39,23 @@ internal fun InvoiceFormState.toInvoiceToIssue(performer: Performer, issued: Iss
         is ItemLineChoice.Edited -> choice.text.trim()
     }
     val invoice = Invoice(
-        number = invoiceNumber(issued).toString(),
+        number = number.toString(),
         invoiceDate = invoiceDate,
         serviceDate = gig.date,
         performer = performer,
         client = client.client,
         itemDescription = itemLine,
         amounts = InvoiceAmounts.smallBusiness(chargedFee.centsFor(gig)),
+        replaces = correction?.note,
     )
-    return InvoiceToIssue(invoice, gig, chargedFee, venueOfInvoice(), clientOfInvoice())
-}
-
-private fun InvoiceFormState.invoiceNumber(issued: IssuedNumbers): InvoiceNumber {
-    val typed = typedNumber ?: return issued.next(invoiceDate)
-    return checkNotNull(InvoiceNumber.parse(typed.trim())) { "The typed number $typed is not of the form YYYY-NNN." }
+    return InvoiceToIssue(
+        invoice = invoice,
+        gig = gig,
+        fee = chargedFee,
+        venue = venueOfInvoice(),
+        client = clientOfInvoice(),
+        corrected = correction?.corrected?.number,
+    )
 }
 
 private fun InvoiceFormState.venueOfInvoice(): VenueOfInvoice = when (venue) {

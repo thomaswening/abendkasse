@@ -4,6 +4,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -19,8 +22,14 @@ import com.github.takahirom.roborazzi.captureRoboImage
 import com.github.takahirom.roborazzi.captureScreenRoboImage
 import io.github.thomaswening.abendkasse.database.FormPart
 import io.github.thomaswening.abendkasse.database.KnownClient
+import io.github.thomaswening.abendkasse.database.STORED_FLAT_INVOICE
+import io.github.thomaswening.abendkasse.database.forVenue
+import io.github.thomaswening.abendkasse.database.toClient
 import io.github.thomaswening.abendkasse.invoice.Fee
+import io.github.thomaswening.abendkasse.invoice.ItemLineTemplate
 import io.github.thomaswening.abendkasse.shell.AbendkasseTheme
+import java.time.LocalDate
+import java.time.LocalTime
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -28,8 +37,6 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
-import java.time.LocalDate
-import java.time.LocalTime
 
 /** Where CI collects the screenshots for the pull request's demo report. */
 private const val SCREENSHOT_FOLDER = "build/outputs/roborazzi"
@@ -91,6 +98,10 @@ private val FORM_WITH_KNOWN_VENUE = EMPTY_FORM
     .afterGigDatePicked(TODAY.minusDays(1))
     .afterStartPicked(LocalTime.of(23, 0))
     .afterEndPicked(LocalTime.of(1, 0))
+
+/** The form that corrects the invented invoice 2026-002 of 21 September 2026 ([REQ-039](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-039)). */
+private val CORRECTION_FORM = STORED_FLAT_INVOICE.forVenue(CLUB_EXAMPLE.id).toClient(EXAMPLE_EVENTS.id)
+    .toCorrectionForm(ItemLineTemplate.DEFAULT, REMEMBERED, TODAY)
 
 /**
  * Tests of the invoice form's screen, on a simulated Pixel 7 without a phone
@@ -1260,6 +1271,87 @@ class InvoiceFormScreenTest {
 
         // Act and assert
         composeRule.onRoot().captureRoboImage("$SCREENSHOT_FOLDER/form-23-venue-stored-already.png")
+    }
+
+    /** [REQ-039](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-039) */
+    @Test
+    fun `a correction is named after its invoice and offers both numbers`() {
+        // Act
+        showForm(CORRECTION_FORM.at(FormPart.INVOICE))
+
+        // Assert
+        composeRule.onNodeWithText("2026-002 korrigieren").assertExists()
+        composeRule.onNodeWithText("2026-002 behalten").assertIsSelected()
+        composeRule.onNodeWithText("Neue Nummer: 2026-006").assertIsNotSelected()
+        composeRule.onNodeWithText("Ich habe 2026-002 schon verschickt", substring = true).assertIsOn()
+    }
+
+    /** [REQ-039](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-039) */
+    @Test
+    fun `without the tick a correction says that the invoice looks like any other`() {
+        // Arrange
+        showForm(CORRECTION_FORM.at(FormPart.INVOICE))
+
+        // Act
+        composeRule.onNodeWithText("Ich habe 2026-002 schon verschickt", substring = true).performScrollTo().performClick()
+
+        // Assert
+        composeRule.onNodeWithText("Die Rechnung sieht aus wie jede andere.", substring = true).assertExists()
+    }
+
+    /** [REQ-039](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-039) */
+    @Test
+    fun `under the next number a correction asks for no tick and warns of no saved file`() {
+        // Arrange
+        showForm(CORRECTION_FORM.at(FormPart.INVOICE))
+
+        // Act
+        composeRule.onNodeWithText("Neue Nummer: 2026-006").performScrollTo().performClick()
+
+        // Assert
+        composeRule.onNodeWithText("2026-002 bleibt in der Liste.", substring = true).assertExists()
+        composeRule.onNodeWithText("schon verschickt", substring = true).assertDoesNotExist()
+        composeRule.onNodeWithText("kann abendkasse nicht ersetzen", substring = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun `screenshot of a correction that keeps its number`() {
+        // Arrange
+        showForm(CORRECTION_FORM.at(FormPart.INVOICE))
+        composeRule.onNodeWithText("Korrigierte Rechnung erstellen").performScrollTo()
+
+        // Act and assert
+        composeRule.onRoot().captureRoboImage("$SCREENSHOT_FOLDER/correction-same-number.png")
+    }
+
+    @Test
+    @Config(qualifiers = "+night")
+    fun `screenshot of a correction that keeps its number in dark mode`() {
+        // Arrange
+        showForm(CORRECTION_FORM.at(FormPart.INVOICE))
+        composeRule.onNodeWithText("Korrigierte Rechnung erstellen").performScrollTo()
+
+        // Act and assert
+        composeRule.onRoot().captureRoboImage("$SCREENSHOT_FOLDER/correction-same-number-dark.png")
+    }
+
+    @Test
+    fun `screenshot of a correction under the next number`() {
+        // Arrange
+        showForm(CORRECTION_FORM.at(FormPart.INVOICE).afterNumberKept(false))
+        composeRule.onNodeWithText("Korrigierte Rechnung erstellen").performScrollTo()
+
+        // Act and assert
+        composeRule.onRoot().captureRoboImage("$SCREENSHOT_FOLDER/correction-new-number.png")
+    }
+
+    @Test
+    fun `screenshot of the first part of a correction`() {
+        // Arrange
+        showForm(CORRECTION_FORM)
+
+        // Act and assert
+        composeRule.onRoot().captureRoboImage("$SCREENSHOT_FOLDER/correction-part-1.png")
     }
 
     private fun tapGenerate() {

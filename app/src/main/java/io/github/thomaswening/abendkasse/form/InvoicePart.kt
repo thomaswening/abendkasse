@@ -35,6 +35,7 @@ private const val MINUTES_PER_HOUR = 60L
 /**
  * Part 2 of the invoice form: fee, item line, invoice date and number
  * ([REQ-014](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-014)). [onGenerate] is "Rechnung erstellen".
+ * A correction asks for its number by choice instead ([REQ-039](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-039)).
  */
 @Composable
 internal fun InvoicePart(fields: FieldContext, onGenerate: () -> Unit) {
@@ -49,9 +50,19 @@ internal fun InvoicePart(fields: FieldContext, onGenerate: () -> Unit) {
         note = fields.noteFor(FormField.INVOICE_DATE),
         modifier = fields.placeOf(FormField.INVOICE_DATE),
     )
-    NumberField(fields)
+    val correction = state.correction
+    if (correction == null) {
+        NumberField(fields)
+    } else {
+        CorrectedNumberFields(
+            correction = correction,
+            nextNumber = fields.nextNumber,
+            onKeepNumber = { isKept -> fields.onChange(state.afterNumberKept(isKept)) },
+            onAlreadySent = { isSent -> fields.onChange(state.afterAlreadySent(isSent)) },
+        )
+    }
     Button(onClick = onGenerate, modifier = Modifier.fillMaxWidth()) {
-        Text(stringResource(R.string.form_generate))
+        Text(stringResource(if (correction == null) R.string.form_generate else R.string.form_generate_corrected))
     }
 }
 

@@ -121,6 +121,17 @@ internal val CLOCKS_FORWARD_GIG_INVOICE = inventedInvoice(
 )
 
 /**
+ * The invoice of the gig past midnight, corrected on 5 October 2026 under its own number: the client moved and the fee is
+ * 230,00 EUR ([REQ-039](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-039)).
+ */
+internal val CORRECTED_GIG_INVOICE = PAST_MIDNIGHT_GIG_INVOICE.copy(
+    invoiceDate = LocalDate.of(2026, 10, 5),
+    client = INVENTED_CLIENT.copy(address = PostalAddress(street = "Musterallee 8", postalCode = "50667", city = "Köln")),
+    amounts = InvoiceAmounts.smallBusiness(netCents = 23_000),
+    replaces = InvoiceReference(InvoiceNumber(2026, 2), LocalDate.of(2026, 9, 21)),
+)
+
+/**
  * The invoice of the gig past midnight for a performer who filled in only what the setup requires: no stage name,
  * no contact, no BIC and no bank name.
  */

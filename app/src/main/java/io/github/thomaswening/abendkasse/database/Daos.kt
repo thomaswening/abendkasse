@@ -2,6 +2,7 @@ package io.github.thomaswening.abendkasse.database
 
 import androidx.room.Dao
 import androidx.room.Delete
+import androidx.room.Embedded
 import androidx.room.Insert
 import androidx.room.Query
 import androidx.room.Transaction
@@ -220,11 +221,23 @@ internal interface InvoiceDao {
     @Query("DELETE FROM drafts WHERE id = :id")
     suspend fun deleteDraft(id: Long)
 
+    @Update
+    suspend fun updateInvoice(invoice: InvoiceRow)
+
+    /** Notes on the invoice [year]-[sequence] that the invoice [byYear]-[bySequence] replaced it. */
+    @Query(
+        "UPDATE invoices SET replacedBy_year = :byYear, replacedBy_sequence = :bySequence " +
+            "WHERE numberYear = :year AND numberSequence = :sequence",
+    )
+    suspend fun markReplaced(year: Int, sequence: Int, byYear: Int, bySequence: Int)
+
     /**
      * Uses up [number] and stores [invoice] for [venue] and [client], each stored first if it is new, and deletes the
      * draft [draftId] it was written in, if any
      * ([REQ-051](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-051)): all or nothing. Returns false, and stores nothing, if the number was issued before
      * ([REQ-012](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-012)).
+     * [corrected] is the older invoice this one replaces, if any: it stays and is marked as replaced
+     * ([REQ-039](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-039)).
      */
     @Transaction
     suspend fun issueForVenue(
@@ -233,25 +246,45 @@ internal interface InvoiceDao {
         venue: VenueOfInvoice,
         client: ClientOfInvoice,
         draftId: Long?,
+        corrected: IssuedNumberRow? = null,
     ): Boolean {
         if (isIssued(number.year, number.sequence)) return false
-        val clientId = when (client) {
-            is ClientOfInvoice.Known -> client.id
-            is ClientOfInvoice.New -> insertClient(client.row)
-        }
-        val venueId = when (venue) {
-            is VenueOfInvoice.Known -> venue.id
-            is VenueOfInvoice.New -> insertVenue(VenueRow(name = venue.name, city = venue.city))
-        }
         insertNumber(number)
-        insertInvoice(invoice.copy(venueId = venueId, clientId = clientId))
+        insertInvoice(invoice.copy(venueId = storedId(venue), clientId = storedId(client)))
+        if (corrected != null) markReplaced(corrected.year, corrected.sequence, number.year, number.sequence)
         if (draftId != null) deleteDraft(draftId)
         return true
     }
 
+    /**
+     * Puts [invoice] in the place of the one stored under its number, for [venue] and [client], each stored first if it is
+     * new, and deletes the draft [draftId] it was corrected in: all or nothing. Returns false, and changes nothing, if no
+     * invoice has the number ([REQ-039](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-039)).
+     */
+    @Transaction
+    suspend fun replaceForVenue(invoice: InvoiceRow, venue: VenueOfInvoice, client: ClientOfInvoice, draftId: Long?): Boolean {
+        val stored = invoice(invoice.numberYear, invoice.numberSequence) ?: return false
+        updateInvoice(invoice.copy(venueId = storedId(venue), clientId = storedId(client), replacedBy = stored.replacedBy))
+        if (draftId != null) deleteDraft(draftId)
+        return true
+    }
+
+    /** The id of [venue], which is stored first if it is new. */
+    suspend fun storedId(venue: VenueOfInvoice): Long = when (venue) {
+        is VenueOfInvoice.Known -> venue.id
+        is VenueOfInvoice.New -> insertVenue(VenueRow(name = venue.name, city = venue.city))
+    }
+
+    /** The id of [client], which is stored first if it is new. */
+    suspend fun storedId(client: ClientOfInvoice): Long = when (client) {
+        is ClientOfInvoice.Known -> client.id
+        is ClientOfInvoice.New -> insertClient(client.row)
+    }
+
     /** What the list shows of each invoice, the newest number first ([REQ-033](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-033)). */
     @Query(
-        "SELECT numberYear, numberSequence, invoiceDate, gig_venueName AS venueName, netCents, vatCents FROM invoices " +
+        "SELECT numberYear, numberSequence, invoiceDate, gig_venueName AS venueName, netCents, vatCents, " +
+            "replacedBy_year, replacedBy_sequence FROM invoices " +
             "ORDER BY numberYear DESC, numberSequence DESC",
     )
     suspend fun listed(): List<ListedInvoiceRow>
@@ -303,6 +336,13 @@ internal interface DraftDao {
     @Query("SELECT * FROM drafts WHERE id = :id")
     suspend fun draft(id: Long): DraftRow?
 
+    /** The draft that corrects the invoice [year]-[sequence], or null if there is none ([REQ-039](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-039)). */
+    @Query(
+        "SELECT * FROM drafts WHERE correction_year = :year AND correction_sequence = :sequence " +
+            "ORDER BY editedAtMillis DESC, id DESC LIMIT 1",
+    )
+    suspend fun correctionOf(year: Int, sequence: Int): DraftRow?
+
     @Query("DELETE FROM drafts WHERE id = :id")
     suspend fun delete(id: Long)
 
@@ -316,7 +356,8 @@ internal interface DraftDao {
 
     /** What the start screen shows of each draft, the one edited last first, with a known venue's present name. */
     @Query(
-        "SELECT drafts.id AS id, COALESCE(venues.name, drafts.venueName) AS venueName, eventName, gigDate FROM drafts " +
+        "SELECT drafts.id AS id, COALESCE(venues.name, drafts.venueName) AS venueName, eventName, gigDate, " +
+            "correction_year AS corrected_year, correction_sequence AS corrected_sequence FROM drafts " +
             "LEFT JOIN venues ON venues.id = drafts.venueId ORDER BY editedAtMillis DESC, drafts.id DESC",
     )
     fun listed(): Flow<List<ListedDraft>>
@@ -364,4 +405,5 @@ internal data class ListedInvoiceRow(
     val venueName: String,
     val netCents: Long,
     val vatCents: Long,
+    @Embedded(prefix = "replacedBy_") val replacedBy: IssuedNumberRow?,
 )

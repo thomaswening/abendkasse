@@ -11,6 +11,9 @@ private const val PDF_EXTENSION = ".pdf"
 private const val PART_SEPARATOR = "_"
 private const val INVOICE_WORD = "Rechnung"
 
+/** Ends the name of an invoice that says it replaces another, so that it lies next to the first one ([REQ-039](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-039)). */
+private const val CORRECTED_SUFFIX = "_berichtigt"
+
 /** What replaces a space or a character that a file name cannot hold. */
 private const val REPLACEMENT = "-"
 
@@ -44,10 +47,12 @@ internal sealed interface FileNameScheme {
 
     /**
      * The file name for the invoice [number] of [gig] by [performer], ending in `.pdf`, with umlauts spelt
-     * out, accents dropped and spaces as `-`.
+     * out, accents dropped and spaces as `-`. The name of a [isCorrected] invoice ends in `_berichtigt.pdf`.
      */
-    fun fileName(number: String, gig: Gig, performer: Performer): String =
-        safeForFileNames(stem(number, gig, performer)) + PDF_EXTENSION
+    fun fileName(number: String, gig: Gig, performer: Performer, isCorrected: Boolean = false): String {
+        val suffix = if (isCorrected) CORRECTED_SUFFIX else ""
+        return safeForFileNames(stem(number, gig, performer)) + suffix + PDF_EXTENSION
+    }
 
     /** The name before the extension, as the scheme builds it. */
     fun stem(number: String, gig: Gig, performer: Performer): String

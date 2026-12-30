@@ -138,6 +138,8 @@ internal sealed interface ItemLineChoice {
  * [isGigDatePicked] and [isInvoiceDatePicked] tell a date the performer picked from a default
  * ([REQ-053](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-053)). [prefilled] is what the venue's last
  * invoice filled in ([REQ-015](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-015)).
+ * [correction] says which invoice the form corrects, or is null for a new one
+ * ([REQ-039](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-039)).
  */
 internal data class InvoiceFormState(
     val template: ItemLineTemplate,
@@ -158,13 +160,16 @@ internal data class InvoiceFormState(
     val isGenerateTapped: Boolean = false,
     val confirmedNotes: Set<String> = emptySet(),
     val prefilled: PrefilledFromVenue = PrefilledFromVenue(),
+    val correction: Correction? = null,
 ) {
     /**
-     * Whether the performer has entered anything, so that there is a draft to keep
-     * ([REQ-051](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-051)).
+     * Whether the performer has entered anything, or changed anything of the invoice they correct, so that there is a draft
+     * to keep ([REQ-051](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-051),
+     * [REQ-039](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-039)).
      */
     val hasEntries: Boolean
         get() {
+            if (correction != null) return !toDraftContent().hasSameEntriesAs(correction.untouched)
             val entries = copy(part = FormPart.GIG, checkedParts = emptySet(), isGenerateTapped = false, confirmedNotes = emptySet())
             return entries != InvoiceFormState(template, gigDate, invoiceDate)
         }
@@ -354,6 +359,15 @@ internal data class InvoiceFormState(
     /** The performer overwrote the proposed number with [text]. */
     fun afterNumberTyped(text: String): InvoiceFormState = copy(typedNumber = text)
 
+    /**
+     * The performer chose whether the correction keeps the number or takes the next one
+     * ([REQ-039](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-039)).
+     */
+    fun afterNumberKept(isKept: Boolean): InvoiceFormState = copy(correction = correction?.copy(keepsNumber = isKept))
+
+    /** The performer said whether the first version was sent, which decides on the note of a kept number. */
+    fun afterAlreadySent(isSent: Boolean): InvoiceFormState = copy(correction = correction?.copy(isAlreadySent = isSent))
+
     /** The form at [shown], the screen the performer goes to. */
     fun at(shown: FormPart): InvoiceFormState = copy(part = shown)
 
@@ -366,8 +380,9 @@ internal data class InvoiceFormState(
     /** The performer tapped the button that generates: from now on every problem shows below its field. */
     fun afterGenerateTapped(): InvoiceFormState = copy(checkedParts = FormPart.entries.toSet(), isGenerateTapped = true)
 
-    /** The number the field shows: the one typed, or else the next one for the invoice date's year. */
-    fun number(issued: IssuedNumbers): String = typedNumber ?: issued.next(invoiceDate).toString()
+    /** The invoice's number: the one a correction keeps, the one typed, or else the next one for the invoice date's year. */
+    fun number(issued: IssuedNumbers): String =
+        correction?.takeIf { kept -> kept.keepsNumber }?.corrected?.number?.toString() ?: typedNumber ?: issued.next(invoiceDate).toString()
 
     /** The gig's length, once both times are set. */
     val gigLength: Duration?

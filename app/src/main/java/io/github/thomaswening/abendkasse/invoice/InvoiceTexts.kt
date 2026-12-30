@@ -9,6 +9,14 @@ package io.github.thomaswening.abendkasse.invoice
  */
 internal object InvoiceTexts {
     const val TITLE = "Rechnung"
+
+    /** The title of an invoice that replaces another ([REQ-039](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-039)). Decided by Thomas, 26 December 2026. */
+    const val CORRECTED_TITLE = "Berichtigte Rechnung"
+
+    /** `Ersetzt die Rechnung 2026-014 vom 21.12.2026.`, below [CORRECTED_TITLE]. */
+    fun replacesNote(replaced: InvoiceReference): String =
+        "Ersetzt die Rechnung ${replaced.number} vom ${formatGermanDate(replaced.invoiceDate)}."
+
     const val NUMBER_LABEL = "Rechnungsnummer:"
     const val INVOICE_DATE_LABEL = "Rechnungsdatum:"
     const val SERVICE_DATE_LABEL = "Leistungsdatum:"

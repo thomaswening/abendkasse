@@ -1,13 +1,19 @@
 package io.github.thomaswening.abendkasse.saving
 
+import io.github.thomaswening.abendkasse.database.ClientOfInvoice
 import io.github.thomaswening.abendkasse.database.InvoiceArchive
+import io.github.thomaswening.abendkasse.database.InvoiceToIssue
 import io.github.thomaswening.abendkasse.database.STORED_FLAT_INVOICE
+import io.github.thomaswening.abendkasse.database.VenueOfInvoice
 import io.github.thomaswening.abendkasse.database.emptyDatabase
+import io.github.thomaswening.abendkasse.invoice.CORRECTED_GIG_INVOICE
 import io.github.thomaswening.abendkasse.invoice.InvoiceNumber
+import io.github.thomaswening.abendkasse.invoice.InvoiceReference
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -104,5 +110,26 @@ class InvoiceOpeningTest {
 
         // Assert
         assertNull(opened)
+    }
+
+    /** [REQ-039](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-039) */
+    @Test
+    fun `a replaced invoice opens with the invoice that replaced it`() = runTest {
+        // Arrange
+        val replacement = InvoiceToIssue(
+            invoice = CORRECTED_GIG_INVOICE.copy(number = "2026-003"),
+            gig = STORED_FLAT_INVOICE.gig,
+            fee = STORED_FLAT_INVOICE.fee,
+            venue = VenueOfInvoice.New("Club Example", "Hamburg"),
+            client = ClientOfInvoice.New(CORRECTED_GIG_INVOICE.client),
+            corrected = ISSUED_NUMBER,
+        )
+        archive.issue(replacement)
+
+        // Act
+        val opened = requireNotNull(opening.open(ISSUED_NUMBER))
+
+        // Assert
+        assertEquals(InvoiceReference(InvoiceNumber(2026, 3), CORRECTED_GIG_INVOICE.invoiceDate), opened.replacedBy)
     }
 }

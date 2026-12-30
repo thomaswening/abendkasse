@@ -1,5 +1,5 @@
 # abendkasse: Verifiable Product Requirements
-Version: 0.37 draft | 24 December 2026
+Version: 0.38 draft | 26 December 2026
 
 **Status:**
 
@@ -9,6 +9,7 @@ Version: 0.37 draft | 24 December 2026
   They also settle that nobody owns the [client](glossary.md#client) or the fee of a gig: abendkasse looks up what the last invoice had ([REQ-011](#req-011), [REQ-015](#req-015)).
 - The pass of 24 December 2026 settles how stored [venues](glossary.md#venue) and [clients](glossary.md#client) are edited, told apart and deleted ([REQ-011](#req-011), [REQ-014](#req-014), [REQ-042](#req-042)).
   It also lets any invoice be corrected, not only the latest ([REQ-039](#req-039)).
+- The pass of 26 December 2026 settles how a correction works: its number, its date, what it says about the invoice it replaces, and its draft ([REQ-039](#req-039)).
 - No open decision blocks the first release.
   Later capabilities are listed in [section 10](#10-later-releases) without detail.
 - Open decisions are collected in [section 11](#open-decisions); how the document got here is in the [revision history](#revision-history).
@@ -207,6 +208,7 @@ Their texts SHOULD be kept in one place, so that a later release can add English
 The performer SHALL enter the [profile](#profile) once.
 Every invoice SHALL be pre-filled from it.
 Changing the profile SHALL change only invoices created afterwards.
+An invoice corrected afterwards ([REQ-039](#req-039)) counts as one of them.
 
 <a id="req-011"></a>**REQ-011 — Clients and venues remembered (SHALL).**
 WHEN the performer creates an invoice for a new venue, THEN abendkasse SHALL ask for the venue's city and the [client](#client) of the invoice (a known client or a new one with name and address).
@@ -243,7 +245,8 @@ IF a new or an edited venue has the name and the city of another stored one, ign
 
 <a id="req-012"></a>**REQ-012 — Invoice numbers count up (SHALL).**
 abendkasse SHALL number invoices with a counter per year, `YYYY-NNN`, starting at `001` each year.
-`YYYY` SHALL be the year of the invoice date ([REQ-013](#req-013)).
+`YYYY` SHALL be the year of the invoice date ([REQ-013](#req-013)) when the number is issued.
+A correction that keeps its number SHALL keep it in a new year too ([REQ-039](#req-039)).
 `NNN` SHALL have three digits up to `999` and as many as needed from `1000` on.
 abendkasse SHALL never issue the same number twice.
 
@@ -256,7 +259,7 @@ abendkasse SHALL never issue the same number twice.
   Separate number ranges for periods, such as years, are allowed if each invoice can be assigned to its range easily and unambiguously ([UStAE 14.5 (11)](https://usth.bundesfinanzministerium.de/usth/2023/A-Umsatzsteuergesetz/IV-Steuer-und-Vorsteuer/Paragraf-14/ae-14-5.html)).
   No date is prescribed for it: the year in the number names the range.
   The invoice date's year keeps the number and the date printed next to it in agreement.
-- **Decided:** Thomas, 17 December 2026 ([OPEN-A](#open-a)); 18 December 2026 (the invoice date's year, and more digits after `999`, before slice 2.2).
+- **Decided:** Thomas, 17 December 2026 ([OPEN-A](#open-a)); 18 December 2026 (the invoice date's year, and more digits after `999`, before slice 2.2); 26 December 2026 (a correction keeps its number in a new year).
 
 <a id="req-038"></a>**REQ-038 — Number proposed, editable (SHALL).**
 abendkasse SHALL pre-fill the next number: the highest number issued in the invoice's year plus one.
@@ -265,6 +268,7 @@ AFTER the performer has overwritten it, abendkasse SHALL count on from that numb
 abendkasse SHALL check the number while the performer types it and SHALL show any problem below the field at once.
 IF a number has already been issued, or does not have the form `YYYY-NNN` of [REQ-012](#req-012), THEN abendkasse SHALL refuse it and say why.
 A number the performer types lower than the highest issued one SHALL NOT change the next proposal.
+In a correction, the performer SHALL choose between the invoice's own number and the next one instead of typing one ([REQ-039](#req-039)).
 
 - **Example:** continuing from invoices written before abendkasse; or, after making `2026-004` in Word on a computer, typing `2026-005` on the phone, which then proposes `2026-006` next.
   Typing a free `2026-002` while `2026-005` is the highest issued number still leaves `2026-006` as the next proposal.
@@ -276,19 +280,63 @@ A number the performer types lower than the highest issued one SHALL NOT change 
 <a id="req-039"></a>**REQ-039 — Correcting an invoice (SHALL).**
 abendkasse SHALL let the performer correct any invoice and regenerate it, not only the most recent one.
 The corrected invoice SHALL take the client's name and address as they are stored at that moment ([REQ-011](#req-011)).
+The client's stored details SHALL be changeable on the way, in the client's own editor.
 A correction SHALL NOT change any other invoice.
+
+*The form.*
+WHEN the performer taps "Korrigieren" on an opened invoice ([REQ-033](#req-033)), THEN abendkasse SHALL open the invoice form with everything the invoice holds.
+The invoice date SHALL be the day of the correction, and the performer SHALL be able to change it.
+abendkasse SHALL NOT ask again about a note the invoice had already ([REQ-016](#req-016)).
+
+*The number.*
 By default the corrected invoice SHALL keep its number and replace the old PDF in abendkasse's own copy ([REQ-019](#req-019)).
-The performer SHALL be able to choose instead that the correction takes the next number.
-The old PDF SHALL then be kept.
+It SHALL keep the number even if its new date is in another year.
+The performer SHALL be able to choose instead that the correction takes the next free number, which SHALL NOT be editable.
+The old invoice and its PDF SHALL then be kept, and the list SHALL say which number replaced it ([REQ-033](#req-033)).
+IF the corrected PDF cannot be saved, THEN the invoice and abendkasse's copy SHALL stay as they were.
+WHEN the correction keeps its number, THEN abendkasse SHALL say that it cannot replace the PDF the performer saved.
+
+*What the invoice says.*
+A corrected invoice SHALL have the title "Berichtigte Rechnung" and below it the line "Ersetzt die Rechnung 2026-014 vom 21.12.2026.", with the number and the date of the invoice it replaces.
+WHEN the correction keeps its number, THEN the form SHALL offer a box "Ich habe 2026-014 schon verschickt", ticked at first.
+WHEN the performer unticks it, THEN the correction SHALL NOT add this title and line.
+A title and line the invoice had already, from an earlier correction, SHALL then stay as they are.
+
+*The draft.*
+A correction left halfway SHALL be kept as an [invoice draft](#invoice-draft) that names the invoice ([REQ-052](#req-052)).
+There SHALL be at most one such draft per invoice: "Korrigieren" SHALL open the one that is waiting, with its changes.
+WHEN the performer has changed nothing, THEN leaving the form SHALL leave no draft behind.
 
 - **Example:** `2026-007` to `2026-009` are written on one weekend.
   The fee on `2026-007` turns out to be wrong.
   The performer corrects `2026-007`; the other two stay as they are.
+- **Example:** `2026-014` of 21 December 2026 was sent with a wrong address.
+  Corrected on 26 December 2026 under the same number, it is dated 26.12.2026 and says "Ersetzt die Rechnung 2026-014 vom 21.12.2026."
+  Corrected under the next number, `2026-017` says the same, and `2026-014` stays in the list with "Ersetzt durch 2026-017".
+- **Example:** corrected on 5 January 2027 under the same number, the invoice is `2026-014`, dated 05.01.2027.
 - **Rationale:** a mistake may only be noticed after the next invoice is written.
 - **Rationale:** a mistake noticed before sending is fixed without a gap in the numbers.
   Once the client has the invoice, a correction under the same number leaves two different documents with one number.
   abendkasse cannot know whether the invoice was sent, so the performer chooses.
-- **Decided:** Thomas, 11 November 2026 ([OPEN-C](#open-c)); 24 December 2026 (any invoice, with the client as stored now).
+- **Rationale:** a client who holds both versions must see which one counts.
+  An invoice that was never sent replaces nothing for the client.
+- **Rationale:** the date changes with the correction, so the number and the date together tell the two versions apart.
+- **Evidence:** §31 (5) UStDV asks for a document "spezifisch und eindeutig auf die Rechnung bezogen" and prescribes no wording: the [check of the rules for corrections](spikes/2026-12-25-correction-rules.md) of 25 December 2026.
+- **Decided:** Thomas, 11 November 2026 ([OPEN-C](#open-c)); 24 December 2026 (any invoice, with the client as stored now); 26 December 2026 (the wording, the box, the date, the number in a new year and one draft per invoice, after trying a click dummy).
+
+```mermaid
+flowchart TD
+  opened["Opened invoice 2026-014"] --> tap["Korrigieren"]
+  tap --> waiting{"Is a correction of it<br/>waiting as a draft?"}
+  waiting -- "yes" --> form["The form with the<br/>changes made so far"]
+  waiting -- "no" --> fresh["The form with everything<br/>the invoice holds"]
+  form --> number{"Which number?"}
+  fresh --> number
+  number -- "2026-014" --> sent{"First version<br/>already sent?"}
+  number -- "next one, 2026-017" --> new["Berichtigte Rechnung 2026-017,<br/>2026-014 stays in the list"]
+  sent -- "yes" --> same["Berichtigte Rechnung 2026-014<br/>replaces the old one"]
+  sent -- "no" --> plain["Rechnung 2026-014<br/>replaces the old one"]
+```
 
 <a id="req-013"></a>**REQ-013 — Invoice date (SHALL).**
 The invoice date SHALL default to today.
@@ -395,6 +443,7 @@ flowchart TD
 abendkasse SHALL keep any number of [invoice drafts](#invoice-draft) at once.
 WHILE there is a draft, the start screen SHALL show a section "Entwürfe" above the invoices, with the draft edited last on top.
 Each row SHALL show the venue, the event name and the gig date, and SHALL say which of the venue and the event name is still missing.
+The row of a correction SHALL show the number of the invoice instead of the gig date: "Korrektur von 2026-014 · Example Night" ([REQ-039](#req-039)).
 WHEN the performer taps a draft, THEN abendkasse SHALL open it at the part of the form where it was left.
 "Neue Rechnung" SHALL always start a new invoice.
 The performer SHALL be able to delete a draft from its row and from the form.
@@ -404,7 +453,7 @@ abendkasse SHALL offer "Rückgängig" in a message for a few seconds, which SHAL
 - **Example:** a row "Club Example" with "Winter Night · 19.12.2026" below it, and a row "Bar Muster" with "noch ohne Veranstaltung · 20.12.2026".
 - **Rationale:** two gigs in one weekend make two invoices, and one draft must not block the other.
   Undo protects against a slip without a question every time.
-- **Decided:** Thomas, 22 December 2026.
+- **Decided:** Thomas, 22 December 2026; 26 December 2026 (the row of a correction, after trying a click dummy).
 
 <a id="req-053"></a>**REQ-053 — A draft finished later (SHALL).**
 WHEN the performer opens an [invoice draft](#invoice-draft), THEN it SHALL show what was entered, with these values:
@@ -412,6 +461,7 @@ WHEN the performer opens an [invoice draft](#invoice-draft), THEN it SHALL show 
 | Value | Never changed by the performer | Changed by the performer |
 |---|---|---|
 | Invoice number | the next number at this moment ([REQ-038](#req-038)) | stays; refused if issued meanwhile |
+| Number of a correction ([REQ-039](#req-039)) | the invoice's own | the next number at this moment, if chosen |
 | Invoice date | today | stays |
 | Gig date | stays | stays |
 | Client | stays | stays |
@@ -575,6 +625,7 @@ The PDF SHALL follow the reference invoice's layout on one A4 page:
 - the performer's details in the header;
 - the client's address in the window position of a DIN 5008 envelope;
 - invoice number and date;
+- on a corrected invoice, the title "Berichtigte Rechnung" and below it the invoice it replaces ([REQ-039](#req-039));
 - one item table with the total;
 - the small-business note and a closing line;
 - the bank details and tax number in the footer.
@@ -627,11 +678,12 @@ An own pattern SHALL use the placeholders `{Nummer}`, `{Datum}`, `{Veranstaltung
 It SHALL contain `{Nummer}`; abendkasse SHALL refuse one that does not.
 The stage-name preset SHALL use the legal name where no stage name is set.
 Umlauts, `ß` and characters not allowed in file names SHALL be replaced: `ä` → `ae`, `ö` → `oe`, `ü` → `ue` (capitals likewise, `Ä` → `Ae`), `ß` → `ss`, other accented letters by their base letter (`é` → `e`), spaces by `-`.
+The name of an invoice that says it replaces another ([REQ-039](#req-039)) SHALL end in `_berichtigt`, whichever scheme is chosen: `Rechnung_2026-003_Club-Example_berichtigt.pdf`.
 
 - **Example:** "Großer Saal Köln" → `Grosser-Saal-Koeln`.
 - **Rationale:** a number in every name makes each file easy to find in the archive.
   One set of placeholder names for the item line, the file name and the email means the performer learns them once.
-- **Decided:** Thomas, 11 November 2026 (the presets and the default; [OPEN-D](#open-d)); 18 December 2026 (the placeholder names of the item line, before slice 2.1).
+- **Decided:** Thomas, 11 November 2026 (the presets and the default; [OPEN-D](#open-d)); 18 December 2026 (the placeholder names of the item line, before slice 2.1); 26 December 2026 (`_berichtigt`, after trying a click dummy).
 
 <a id="req-021"></a>**REQ-021 — Retention is the performer's (SHALL).**
 abendkasse SHALL tell the performer, in its documentation and once when the first invoice is saved, that invoices must be kept for eight years (§14b UStG).
@@ -646,6 +698,8 @@ Invoice drafts SHALL be listed apart from them ([REQ-052](#req-052)).
 WHEN the performer taps an invoice in the list, THEN abendkasse SHALL open its PDF from abendkasse's own copy ([REQ-019](#req-019)).
 From there, the performer SHALL be able to send the invoice again, save it again and export it as a Word document ([REQ-043](#req-043)).
 Every invoice SHALL also be correctable from there ([REQ-039](#req-039)).
+An invoice replaced by one with another number SHALL stay in the list and SHALL name that number: "Ersetzt durch 2026-017".
+WHEN it is opened, THEN a line above the page SHALL name the number and the date of the invoice that replaced it.
 Sending again SHALL open the email of [REQ-022](#req-022), to the client's address as it is stored at that moment ([REQ-023](#req-023)).
 Saving again SHALL open Android's save dialog and SHALL NOT use a number.
 IF abendkasse's own copy is missing, THEN abendkasse SHALL create the PDF again from the stored invoice, keep it as its copy and say so above the page.
@@ -659,7 +713,7 @@ It SHALL also say that the PDF the performer saved or sent is the one that count
   Looking at the invoice also comes before re-sending it or exporting it as Word.
 - **Rationale:** the stored invoice holds everything the PDF shows, so a new one has the same number, date, addresses and amount.
   A later version of abendkasse may draw it differently or word a fixed text differently, so the performer is told.
-- **Decided:** Thomas, 17 December 2026 (a simple list in the first release; search later, [REQ-045](#req-045)); opening an invoice by tapping it, after trying the click dummy; 24 December 2026 (every invoice can be corrected; a missing copy is created again and said so, before slice 4.2).
+- **Decided:** Thomas, 17 December 2026 (a simple list in the first release; search later, [REQ-045](#req-045)); opening an invoice by tapping it, after trying the click dummy; 24 December 2026 (every invoice can be corrected; a missing copy is created again and said so, before slice 4.2); 26 December 2026 (how a replaced invoice is marked, after trying a click dummy).
 
 ## 7. Sending
 
@@ -981,3 +1035,4 @@ Git has every earlier wording.
 | 0.35 | 22 Dec 2026 | Before slice 3.9 | Nobody owns the client or the fee of a gig: a venue has no client and no rate of its own. The client comes from the last invoice for the venue and can be changed on part 1; the fee comes from the last invoice for the client, with a line that names the gig it is from ([REQ-011](#req-011), [REQ-014](#req-014), [REQ-015](#req-015)). Gone: the box to keep a rate ([REQ-048](#req-048)) and the note on a changed rate in a draft ([REQ-053](#req-053), [REQ-016](#req-016)). The recipient follows the chosen client ([REQ-023](#req-023)). Older data is linked by name and address ([REQ-041](#req-041)). |
 | 0.36 | 24 Dec 2026 | Before slice 4.1 | The client editor also opens from an invoice. Name and city identify a venue, so several can share a name ([REQ-011](#req-011), [REQ-014](#req-014)). The editors make the checks of the form ([REQ-016](#req-016)). A venue or client is deleted from its list, with "Rückgängig" ([REQ-042](#req-042)). Any invoice can be corrected and takes the client as stored now ([REQ-039](#req-039), [REQ-033](#req-033)). |
 | 0.37 | 24 Dec 2026 | Slice 4.2 | A missing copy of the PDF is created again from the stored invoice, and the screen says so; what sending and saving again do ([REQ-033](#req-033)). Deleting all data names the PDF copies, which the app had left behind ([REQ-042](#req-042)). |
+| 0.38 | 26 Dec 2026 | Slice 4.3 | How a correction works: what it says about the invoice it replaces, its date, its number in a new year and its one draft per invoice ([REQ-039](#req-039)); how a replaced invoice is marked ([REQ-033](#req-033)); the end `_berichtigt` of the file name ([REQ-020](#req-020)). [REQ-010](#req-010), [REQ-012](#req-012), [REQ-018](#req-018), [REQ-038](#req-038), [REQ-052](#req-052) and [REQ-053](#req-053) say what holds for a correction. |

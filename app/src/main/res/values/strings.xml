@@ -12,6 +12,8 @@
     <string name="start_settings">Einstellungen</string>
     <string name="start_invoice_number_and_date">%1$s · %2$s</string>
 
+    <string name="start_invoice_replaced_by">Ersetzt durch %1$s</string>
+    <string name="start_draft_correction">Korrektur von %1$s · %2$s</string>
     <string name="start_invoices">Rechnungen</string>
     <string name="start_drafts">Entwürfe</string>
     <string name="start_draft_event_and_date">%1$s · %2$s</string>
@@ -212,6 +214,22 @@
     <string name="form_number">Rechnungsnummer</string>
     <string name="form_number_proposed">Die nächste freie Nummer. Du kannst sie überschreiben.</string>
     <string name="form_generate">Rechnung erstellen</string>
+
+    <!-- Correcting an invoice (REQ-039). Tried by Thomas as a click dummy, 26 December 2026. -->
+    <string name="form_title_correction">%1$s korrigieren</string>
+    <string name="form_generate_corrected">Korrigierte Rechnung erstellen</string>
+    <string name="correction_keep_number">%1$s behalten</string>
+    <string name="correction_already_sent">Ich habe %1$s schon verschickt</string>
+    <!-- The second text is the invoice's own: "Ersetzt die Rechnung 2026-014 vom 21.12.2026." -->
+    <string name="correction_note">Auf der Rechnung steht dann: %1$s</string>
+    <string name="correction_no_note">Die Rechnung sieht aus wie jede andere.</string>
+    <string name="correction_new_number">Neue Nummer: %1$s</string>
+    <string name="correction_new_number_detail">%1$s bleibt in der Liste. Auf der neuen steht: %2$s</string>
+    <string name="correction_saved_file">Die PDF von %1$s, die du selbst gespeichert hast, kann abendkasse nicht ersetzen. Lösche sie, wenn du sie nicht mehr brauchst.</string>
+    <string name="correction_done">Rechnung %1$s korrigiert</string>
+    <string name="correction_done_no_email_app">Rechnung %1$s korrigiert. Für den Versand fehlt eine E-Mail-App.</string>
+    <string name="correction_not_written">Die Datei konnte nicht gespeichert werden. Die Rechnung %1$s ist, wie sie war.</string>
+
     <!-- The one question about all notes (REQ-016) -->
     <string name="form_notes_title">Rechnung trotzdem erstellen?</string>
     <string name="form_notes_item">• %1$s</string>
@@ -263,6 +281,8 @@
     <!-- An opened invoice (REQ-033) -->
     <string name="opened_title">Rechnung %1$s</string>
     <string name="opened_send">Erneut senden</string>
+    <string name="opened_correct">Korrigieren</string>
+    <string name="opened_replaced_by">Ersetzt durch die Rechnung %1$s vom %2$s.</string>
     <string name="opened_save">Erneut speichern</string>
     <!-- Agreed with Thomas, 24 December 2026. -->
     <string name="opened_redrawn">Die PDF-Kopie fehlte. abendkasse hat sie aus den gespeicherten Daten neu erstellt. Maßgeblich bleibt die PDF, die du gespeichert oder gesendet hast.</string>

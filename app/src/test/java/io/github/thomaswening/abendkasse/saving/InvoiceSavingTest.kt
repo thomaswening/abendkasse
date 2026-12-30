@@ -5,11 +5,13 @@ import io.github.thomaswening.abendkasse.database.ClientOfInvoice
 import io.github.thomaswening.abendkasse.database.InvoiceArchive
 import io.github.thomaswening.abendkasse.database.InvoiceToIssue
 import io.github.thomaswening.abendkasse.database.IssueResult
+import io.github.thomaswening.abendkasse.database.ListedInvoice
 import io.github.thomaswening.abendkasse.database.STORED_FLAT_INVOICE
 import io.github.thomaswening.abendkasse.database.VenueOfInvoice
 import io.github.thomaswening.abendkasse.database.emptyDatabase
 import io.github.thomaswening.abendkasse.database.numbered
-import io.github.thomaswening.abendkasse.database.ListedInvoice
+import io.github.thomaswening.abendkasse.invoice.CORRECTED_GIG_INVOICE
+import io.github.thomaswening.abendkasse.invoice.InvoiceNumber
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertArrayEquals
@@ -33,7 +35,13 @@ private val TO_ISSUE = InvoiceToIssue(
     client = ClientOfInvoice.New(STORED_FLAT_INVOICE.invoice.client),
 )
 
-/** Tests of saving a new invoice ([REQ-019](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-019)). */
+/** The correction of [TO_ISSUE] under its own number ([REQ-039](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-039)). */
+private val CORRECTION = TO_ISSUE.copy(invoice = CORRECTED_GIG_INVOICE, corrected = InvoiceNumber(2026, 2))
+
+/** The PDF of [CORRECTION], told apart from [FAKE_PDF]. */
+private val CORRECTED_PDF = "%PDF-1.4 corrected".toByteArray()
+
+/** Tests of saving a new or a corrected invoice ([REQ-019](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-019)). */
 @RunWith(RobolectricTestRunner::class)
 class InvoiceSavingTest {
 
@@ -142,6 +150,64 @@ class InvoiceSavingTest {
         // Assert
         assertEquals(SaveResult.NotIssued("2026-002", IssueResult.NumberAlreadyIssued), result)
         assertEquals(listOf(CHOSEN_PLACE), documents.deleted)
+    }
+
+    /** [REQ-039](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-039) */
+    @Test
+    fun `a correction under the same number replaces abendkasse's own copy`() = runTest {
+        // Arrange
+        val ownCopies = ownCopies()
+        saving(ownCopies = ownCopies).save(TO_ISSUE, FAKE_PDF, CHOSEN_PLACE)
+
+        // Act
+        val result = saving(ownCopies = ownCopies).save(CORRECTION, CORRECTED_PDF, CHOSEN_PLACE)
+
+        // Assert
+        assertEquals(SaveResult.Saved("2026-002", isFirstInvoice = false, isCorrectedInPlace = true), result)
+        assertArrayEquals(CORRECTED_PDF, ownCopies.fileOf("2026-002").readBytes())
+    }
+
+    /** [REQ-039](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-039) */
+    @Test
+    fun `a correction that cannot be written leaves the invoice and its copy as they were`() = runTest {
+        // Arrange
+        val ownCopies = ownCopies()
+        saving(ownCopies = ownCopies).save(TO_ISSUE, FAKE_PDF, CHOSEN_PLACE)
+
+        // Act
+        val result = saving(FakeDocuments(isRefusingWrites = true), ownCopies).save(CORRECTION, CORRECTED_PDF, CHOSEN_PLACE)
+
+        // Assert
+        assertEquals(SaveResult.NotWritten("2026-002", isCorrectedInPlace = true), result)
+        assertArrayEquals(FAKE_PDF, ownCopies.fileOf("2026-002").readBytes())
+        assertEquals(TO_ISSUE.invoice, archive.invoice(InvoiceNumber(2026, 2))?.invoice)
+    }
+
+    /** [REQ-039](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-039) */
+    @Test
+    fun `a correction under a new number keeps the old copy next to the new one`() = runTest {
+        // Arrange
+        val ownCopies = ownCopies()
+        saving(ownCopies = ownCopies).save(TO_ISSUE, FAKE_PDF, CHOSEN_PLACE)
+        val underNewNumber = CORRECTION.copy(invoice = CORRECTED_GIG_INVOICE.copy(number = "2026-003"))
+
+        // Act
+        val result = saving(ownCopies = ownCopies).save(underNewNumber, CORRECTED_PDF, CHOSEN_PLACE)
+
+        // Assert
+        assertEquals(SaveResult.Saved("2026-003", isFirstInvoice = false), result)
+        assertArrayEquals(FAKE_PDF, ownCopies.fileOf("2026-002").readBytes())
+        assertArrayEquals(CORRECTED_PDF, ownCopies.fileOf("2026-003").readBytes())
+    }
+
+    /** [REQ-039](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-039) */
+    @Test
+    fun `a saved invoice leaves no prepared file behind`() = runTest {
+        // Act
+        saving().save(TO_ISSUE, FAKE_PDF, CHOSEN_PLACE)
+
+        // Assert
+        assertEquals(listOf("2026-002.pdf"), folder.root.resolve(OWN_COPIES_FOLDER).list()?.toList())
     }
 
     private fun ownCopies(): OwnCopies = OwnCopies(folder.root.resolve(OWN_COPIES_FOLDER))

@@ -38,12 +38,15 @@ import io.github.thomaswening.abendkasse.database.InvoiceArchive
 import io.github.thomaswening.abendkasse.database.InvoiceToIssue
 import io.github.thomaswening.abendkasse.database.KnownVenues
 import io.github.thomaswening.abendkasse.database.ListedInvoice
+import io.github.thomaswening.abendkasse.database.StoredInvoice
 import io.github.thomaswening.abendkasse.form.InvoiceFormScreen
 import io.github.thomaswening.abendkasse.form.InvoiceFormState
 import io.github.thomaswening.abendkasse.form.OpenDraft
 import io.github.thomaswening.abendkasse.form.Remembered
+import io.github.thomaswening.abendkasse.form.toCorrectionForm
 import io.github.thomaswening.abendkasse.form.toForm
 import io.github.thomaswening.abendkasse.form.toInvoiceToIssue
+import io.github.thomaswening.abendkasse.invoice.InvoiceNumber
 import io.github.thomaswening.abendkasse.invoice.IssuedNumbers
 import io.github.thomaswening.abendkasse.invoice.ItemLineTemplate
 import io.github.thomaswening.abendkasse.opened.OpenedInvoiceScreen
@@ -249,6 +252,9 @@ private fun ProfileScreens(
         savedWithoutEmail = stringResource(R.string.save_done_no_email_app),
         notWritten = stringResource(R.string.save_not_written),
         numberIssued = stringResource(R.string.save_number_issued),
+        corrected = stringResource(R.string.correction_done),
+        correctedWithoutEmail = stringResource(R.string.correction_done_no_email_app),
+        correctionNotWritten = stringResource(R.string.correction_not_written),
     )
     val show = { message: String -> transfer.scope.launch { transfer.snackbarHostState.showClosable(message) } }
     val listedDrafts by remember(drafts) { drafts.listed }.collectAsState(initial = null)
@@ -287,9 +293,9 @@ private fun ProfileScreens(
                     isShowingRetentionNotice = result.isFirstInvoice
                     // Android lets an app open another one only while it is in front, which it may not be again yet.
                     val isEmailOpen = lifecycle.withResumed { files.emailStep.open(pending.email) }
-                    show((if (isEmailOpen) messages.saved else messages.savedWithoutEmail).format(result.number))
+                    show(messages.after(result, isEmailOpen))
                 }
-                is SaveResult.NotWritten -> show(messages.notWritten.format(result.number))
+                is SaveResult.NotWritten -> show(messages.after(result))
                 is SaveResult.NotIssued -> {
                     destination = pending.form
                     show(messages.numberIssued.format(result.number))
@@ -327,7 +333,8 @@ private fun ProfileScreens(
             onOpenDraft = { listed ->
                 transfer.scope.launch {
                     val content = drafts.content(listed.id) ?: return@launch
-                    val form = content.toForm(profile.itemLineTemplate, readRemembered(), currentDay())
+                    val corrected = content.correction?.let { correction -> archive.invoice(InvoiceNumber(correction.year, correction.sequence)) }
+                    val form = content.toForm(profile.itemLineTemplate, readRemembered(), currentDay(), corrected)
                     destination = Destination.NewInvoice(form, OpenDraft(drafts, listed.id, opened = form), isReopened = true)
                 }
             },
@@ -492,6 +499,17 @@ private fun ProfileScreens(
         is Destination.IssuedInvoice -> OpenedInvoiceScreen(
             opened = shown.opened,
             onSend = { openedActions.onSend(shown.opened) },
+            onCorrect = {
+                transfer.scope.launch {
+                    val correction = openedCorrection(shown.opened.stored, drafts, profile.itemLineTemplate, readRemembered(), currentDay())
+                    // The performer may have left the invoice while its draft was read.
+                    if (destination == shown) {
+                        // A deleted correction brought back now would be a second one of the same invoice.
+                        undoOffers.withdraw()
+                        destination = correction
+                    }
+                }
+            },
             onSaveAgain = { openedActions.onSaveAgain(shown.opened) },
             onBack = { destination = Destination.Start },
             modifier = modifier,
@@ -508,6 +526,26 @@ private fun ProfileScreens(
     }
 }
 
+/**
+ * The form that corrects [stored]: its draft as the performer left it, or a new one with everything the invoice holds. There
+ * is never a second draft for the same invoice ([REQ-039](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-039)).
+ * Decided by Thomas, 26 December 2026.
+ */
+private suspend fun openedCorrection(
+    stored: StoredInvoice,
+    drafts: Drafts,
+    template: ItemLineTemplate,
+    remembered: Remembered,
+    today: LocalDate,
+): Destination.NewInvoice {
+    val draft = InvoiceNumber.parse(stored.invoice.number)?.let { number -> drafts.correctionOf(number) }
+    if (draft == null) {
+        return Destination.NewInvoice(stored.toCorrectionForm(template, remembered, today), OpenDraft(drafts), isReopened = false)
+    }
+    val form = draft.content.toForm(template, remembered, today, corrected = stored)
+    return Destination.NewInvoice(form, OpenDraft(drafts, draft.id, opened = form), isReopened = true)
+}
+
 /** The PDF of the invoice [form] describes, with the file name and the email the profile's templates give it. */
 private suspend fun pendingSaveOf(
     form: Destination.NewInvoice,
@@ -516,7 +554,12 @@ private suspend fun pendingSaveOf(
     files: InvoiceFiles,
 ): PendingSave {
     val toIssue = form.form.toInvoiceToIssue(profile.performer, issuedNumbers).copy(draftId = form.draft.storedId())
-    val fileName = profile.fileNameScheme.fileName(toIssue.invoice.number, toIssue.gig, profile.performer)
+    val fileName = profile.fileNameScheme.fileName(
+        number = toIssue.invoice.number,
+        gig = toIssue.gig,
+        performer = profile.performer,
+        isCorrected = toIssue.invoice.replaces != null,
+    )
     val email = InvoiceEmail(
         recipient = form.form.recipient,
         text = profile.emailTemplates.textFor(toIssue.invoice.number, toIssue.gig),
@@ -526,8 +569,28 @@ private suspend fun pendingSaveOf(
     return PendingSave(form, toIssue, files.documents.pdfOf(toIssue.invoice), fileName, email)
 }
 
-/** The texts that follow a save, read while composing because the save runs outside it. Each takes the number. */
-private class SaveMessages(val saved: String, val savedWithoutEmail: String, val notWritten: String, val numberIssued: String)
+/**
+ * The texts that follow a save, read while composing because the save runs outside it. Each takes the number. A correction
+ * that keeps its number has its own ([REQ-039](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-039)).
+ */
+private class SaveMessages(
+    val saved: String,
+    val savedWithoutEmail: String,
+    val notWritten: String,
+    val numberIssued: String,
+    val corrected: String,
+    val correctedWithoutEmail: String,
+    val correctionNotWritten: String,
+) {
+    fun after(result: SaveResult.Saved, isEmailOpen: Boolean): String {
+        val withEmail = if (result.isCorrectedInPlace) corrected else saved
+        val withoutEmail = if (result.isCorrectedInPlace) correctedWithoutEmail else savedWithoutEmail
+        return (if (isEmailOpen) withEmail else withoutEmail).format(result.number)
+    }
+
+    fun after(result: SaveResult.NotWritten): String =
+        (if (result.isCorrectedInPlace) correctionNotWritten else notWritten).format(result.number)
+}
 
 /**
  * Says once, after the first invoice is saved, that invoices are kept for eight years and that abendkasse's own copy

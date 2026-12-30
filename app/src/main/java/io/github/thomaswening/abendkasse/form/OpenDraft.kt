@@ -49,7 +49,7 @@ internal class OpenDraft(private val drafts: Drafts, id: Long? = null, opened: I
     /** Stores [content] and returns the draft's id. Only a changed entry moves the draft to the top of the list. */
     private suspend fun stored(content: DraftContent): Long {
         val known = id
-        if (known == null || content.entries() != kept?.entries()) return drafts.keep(known, content)
+        if (known == null || kept?.hasSameEntriesAs(content) != true) return drafts.keep(known, content)
         drafts.keepUnedited(known, content)
         return known
     }
@@ -60,6 +60,9 @@ internal class OpenDraft(private val drafts: Drafts, id: Long? = null, opened: I
         return null
     }
 }
+
+/** Whether the performer entered the same here and in [other], whichever part of the form each was left at. */
+internal fun DraftContent.hasSameEntriesAs(other: DraftContent): Boolean = entries() == other.entries()
 
 /**
  * What the performer entered, whichever part of the form is open and whichever notes are confirmed. The details of a

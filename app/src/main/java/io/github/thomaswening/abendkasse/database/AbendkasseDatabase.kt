@@ -204,12 +204,38 @@ private val LINK_CLIENT_TO_INVOICES = object : Migration(6, 7) {
 }
 
 /**
+ * Version 8 adds the corrections: which invoice an invoice replaces and by which number it was replaced, and which one a
+ * draft corrects ([REQ-039](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-039)). Nothing stored before was
+ * a correction, so every new column stays empty.
+ */
+private val ADD_CORRECTIONS = object : Migration(7, 8) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE `invoices` ADD COLUMN `replaces_year` INTEGER")
+        db.execSQL("ALTER TABLE `invoices` ADD COLUMN `replaces_sequence` INTEGER")
+        db.execSQL("ALTER TABLE `invoices` ADD COLUMN `replaces_invoiceDate` TEXT")
+        db.execSQL("ALTER TABLE `invoices` ADD COLUMN `replacedBy_year` INTEGER")
+        db.execSQL("ALTER TABLE `invoices` ADD COLUMN `replacedBy_sequence` INTEGER")
+        db.execSQL("ALTER TABLE `drafts` ADD COLUMN `correction_year` INTEGER")
+        db.execSQL("ALTER TABLE `drafts` ADD COLUMN `correction_sequence` INTEGER")
+        db.execSQL("ALTER TABLE `drafts` ADD COLUMN `correction_keepsNumber` INTEGER")
+        db.execSQL("ALTER TABLE `drafts` ADD COLUMN `correction_isAlreadySent` INTEGER")
+    }
+}
+
+/**
  * The step from each older version of the database to the next. Every new version adds one, and
  * `AbendkasseDatabaseTest` opens a database of every older version through them
  * ([ADR-0002](https://github.com/thomaswening/abendkasse/blob/main/docs/adr/0002-native-android-app-structure-and-build.md), Consequences).
  */
-internal val MIGRATIONS: List<Migration> =
-    listOf(ADD_DRAFTS, ADD_FORM_PART, ADD_EMAIL_AND_PREFILLED_VALUES, ADD_OWN_RECIPIENT, DROP_OWN_RECIPIENT, LINK_CLIENT_TO_INVOICES)
+internal val MIGRATIONS: List<Migration> = listOf(
+    ADD_DRAFTS,
+    ADD_FORM_PART,
+    ADD_EMAIL_AND_PREFILLED_VALUES,
+    ADD_OWN_RECIPIENT,
+    DROP_OWN_RECIPIENT,
+    LINK_CLIENT_TO_INVOICES,
+    ADD_CORRECTIONS,
+)
 
 /**
  * abendkasse's database: invoices, issued numbers, venues, clients and invoice drafts
@@ -218,7 +244,7 @@ internal val MIGRATIONS: List<Migration> =
  */
 @Database(
     entities = [ClientRow::class, VenueRow::class, IssuedNumberRow::class, InvoiceRow::class, DraftRow::class],
-    version = 7,
+    version = 8,
     exportSchema = true,
 )
 @TypeConverters(Converters::class)

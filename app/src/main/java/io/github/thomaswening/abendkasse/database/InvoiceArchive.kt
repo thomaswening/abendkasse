@@ -7,6 +7,7 @@ import io.github.thomaswening.abendkasse.invoice.Gig
 import io.github.thomaswening.abendkasse.invoice.Invoice
 import io.github.thomaswening.abendkasse.invoice.InvoiceAmounts
 import io.github.thomaswening.abendkasse.invoice.InvoiceNumber
+import io.github.thomaswening.abendkasse.invoice.InvoiceReference
 import io.github.thomaswening.abendkasse.invoice.IssuedNumbers
 import io.github.thomaswening.abendkasse.invoice.Performer
 import io.github.thomaswening.abendkasse.invoice.PostalAddress
@@ -53,6 +54,8 @@ internal sealed interface ClientOfInvoice {
  * A new invoice, ready to be issued: what it shows, the [gig] and [fee] it came from, its [venue], its [client] and the draft it
  * was written in, [draftId], which goes when the invoice is issued
  * ([REQ-051](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-051)).
+ * [corrected] is the number of the invoice this one corrects, its own if it keeps the number, or null for a new invoice
+ * ([REQ-039](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-039)).
  */
 internal data class InvoiceToIssue(
     val invoice: Invoice,
@@ -61,14 +64,23 @@ internal data class InvoiceToIssue(
     val venue: VenueOfInvoice,
     val client: ClientOfInvoice,
     val draftId: Long? = null,
-)
+    val corrected: InvoiceNumber? = null,
+) {
+    /** Whether this invoice takes the place of the stored one with its number, instead of using up a new number. */
+    val keepsNumber: Boolean
+        get() = corrected != null && corrected.toString() == invoice.number
+}
 
-/** What the invoice list shows of one invoice ([REQ-033](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-033)). */
+/**
+ * What the invoice list shows of one invoice ([REQ-033](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-033)).
+ * [replacedBy] is the number that replaced it, or null ([REQ-039](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-039)).
+ */
 internal data class ListedInvoice(
     val number: InvoiceNumber,
     val invoiceDate: LocalDate,
     val venueName: String,
     val totalCents: Long,
+    val replacedBy: InvoiceNumber? = null,
 )
 
 /** What became of an invoice handed to [InvoiceArchive.issue]. */
@@ -84,6 +96,9 @@ internal sealed interface IssueResult {
 
     /** The number's year is not the invoice date's ([REQ-012](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-012)); nothing was stored. */
     data object YearDiffersFromInvoiceDate : IssueResult
+
+    /** The invoice to correct is not stored any more; nothing was stored. */
+    data object NothingToCorrect : IssueResult
 }
 
 /**
@@ -120,25 +135,39 @@ internal class InvoiceArchive(private val database: AbendkasseDatabase) {
 
     /**
      * Stores [toIssue] with its venue and its client, uses up its number and deletes its draft: all or nothing. Refuses the same numbers as the [issue] of a [StoredInvoice].
+     * A correction that keeps its number takes the place of the stored invoice, whatever the year of its date is; one under a
+     * new number leaves the stored invoice as it is, marked as replaced
+     * ([REQ-039](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-039)). Decided by Thomas, 26 December 2026.
      */
     suspend fun issue(toIssue: InvoiceToIssue): IssueResult {
         val invoice = toIssue.invoice
         val number = InvoiceNumber.parse(invoice.number) ?: return IssueResult.NotANumber
-        if (number.year != invoice.invoiceDate.year) return IssueResult.YearDiffersFromInvoiceDate
         val row = StoredInvoice(invoice, toIssue.gig, toIssue.fee, venueId = null, clientId = null).toRow(number)
+        if (toIssue.keepsNumber) {
+            val isReplaced = database.invoices().replaceForVenue(row, toIssue.venue, toIssue.client, toIssue.draftId)
+            return if (isReplaced) IssueResult.Issued else IssueResult.NothingToCorrect
+        }
+        if (number.year != invoice.invoiceDate.year) return IssueResult.YearDiffersFromInvoiceDate
         val isIssued = database.invoices().issueForVenue(
             number = IssuedNumberRow(number.year, number.sequence),
             invoice = row,
             venue = toIssue.venue,
             client = toIssue.client,
             draftId = toIssue.draftId,
+            corrected = toIssue.corrected?.toRow(),
         )
         return if (isIssued) IssueResult.Issued else IssueResult.NumberAlreadyIssued
     }
 
     /** Every invoice issued, the newest number first ([REQ-033](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-033)). */
     suspend fun listed(): List<ListedInvoice> = database.invoices().listed().map { row ->
-        ListedInvoice(InvoiceNumber(row.numberYear, row.numberSequence), row.invoiceDate, row.venueName, row.netCents + row.vatCents)
+        ListedInvoice(
+            number = InvoiceNumber(row.numberYear, row.numberSequence),
+            invoiceDate = row.invoiceDate,
+            venueName = row.venueName,
+            totalCents = row.netCents + row.vatCents,
+            replacedBy = row.replacedBy?.toNumber(),
+        )
     }
 
     /** Every number issued so far, for the form to propose and check one ([REQ-038](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-038)). */
@@ -148,7 +177,18 @@ internal class InvoiceArchive(private val database: AbendkasseDatabase) {
     /** The invoice issued under [number], or null if there is none. */
     suspend fun invoice(number: InvoiceNumber): StoredInvoice? =
         database.invoices().invoice(number.year, number.sequence)?.toStoredInvoice()
+
+    /** The invoice that replaced the one issued under [number], or null if none did ([REQ-039](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-039)). */
+    suspend fun replacementOf(number: InvoiceNumber): InvoiceReference? {
+        val replacedBy = database.invoices().invoice(number.year, number.sequence)?.replacedBy ?: return null
+        val replacement = database.invoices().invoice(replacedBy.year, replacedBy.sequence) ?: return null
+        return InvoiceReference(replacedBy.toNumber(), replacement.invoiceDate)
+    }
 }
+
+internal fun InvoiceNumber.toRow(): IssuedNumberRow = IssuedNumberRow(year, sequence)
+
+internal fun IssuedNumberRow.toNumber(): InvoiceNumber = InvoiceNumber(year, sequence)
 
 private fun StoredInvoice.toRow(number: InvoiceNumber): InvoiceRow = InvoiceRow(
     numberYear = number.year,
@@ -163,6 +203,7 @@ private fun StoredInvoice.toRow(number: InvoiceNumber): InvoiceRow = InvoiceRow(
     fee = fee.toColumns(),
     itemDescription = invoice.itemDescription,
     amounts = with(invoice.amounts) { AmountColumns(taxCase, netCents, vatRatePercent, vatCents) },
+    replaces = invoice.replaces?.let { replaced -> ReplacedInvoiceColumns(replaced.number.year, replaced.number.sequence, replaced.invoiceDate) },
 )
 
 private fun InvoiceRow.toStoredInvoice(): StoredInvoice = StoredInvoice(
@@ -174,6 +215,7 @@ private fun InvoiceRow.toStoredInvoice(): StoredInvoice = StoredInvoice(
         client = Client(client.name, client.address.toAddress()),
         itemDescription = itemDescription,
         amounts = with(amounts) { InvoiceAmounts(taxCase, netCents, vatRatePercent, vatCents) },
+        replaces = replaces?.let { replaced -> InvoiceReference(InvoiceNumber(replaced.year, replaced.sequence), replaced.invoiceDate) },
     ),
     gig = with(gig) { Gig(eventName, venueName, city, date, start, end) },
     fee = fee.toFee(),
