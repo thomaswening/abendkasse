@@ -23,15 +23,19 @@ abendkasse works for you if all of these are true:
 - You charge no VAT because you use the [small-business rule](docs/glossary.md#small-business-rule) (*Kleinunternehmer*, §19 [UStG](docs/glossary.md#ustg)).
 - Your [client](docs/glossary.md#client) has an address in Germany.
 
-It cannot be used for:
+What it cannot do today:
 
-| Not possible | Why |
-|---|---|
-| invoices with VAT | the invoice always says that you charge none |
-| DJs or clients in Austria, Switzerland or any other country | other countries have their own rules for invoices; abendkasse knows only the German ones and accepts only German postal codes |
-| travel or hotel costs as a line of their own | an invoice has one item, the gig |
-| e-invoices (XRechnung, ZUGFeRD) | the invoice is a PDF |
-| invoices in English or another language | the invoice and the app are in German |
+| Not possible | Why | Planned |
+|---|---|---|
+| travel or hotel costs as a line of their own | an invoice has one item, the gig | yes |
+| the app's screens in English | they are in German | yes |
+| invoices in English | the invoice goes to clients in Germany | only if someone needs it |
+| invoices with VAT | the invoice always says that you charge none | not decided |
+| e-invoices (XRechnung, ZUGFeRD) | the invoice is a PDF | not decided |
+| DJs or clients in Austria, Switzerland or any other country | other countries have their own rules for invoices; abendkasse knows only the German ones and accepts only German postal codes | no |
+
+"Planned" is no promise of a date.
+The order of what comes next is in the [roadmap](docs/roadmap.md#milestone-2-everyday-use).
 
 ## Status
 

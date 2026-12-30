@@ -106,6 +106,9 @@ Taken up only if the need arises:
 
 - **A guided tour in the app** (Thomas, 30 December 2026).
   The tutorial of slice 6.2 comes first. It shows where someone new gets stuck.
+- **Invoices in English** (Thomas, 30 December 2026), for a [client](glossary.md#client) in Germany who works in English.
+  The law does not ask for German, but the tax office can ask for a translation ([§87 (2) AO](https://www.gesetze-im-internet.de/ao_1977/__87.html)).
+  The note on the [small-business rule](glossary.md#small-business-rule) and the legal terms would need a checked translation.
 - **Use an invoice as a template** (Thomas, 22 December 2026). A new invoice takes everything from an earlier one except its number and its dates.
   It would be one button on an opened invoice (slice 4.2), without named templates.
 
