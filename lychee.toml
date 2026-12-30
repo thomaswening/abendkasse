@@ -18,4 +18,8 @@ exclude = [
   # One page of the finance ministry's VAT handbook answers GitHub's servers with 503, on 21, 28 and
   # 30 December 2026. It opened from Thomas's computer on 30 December 2026.
   '^https://usth\.bundesfinanzministerium\.de/usth/2023/A-Umsatzsteuergesetz/IV-Steuer-und-Vorsteuer/Paragraf-14/ae-14-5\.html$',
+  # The federal ministry of justice's law texts time out for some of GitHub's servers: on 21 and 28
+  # December 2026 at 06:00 UTC and on 30 December at 17:24 UTC, though not half an hour before. They
+  # opened from Thomas's computer on 30 December 2026.
+  '^https://www\.gesetze-im-internet\.de/',
 ]
