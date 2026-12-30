@@ -14,6 +14,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.pinch
 import androidx.compose.ui.test.swipeUp
@@ -171,10 +172,10 @@ class OpenedInvoiceScreenTest {
     @Test
     fun `a replaced invoice names its replacement and the date`() {
         // Act
-        show(isRedrawn = false, replacedBy = REPLACEMENT)
+        show(isRedrawn = false, replacedBy = REPLACEMENT, newest = InvoiceNumber(2026, 4))
 
         // Assert
-        composeRule.onNodeWithText("Ersetzt durch die Rechnung 2026-003 vom 05.10.2026.").assertExists()
+        composeRule.onNodeWithText("Ersetzt durch die Rechnung 2026-003 vom 05.10.2026. Korrigieren kannst du nur die neueste Rechnung.").assertExists()
     }
 
     /** [REQ-039](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-039) */
@@ -190,18 +191,35 @@ class OpenedInvoiceScreenTest {
     @Test
     fun `screenshot of a replaced invoice`() {
         // Arrange
-        show(isRedrawn = false, replacedBy = REPLACEMENT)
+        show(isRedrawn = false, replacedBy = REPLACEMENT, newest = InvoiceNumber(2026, 4))
 
         // Act and assert
         composeRule.onRoot().captureRoboImage("$SCREENSHOT_FOLDER/opened-invoice-replaced-light.png")
     }
 
-    private fun show(isRedrawn: Boolean, fontScale: Float = 1f, replacedBy: InvoiceReference? = null, onBack: () -> Unit = {}) {
-        val opened = OpenedInvoice(STORED_FLAT_INVOICE, FAKE_PDF, blankPage(), isRedrawn, replacedBy)
+    /** [REQ-039](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-039) */
+    @Test
+    fun `a replaced invoice leads to the newest one instead of being corrected`() {
+        // Arrange
+        show(isRedrawn = false, replacedBy = REPLACEMENT, newest = InvoiceNumber(2026, 4))
+
+        // Act
+        composeRule.onNodeWithText("Neueste öffnen: 2026-004").performScrollTo().performClick()
+
+        // Assert
+        assertEquals(InvoiceNumber(2026, 4), openedNumber)
+        composeRule.onNodeWithText("Korrigieren").assertDoesNotExist()
+    }
+
+    /** The invoice the button to the newest one asked for, or null. */
+    private var openedNumber: InvoiceNumber? = null
+
+    private fun show(isRedrawn: Boolean, fontScale: Float = 1f, replacedBy: InvoiceReference? = null, newest: InvoiceNumber? = null, onBack: () -> Unit = {}) {
+        val opened = OpenedInvoice(STORED_FLAT_INVOICE, FAKE_PDF, blankPage(), isRedrawn, replacedBy, newest)
         composeRule.setContent {
             val density = Density(LocalDensity.current.density, fontScale)
             CompositionLocalProvider(LocalDensity provides density) {
-                AbendkasseTheme { OpenedInvoiceScreen(opened, onSend = {}, onCorrect = {}, onSaveAgain = {}, onBack = onBack) }
+                AbendkasseTheme { OpenedInvoiceScreen(opened, onSend = {}, onCorrect = {}, onOpenNewest = { number -> openedNumber = number }, onSaveAgain = {}, onBack = onBack) }
             }
         }
     }

@@ -14,17 +14,23 @@ import androidx.compose.ui.test.performTextReplacement
 import com.github.takahirom.roborazzi.RobolectricDeviceQualifiers
 import com.github.takahirom.roborazzi.captureRoboImage
 import io.github.thomaswening.abendkasse.backup.StoredData
+import io.github.thomaswening.abendkasse.database.ClientOfInvoice
+import io.github.thomaswening.abendkasse.database.CorrectionColumns
 import io.github.thomaswening.abendkasse.database.Drafts
 import io.github.thomaswening.abendkasse.database.INVENTED_CLIENT_ROW
 import io.github.thomaswening.abendkasse.database.InvoiceArchive
+import io.github.thomaswening.abendkasse.database.InvoiceToIssue
 import io.github.thomaswening.abendkasse.database.KnownVenues
 import io.github.thomaswening.abendkasse.database.STORED_FLAT_INVOICE
+import io.github.thomaswening.abendkasse.database.VenueOfInvoice
 import io.github.thomaswening.abendkasse.database.VenueRow
+import io.github.thomaswening.abendkasse.database.draftOf
 import io.github.thomaswening.abendkasse.database.emptyDatabase
 import io.github.thomaswening.abendkasse.database.forVenue
 import io.github.thomaswening.abendkasse.database.toClient
 import io.github.thomaswening.abendkasse.form.TODAY
 import io.github.thomaswening.abendkasse.form.formOpenedAt
+import io.github.thomaswening.abendkasse.invoice.CORRECTED_GIG_INVOICE
 import io.github.thomaswening.abendkasse.invoice.INVENTED_PROFILE
 import io.github.thomaswening.abendkasse.invoice.InvoiceNumber
 import io.github.thomaswening.abendkasse.profile.inMemoryProfileStore
@@ -63,6 +69,16 @@ private const val REPLACING_ROW = "2026-003 · 20.09.2026"
 private const val GENERATE_LABEL = "Korrigierte Rechnung erstellen"
 private const val EVENT_LABEL = "Veranstaltung"
 private const val DRAFT_ROW = "Korrektur von 2026-002 · Winter Night"
+
+/** The invoice 2026-003, which takes the place of 2026-002. */
+private val REPLACING_INVOICE = InvoiceToIssue(
+    invoice = CORRECTED_GIG_INVOICE.copy(number = "2026-003"),
+    gig = STORED_FLAT_INVOICE.gig,
+    fee = STORED_FLAT_INVOICE.fee,
+    venue = VenueOfInvoice.Known(VENUE_ID),
+    client = ClientOfInvoice.Known(CLIENT_ID),
+    corrected = InvoiceNumber(2026, 2),
+)
 
 /** Where CI collects the screenshots for the pull request's demo report. */
 private const val SCREENSHOT_FOLDER = "build/outputs/roborazzi"
@@ -334,6 +350,37 @@ class CorrectionFlowTest {
         composeRule.onRoot().captureRoboImage("$SCREENSHOT_FOLDER/correction-list-new-number.png")
     }
 
+    /** [REQ-039](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-039) */
+    @Test
+    fun `a replaced invoice leads to the newest one, which can be corrected`() {
+        // Arrange
+        openInvoice(isReplaced = true)
+
+        // Act
+        tap("Neueste öffnen: 2026-003")
+
+        // Assert
+        waitForText("Rechnung 2026-003")
+        composeRule.onNodeWithText("Korrigieren").assertExists()
+    }
+
+    /** [REQ-039](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-039) */
+    @Test
+    fun `a waiting correction of an invoice replaced since opens that invoice and says why`() {
+        // Arrange
+        openInvoice(isReplaced = true)
+        runBlocking { Drafts(database).keep(null, draftOf("Winter Night").copy(correction = CorrectionColumns(2026, 2, true, true))) }
+        leaveForm()
+        waitForText(DRAFT_ROW)
+
+        // Act
+        composeRule.onNodeWithText(DRAFT_ROW).performClick()
+
+        // Assert
+        waitForText("2026-002 wurde schon durch 2026-003 ersetzt. Diese Korrektur geht nicht mehr.")
+        composeRule.onNodeWithText("Neueste öffnen: 2026-003").assertExists()
+    }
+
     private fun openCorrection() {
         openInvoice()
         tap("Korrigieren")
@@ -376,14 +423,18 @@ class CorrectionFlowTest {
 
     private fun draftCount(): Int = runBlocking { Drafts(database).listed.first() }.size
 
-    /** Opens the invented invoice 2026-002, written for a stored venue to a stored client, in the app. */
-    private fun openInvoice() {
+    /**
+     * Opens the invented invoice 2026-002, written for a stored venue to a stored client, in the app. If it [isReplaced],
+     * 2026-003 took its place.
+     */
+    private fun openInvoice(isReplaced: Boolean = false) {
         val store = inMemoryProfileStore()
         runBlocking {
             store.save(INVENTED_PROFILE)
             database.clients().insert(INVENTED_CLIENT_ROW.copy(id = CLIENT_ID))
             database.venues().insert(VenueRow(VENUE_ID, "Club Example", "Hamburg"))
             archive.issue(STORED_FLAT_INVOICE.forVenue(VENUE_ID).toClient(CLIENT_ID))
+            if (isReplaced) archive.issue(REPLACING_INVOICE)
             OwnCopies(copiesFolder()).keep("2026-002", FAKE_PDF)
         }
         val files = InvoiceFiles(archive, documents, OwnCopies(copiesFolder()), emailStep)

@@ -99,6 +99,9 @@ internal sealed interface IssueResult {
 
     /** The invoice to correct is not stored any more; nothing was stored. */
     data object NothingToCorrect : IssueResult
+
+    /** The invoice to correct was replaced by a newer one, which is the one to correct ([REQ-039](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-039)); nothing was stored. */
+    data object AlreadyReplaced : IssueResult
 }
 
 /**
@@ -136,12 +139,13 @@ internal class InvoiceArchive(private val database: AbendkasseDatabase) {
     /**
      * Stores [toIssue] with its venue and its client, uses up its number and deletes its draft: all or nothing. Refuses the same numbers as the [issue] of a [StoredInvoice].
      * A correction that keeps its number takes the place of the stored invoice, whatever the year of its date is; one under a
-     * new number leaves the stored invoice as it is, marked as replaced
+     * new number leaves the stored invoice as it is, marked as replaced. An invoice already replaced is not corrected again
      * ([REQ-039](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-039)). Decided by Thomas, 26 December 2026.
      */
     suspend fun issue(toIssue: InvoiceToIssue): IssueResult {
         val invoice = toIssue.invoice
         val number = InvoiceNumber.parse(invoice.number) ?: return IssueResult.NotANumber
+        if (toIssue.corrected != null && replacementOf(toIssue.corrected) != null) return IssueResult.AlreadyReplaced
         val row = StoredInvoice(invoice, toIssue.gig, toIssue.fee, venueId = null, clientId = null).toRow(number)
         if (toIssue.keepsNumber) {
             val isReplaced = database.invoices().replaceForVenue(row, toIssue.venue, toIssue.client, toIssue.draftId)
@@ -183,6 +187,17 @@ internal class InvoiceArchive(private val database: AbendkasseDatabase) {
         val replacedBy = database.invoices().invoice(number.year, number.sequence)?.replacedBy ?: return null
         val replacement = database.invoices().invoice(replacedBy.year, replacedBy.sequence) ?: return null
         return InvoiceReference(replacedBy.toNumber(), replacement.invoiceDate)
+    }
+
+    /**
+     * The number of the invoice that counts in the end if the one issued under [number] was replaced, however many
+     * corrections later, or [number] itself ([REQ-039](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-039)).
+     */
+    suspend fun newestOf(number: InvoiceNumber): InvoiceNumber {
+        val passed = mutableSetOf(number)
+        var newest = number
+        // A file changed by hand could name two invoices as each other's replacement.
+        while (true) newest = replacementOf(newest)?.number?.takeIf(passed::add) ?: return newest
     }
 }
 

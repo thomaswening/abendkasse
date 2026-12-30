@@ -228,6 +228,8 @@ Slice 4.3 had two questions to settle first (decided by Thomas, 26 December 2026
   An invoice that was never sent does without both.
 - **Its date.** It starts as the day of the correction, and the [performer](glossary.md#performer) can change it.
 
+Trying the slice added a rule (decided by Thomas, 30 December 2026): only the newest invoice in a row of corrections can be corrected.
+
 **Before phase 5, travel and hotel costs are looked at again** (Thomas, 24 December 2026).
 They have not come up on an invoice yet, but probably will.
 Until then, they need the Word export or a later release ([REQ-036](requirements.md#req-036)).

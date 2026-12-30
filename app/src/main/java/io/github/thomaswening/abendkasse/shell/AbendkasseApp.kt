@@ -313,6 +313,13 @@ private fun ProfileScreens(
     val readRemembered = suspend {
         Remembered(knownVenues.mostRecentFirst(), knownVenues.clients(), knownVenues.pastInvoices(), profile.switches)
     }
+    val openInvoice: suspend (InvoiceNumber) -> Unit = { number ->
+        val openedFrom = destination
+        val opened = opening.open(number)
+        // The performer may have tapped something else while the PDF was read.
+        if (opened != null && destination == openedFrom) destination = Destination.IssuedInvoice(opened)
+    }
+    val alreadyReplaced = stringResource(R.string.correction_already_replaced)
     // The shortcut waits for the save dialog to close, and for changes to the settings, the profile, a venue or a
     // client to be saved or discarded. An invoice being written stays behind as a draft.
     val canOpenNewInvoice = waitingForDialog == null && !openedActions.isWaitingForDialog && !destination.hasUnsavedChanges(profile)
@@ -333,19 +340,20 @@ private fun ProfileScreens(
             onOpenDraft = { listed ->
                 transfer.scope.launch {
                     val content = drafts.content(listed.id) ?: return@launch
-                    val corrected = content.correction?.let { correction -> archive.invoice(InvoiceNumber(correction.year, correction.sequence)) }
+                    val correctedNumber = content.correction?.let { correction -> InvoiceNumber(correction.year, correction.sequence) }
+                    val replacement = correctedNumber?.let { number -> archive.replacementOf(number) }
+                    if (correctedNumber != null && replacement != null) {
+                        openInvoice(correctedNumber)
+                        show(alreadyReplaced.format(correctedNumber, replacement.number))
+                        return@launch
+                    }
+                    val corrected = correctedNumber?.let { number -> archive.invoice(number) }
                     val form = content.toForm(profile.itemLineTemplate, readRemembered(), currentDay(), corrected)
                     destination = Destination.NewInvoice(form, OpenDraft(drafts, listed.id, opened = form), isReopened = true)
                 }
             },
             onDeleteDraft = { listed -> draftActions.delete(listed.id) },
-            onOpenInvoice = { listed ->
-                transfer.scope.launch {
-                    val opened = opening.open(listed.number) ?: return@launch
-                    // The performer may have tapped something else while the PDF was read.
-                    if (destination == Destination.Start) destination = Destination.IssuedInvoice(opened)
-                }
-            },
+            onOpenInvoice = { listed -> transfer.scope.launch { openInvoice(listed.number) } },
             listState = listState,
             onOpenSettings = { destination = Destination.Settings(SettingsDraft.of(profile)) },
             modifier = modifier,
@@ -510,6 +518,7 @@ private fun ProfileScreens(
                     }
                 }
             },
+            onOpenNewest = { number -> transfer.scope.launch { openInvoice(number) } },
             onSaveAgain = { openedActions.onSaveAgain(shown.opened) },
             onBack = { destination = Destination.Start },
             modifier = modifier,
