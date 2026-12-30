@@ -265,6 +265,23 @@ Its logo and app icon are done, made with the `logo-design` skill ([pull request
 
 Not in it: everything [REQ-004](requirements.md#req-004) leaves out and section 10 lists, such as search, VAT, a rounding rule for hourly fees or a fixed Drive folder.
 
+### After v0.1.0
+
+Thomas's list from trying the test build (30 December 2026).
+Each point gets its requirement before it is built.
+Their order is not decided yet.
+
+- **Send an invoice to WhatsApp too.** Some invoices go to the client by WhatsApp, not by email.
+  Today, abendkasse only offers email apps ([REQ-022](requirements.md#req-022)).
+  Until then: share the saved PDF from the phone's file app or Google Drive.
+- **The performer's name below the email.** The standard text ends with "Mit freundlichen Grüßen" and no name ([REQ-022](requirements.md#req-022)).
+  Until then: add the name to the email text in the settings.
+- **A phone number that is easy to read.** The invoice shows the number as it was typed ([REQ-005](requirements.md#req-005)).
+  Groups of digits, such as "+49 171 39200 12", are easier to type off.
+  Until then: type the spaces in the profile.
+- **Several stage names.** A performer can play under more than one name.
+  The [profile](glossary.md#profile) holds only one.
+
 ### Later ideas
 
 Taken up only if the need arises (Thomas, 22 December 2026):
