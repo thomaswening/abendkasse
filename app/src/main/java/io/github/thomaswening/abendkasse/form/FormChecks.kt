@@ -53,6 +53,12 @@ internal enum class FormProblem {
     /** The fee or rate is zero. */
     NOT_ABOVE_ZERO,
 
+    /**
+     * The rate and the gig's length give no fee above zero: a rate of a few cents for minutes, or a gig that starts in the
+     * hour the clocks skip in spring ([REQ-048](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-048)).
+     */
+    CALCULATED_NOT_ABOVE_ZERO,
+
     /** A new client's postal code is not five digits. */
     NOT_FIVE_DIGITS,
 
@@ -225,7 +231,7 @@ private fun InvoiceFormState.problemWith(field: FormField, issued: IssuedNumbers
     FormField.START -> missingIf(start == null)
     FormField.END -> missingIf(end == null)
     FormField.FEE -> feeProblem()
-    FormField.ITEM_LINE -> null
+    FormField.ITEM_LINE -> missingIf(itemLine.isBlank())
     FormField.INVOICE_DATE -> invoiceDateProblem(today)
     FormField.NUMBER -> numberProblem(issued)
 }
@@ -276,11 +282,16 @@ private fun InvoiceFormState.newClient(): ClientChoice.New? =
 internal val InvoiceFormState.streetOfNewClient: String
     get() = newClient()?.street.orEmpty().trim()
 
-/** A fee or rate of zero or less is refused. */
+/** A fee or rate of zero or less is refused, and a rate that gives such a fee. */
 private fun InvoiceFormState.feeProblem(): FormProblem? {
     if (fee.shownText.isBlank()) return FormProblem.MISSING
     val cents = fee.cents ?: return FormProblem.NOT_AN_AMOUNT
-    return FormProblem.NOT_ABOVE_ZERO.takeIf { cents <= 0 }
+    val calculated = calculatedFeeCents
+    return when {
+        cents <= 0 -> FormProblem.NOT_ABOVE_ZERO
+        calculated != null && calculated <= 0 -> FormProblem.CALCULATED_NOT_ABOVE_ZERO
+        else -> null
+    }
 }
 
 /** Only a typed number can have a problem: the proposal is free and of the right form by construction. */

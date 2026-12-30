@@ -210,6 +210,23 @@ class InvoiceSavingTest {
         assertEquals(listOf("2026-002.pdf"), folder.root.resolve(OWN_COPIES_FOLDER).list()?.toList())
     }
 
+    /** [REQ-019](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-019) */
+    @Test
+    fun `an own copy that cannot be prepared leaves nothing behind that would discard the copy`() = runTest {
+        // Arrange
+        folder.root.resolve("$OWN_COPIES_FOLDER/2026-002-prepared.pdf").mkdirs()
+
+        val documents = FakeDocuments()
+
+        // Act
+        val result = saving(documents).save(TO_ISSUE, FAKE_PDF, CHOSEN_PLACE)
+
+        // Assert
+        assertEquals(SaveResult.NotWritten("2026-002"), result)
+        assertEquals(listOf(CHOSEN_PLACE), documents.deleted)
+        assertEquals(emptyList<String>(), folder.root.resolve(OWN_COPIES_FOLDER).list()?.toList())
+    }
+
     private fun ownCopies(): OwnCopies = OwnCopies(folder.root.resolve(OWN_COPIES_FOLDER))
 
     private fun saving(documents: FakeDocuments = FakeDocuments(), ownCopies: OwnCopies = ownCopies()): InvoiceSaving =

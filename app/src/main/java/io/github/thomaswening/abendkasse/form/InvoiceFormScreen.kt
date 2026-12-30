@@ -64,6 +64,7 @@ internal fun InvoiceFormScreen(
     remembered: Remembered,
     issuedNumbers: IssuedNumbers,
     today: LocalDate,
+    currentDay: () -> LocalDate,
     onChange: (InvoiceFormState) -> Unit,
     onGenerate: (InvoiceFormState) -> Unit,
     onBack: () -> Unit,
@@ -92,14 +93,11 @@ internal fun InvoiceFormScreen(
         if (next.part == state.part) fieldToShow = state.problemsBeforeNext(issuedNumbers, today).keys.firstOrNull()
         onChange(next)
     }
-    val generateAnyway = { checked: InvoiceFormState ->
-        val confirmed = checked.afterNotesConfirmed(today)
-        onChange(confirmed)
-        onGenerate(confirmed)
-    }
-    val generate = {
-        val checked = state.afterGenerateTapped()
-        val problems = state.problems(issuedNumbers, today)
+    val generate = { areNotesConfirmed: Boolean ->
+        // The form may have been open since before midnight.
+        val day = currentDay()
+        val checked = state.datedOn(day).afterGenerateTapped()
+        val problems = checked.problems(issuedNumbers, day)
         // A field in sight comes first, so that the performer is not sent to part 1 and back.
         val problem = problems.keys.firstOrNull { field -> state.partOf(field) == state.part } ?: problems.keys.firstOrNull()
         when {
@@ -107,11 +105,15 @@ internal fun InvoiceFormScreen(
                 fieldToShow = problem
                 onChange(checked.at(state.partOf(problem)))
             }
-            checked.unconfirmedNotes(today).isNotEmpty() -> {
+            !areNotesConfirmed && checked.unconfirmedNotes(day).isNotEmpty() -> {
                 onChange(checked)
                 isAskingAboutNotes = true
             }
-            else -> generateAnyway(checked)
+            else -> {
+                val confirmed = checked.afterNotesConfirmed(day)
+                onChange(confirmed)
+                onGenerate(confirmed)
+            }
         }
     }
     BackHandler(onBack = goBack)
@@ -128,7 +130,7 @@ internal fun InvoiceFormScreen(
             notes = asked.mapNotNull { field -> fields.questionFor(field) },
             onGenerate = {
                 isAskingAboutNotes = false
-                generateAnyway(state)
+                generate(true)
             },
             onCheck = {
                 isAskingAboutNotes = false
@@ -168,7 +170,7 @@ internal fun InvoiceFormScreen(
                         DetailsPart(fields, remembered, onEditClient, onDone = { showStep(state.afterDetailsDone(issuedNumbers, today)) })
                     FormPart.INVOICE -> {
                         PartHeading(R.string.form_part_invoice)
-                        InvoicePart(fields, isRefusedAsUnchanged, onGenerate = generate)
+                        InvoicePart(fields, isRefusedAsUnchanged, onGenerate = { generate(false) })
                     }
                 }
             }

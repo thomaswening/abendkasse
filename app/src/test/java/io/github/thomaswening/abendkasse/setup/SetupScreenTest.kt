@@ -5,14 +5,17 @@ import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextReplacement
 import com.github.takahirom.roborazzi.RobolectricDeviceQualifiers
 import com.github.takahirom.roborazzi.captureRoboImage
+import io.github.thomaswening.abendkasse.components.SystemBack
 import io.github.thomaswening.abendkasse.components.createAppComposeRule
 import io.github.thomaswening.abendkasse.components.isTallEnoughToTap
 import io.github.thomaswening.abendkasse.invoice.INVENTED_PERFORMER
 import io.github.thomaswening.abendkasse.invoice.Performer
 import io.github.thomaswening.abendkasse.shell.AbendkasseTheme
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -40,6 +43,8 @@ class SetupScreenTest {
 
     @get:Rule
     val composeRule = createAppComposeRule()
+
+    private val systemBack = SystemBack()
 
     /** [REQ-046](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-046), [REQ-005](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-005) (i) */
     @Test
@@ -265,10 +270,88 @@ class SetupScreenTest {
         composeRule.onRoot().captureRoboImage("$SCREENSHOT_FOLDER/setup-1-first-start-with-import.png")
     }
 
-    private fun showSetup(initialState: SetupState, onDone: (Performer) -> Unit = {}, onImport: (() -> Unit)? = null) {
+    /** [REQ-046](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-046) */
+    @Test
+    fun `back returns to the step before with what was typed`() {
+        // Arrange
+        showSetup(SetupState(draft = COMPLETE_DRAFT))
+        composeRule.onNodeWithText(INVENTED_PERFORMER.name).performTextReplacement("Kim Example")
+        composeRule.onNodeWithText("Weiter").performClick()
+
+        // Act
+        pressBack()
+
+        // Assert
+        composeRule.onNodeWithText("Kim Example").assertExists()
+    }
+
+    /** [REQ-046](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-046) */
+    @Test
+    fun `back on the first step of the first start leaves abendkasse to Android`() {
+        // Act
+        showSetup(SetupState())
+
+        // Assert
+        composeRule.runOnIdle { assertFalse(systemBack.isHandled) }
+    }
+
+    /** [REQ-046](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-046) */
+    @Test
+    fun `back from a changed profile asks before it discards the changes`() {
+        // Arrange
+        var leaveCount = 0
+        showSetup(SetupState.editing(INVENTED_PERFORMER), onLeave = { leaveCount += 1 })
+        composeRule.onNodeWithText(INVENTED_PERFORMER.name).performTextReplacement("Kim Example")
+
+        // Act
+        pressBack()
+
+        // Assert
+        composeRule.onNodeWithText("Änderungen verwerfen?").assertExists()
+        assertEquals(0, leaveCount)
+    }
+
+    /** [REQ-046](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-046) */
+    @Test
+    fun `Verwerfen leaves the changed profile`() {
+        // Arrange
+        var leaveCount = 0
+        showSetup(SetupState.editing(INVENTED_PERFORMER), onLeave = { leaveCount += 1 })
+        composeRule.onNodeWithText(INVENTED_PERFORMER.name).performTextReplacement("Kim Example")
+        pressBack()
+
+        // Act
+        composeRule.onNodeWithText("Verwerfen").performClick()
+
+        // Assert
+        assertEquals(1, leaveCount)
+    }
+
+    /** [REQ-046](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-046) */
+    @Test
+    fun `back from an unchanged profile leaves without a question`() {
+        // Arrange
+        var leaveCount = 0
+        showSetup(SetupState.editing(INVENTED_PERFORMER), onLeave = { leaveCount += 1 })
+
+        // Act
+        pressBack()
+
+        // Assert
+        assertEquals(1, leaveCount)
+    }
+
+    private fun pressBack() {
+        composeRule.runOnIdle { systemBack.press() }
+        composeRule.waitForIdle()
+    }
+
+    private fun showSetup(initialState: SetupState, onDone: (Performer) -> Unit = {}, onImport: (() -> Unit)? = null, onLeave: (() -> Unit)? = null) {
         composeRule.setContent {
-            AbendkasseTheme {
-                SetupScreen(onDone = onDone, initialState = initialState, onImport = onImport)
+            systemBack.Connect {
+                AbendkasseTheme {
+                    SetupScreen(onDone = onDone, initialState = initialState, onImport = onImport, onLeave = onLeave)
+                }
             }
         }
     }

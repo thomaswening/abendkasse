@@ -3,6 +3,7 @@ package io.github.thomaswening.abendkasse.shell
 import android.net.Uri
 import androidx.activity.compose.LocalActivityResultRegistryOwner
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -15,14 +16,14 @@ import io.github.thomaswening.abendkasse.backup.StoredData
 import io.github.thomaswening.abendkasse.components.createAppComposeRule
 import io.github.thomaswening.abendkasse.database.ClientRow
 import io.github.thomaswening.abendkasse.database.Drafts
+import io.github.thomaswening.abendkasse.database.FormPart
+import io.github.thomaswening.abendkasse.database.INVENTED_CLIENT_ROW
 import io.github.thomaswening.abendkasse.database.InvoiceArchive
 import io.github.thomaswening.abendkasse.database.KnownVenues
-import io.github.thomaswening.abendkasse.database.INVENTED_CLIENT_ROW
 import io.github.thomaswening.abendkasse.database.VenueRow
 import io.github.thomaswening.abendkasse.database.emptyDatabase
 import io.github.thomaswening.abendkasse.form.CLUB_EXAMPLE
 import io.github.thomaswening.abendkasse.form.COMPLETE_FORM
-import io.github.thomaswening.abendkasse.database.FormPart
 import io.github.thomaswening.abendkasse.form.COMPLETE_FORM_WITH_NEW_CLIENT
 import io.github.thomaswening.abendkasse.form.COMPLETE_FORM_WITH_OTHER_CLIENT
 import io.github.thomaswening.abendkasse.form.EXAMPLE_EVENTS_WITH_EMAIL
@@ -100,7 +101,11 @@ class SaveFlowTest {
     @get:Rule(order = 1)
     val folder = TemporaryFolder()
 
+    /** Android closes the app in the background and starts it anew: only what Android itself saved is left. */
+    private val appRestart by lazy { StateRestorationTester(composeRule) }
+
     private val database = emptyDatabase()
+    private var today = TODAY
     private val archive = InvoiceArchive(database)
     private val documents = FakeDocuments()
     private var emailStep = FakeEmailStep()
@@ -446,6 +451,75 @@ class SaveFlowTest {
         assertEquals("Keller Kultur e. V.", storedClients().single { client -> client.id == last.clientId }.name)
     }
 
+    /** [REQ-019](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-019) */
+    @Test
+    fun `a second tap on Speichern opens no second save dialog`() {
+        // Arrange
+        saveDialog.isLeftOpen = true
+        openForm()
+        tapGenerate()
+        waitForText("Vorschau 2026-001")
+        composeRule.onNodeWithText("Speichern").performClick()
+
+        // Act
+        composeRule.onNodeWithText("Speichern").performClick()
+
+        // Assert
+        assertEquals(1, saveDialog.proposedNames.size)
+    }
+
+    /** [REQ-019](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-019) */
+    @Test
+    fun `a save dialog answered after Android closed the app leaves no empty file and says so`() {
+        // Arrange
+        saveDialog.isLeftOpen = true
+        openForm(PROFILE_WITHOUT_PREVIEW)
+        tapGenerate()
+        waitForSaveDialog()
+        appRestart.emulateSavedInstanceStateRestore()
+
+        // Act
+        composeRule.runOnIdle { saveDialog.giveAnswer() }
+
+        // Assert
+        waitForText("Das Speichern wurde unterbrochen. Die Rechnung wurde nicht gespeichert.")
+        composeRule.waitUntil(TIMEOUT_MILLIS) { documents.deleted == listOf(CHOSEN_PLACE) }
+    }
+
+    /** [REQ-021](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-021) */
+    @Test
+    fun `the retention notice is still there after Android closed the app behind the email`() {
+        // Arrange
+        openForm(PROFILE_WITHOUT_PREVIEW)
+        tapGenerate()
+        waitForSavedInvoice()
+        waitForText("Rechnungen aufbewahren")
+
+        // Act
+        appRestart.emulateSavedInstanceStateRestore()
+
+        // Assert
+        waitForText("Rechnungen aufbewahren")
+        waitForSavedInvoice()
+    }
+
+    /** [REQ-053](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-053), [REQ-047](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-047) */
+    @Test
+    fun `a preview left open past midnight is saved with the date it shows`() {
+        // Arrange
+        openForm()
+        tapGenerate()
+        waitForText("Vorschau 2026-001")
+        today = TODAY.plusDays(1)
+
+        // Act
+        composeRule.onNodeWithText("Speichern").performClick()
+
+        // Assert
+        waitForSavedInvoice()
+        assertEquals(TODAY, runBlocking { archive.listed() }.single().invoiceDate)
+    }
+
     @Test
     fun `screenshot of the preview`() {
         // Arrange
@@ -474,7 +548,7 @@ class SaveFlowTest {
         val store = inMemoryProfileStore()
         runBlocking { store.save(profile) }
         val files = InvoiceFiles(archive, documents, OwnCopies(folder.root.resolve(OWN_COPIES_FOLDER)), emailStep)
-        composeRule.setContent {
+        appRestart.setContent {
             CompositionLocalProvider(LocalActivityResultRegistryOwner provides saveDialog) {
                 AbendkasseTheme {
                     AbendkasseApp(
@@ -483,7 +557,7 @@ class SaveFlowTest {
                         knownVenues = KnownVenues(database),
                         drafts = Drafts(database),
                         files = files,
-                        currentDay = { TODAY },
+                        currentDay = { today },
                         newInvoiceForm = { form.at(FormPart.INVOICE) },
                     )
                 }

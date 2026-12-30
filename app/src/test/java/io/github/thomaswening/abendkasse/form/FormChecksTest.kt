@@ -1,9 +1,13 @@
 package io.github.thomaswening.abendkasse.form
 
 import io.github.thomaswening.abendkasse.database.FormPart
+import java.time.LocalDate
+import java.time.LocalTime
 import org.junit.Assert.assertEquals
 import org.junit.Test
-import java.time.LocalTime
+
+/** At 02:00 on this night the clocks go forward to 03:00, so 02:30 does not exist. */
+private val NIGHT_CLOCKS_GO_FORWARD = LocalDate.of(2026, 3, 29)
 
 /** Tests of the input checks of the invoice form ([REQ-016](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-016)). */
 class FormChecksTest {
@@ -773,5 +777,42 @@ class FormChecksTest {
 
         // Assert
         assertEquals(FormProblem.ALREADY_STORED, problem)
+    }
+
+    /** [REQ-016](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-016), [REQ-006](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-006) */
+    @Test
+    fun `an empty item line is refused`() {
+        // Act
+        val problems = COMPLETE_FORM.afterItemLineEdited(" \n").problems(ISSUED_NUMBERS, TODAY)
+
+        // Assert
+        assertEquals(mapOf(FormField.ITEM_LINE to FormProblem.MISSING), problems)
+    }
+
+    /** [REQ-016](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-016), [REQ-048](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-048) */
+    @Test
+    fun `a gig that starts in the hour the clocks skip gives no fee and is refused`() {
+        // Arrange
+        val form = COMPLETE_HOURLY_FORM.afterGigDatePicked(NIGHT_CLOCKS_GO_FORWARD)
+            .afterStartPicked(LocalTime.of(2, 30)).afterEndPicked(LocalTime.of(3, 0))
+
+        // Act
+        val problems = form.problems(ISSUED_NUMBERS, TODAY)
+
+        // Assert
+        assertEquals(mapOf(FormField.FEE to FormProblem.CALCULATED_NOT_ABOVE_ZERO), problems)
+    }
+
+    /** [REQ-016](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-016), [REQ-048](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-048) */
+    @Test
+    fun `a rate too small to give a cent for the gig is refused`() {
+        // Arrange
+        val form = COMPLETE_HOURLY_FORM.afterFeeTyped("0,01").afterEndPicked(LocalTime.of(23, 10))
+
+        // Act
+        val problems = form.problems(ISSUED_NUMBERS, TODAY)
+
+        // Assert
+        assertEquals(mapOf(FormField.FEE to FormProblem.CALCULATED_NOT_ABOVE_ZERO), problems)
     }
 }

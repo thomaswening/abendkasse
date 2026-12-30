@@ -151,6 +151,7 @@ class GuidePicturesTest {
             remembered = NOTHING_REMEMBERED,
             issuedNumbers = issuedNumbers,
             today = state.invoiceDate,
+            currentDay = { state.invoiceDate },
             onChange = {},
             onGenerate = {},
             onBack = {},

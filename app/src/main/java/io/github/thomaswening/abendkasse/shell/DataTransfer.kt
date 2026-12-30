@@ -20,6 +20,7 @@ import io.github.thomaswening.abendkasse.R
 import io.github.thomaswening.abendkasse.components.showClosable
 import io.github.thomaswening.abendkasse.backup.ImportResult
 import io.github.thomaswening.abendkasse.backup.StoredData
+import io.github.thomaswening.abendkasse.saving.ChosenPlace
 import io.github.thomaswening.abendkasse.settings.DataActions
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -54,12 +55,34 @@ private fun messageOf(result: ImportResult): Int = when (result) {
 }
 
 /**
+ * The export through Android's save dialog, with a message in [snackbarHostState] afterwards
+ * ([REQ-025](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-025)). Android may close abendkasse while the dialog is open. The answer
+ * then arrives at the next start, whichever screen that shows, so this is remembered outside all screens.
+ */
+@Composable
+internal fun rememberExport(storedData: StoredData, snackbarHostState: SnackbarHostState, scope: CoroutineScope): () -> Unit {
+    val resolver = LocalContext.current.contentResolver
+    val done = stringResource(R.string.data_export_done)
+    val failed = stringResource(R.string.data_export_failed)
+    val saveLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(EXPORT_MIME_TYPE)) { uri ->
+        if (uri != null) {
+            scope.launch {
+                val export = storedData.export(LocalDate.now()).toByteArray(Charsets.UTF_8)
+                val isWritten = ChosenPlace(resolver, uri).write(export)
+                snackbarHostState.showClosable(if (isWritten) done else failed)
+            }
+        }
+    }
+    return { saveLauncher.launch(exportFileName(LocalDate.now())) }
+}
+
+/**
  * Export, import and deleting all data through Android's save and open dialogs, with a message in
  * [snackbarHostState] after each ([REQ-025](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-025),
  * [REQ-041](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-041),
  * [REQ-042](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-042)).
  * [scope] must outlive the screen: an import or a deletion changes the profile, which changes the screen.
- * [content] draws the screen with the actions. [onImported] follows a successful import. [onReplacingData] comes before
+ * [content] draws the screen with the actions, among them [onExport] ([rememberExport]). [onImported] follows a successful import. [onReplacingData] comes before
  * an import or a deletion, so that nothing still on offer brings old data back into the new.
  */
 @Composable
@@ -67,14 +90,13 @@ internal fun DataTransfer(
     storedData: StoredData,
     snackbarHostState: SnackbarHostState,
     scope: CoroutineScope,
+    onExport: () -> Unit,
     onImported: () -> Unit = {},
     onReplacingData: () -> Unit = {},
     content: @Composable (DataActions) -> Unit,
 ) {
     val resolver = LocalContext.current.contentResolver
     val messages = Messages(
-        exportDone = stringResource(R.string.data_export_done),
-        exportFailed = stringResource(R.string.data_export_failed),
         importUnreadable = stringResource(R.string.data_import_unreadable),
         deleted = stringResource(R.string.data_deleted),
         importResults = REPORTED_IMPORT_RESULTS.associateWith { result -> stringResource(messageOf(result)) },
@@ -84,14 +106,6 @@ internal fun DataTransfer(
     val report = { result: ImportResult ->
         if (result == ImportResult.Imported) onImported()
         show(messages.importResults.getValue(result))
-    }
-    val saveLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(EXPORT_MIME_TYPE)) { uri ->
-        if (uri != null) {
-            scope.launch {
-                val isWritten = writeExport(resolver, uri, storedData)
-                show(if (isWritten) messages.exportDone else messages.exportFailed)
-            }
-        }
     }
     /** Takes over the opened file, or asks first if a profile is stored. [text] is null if it could not be read. */
     suspend fun takeOver(text: String?) {
@@ -117,7 +131,7 @@ internal fun DataTransfer(
     }
     content(
         DataActions(
-            onExport = { saveLauncher.launch(exportFileName(LocalDate.now())) },
+            onExport = onExport,
             onImport = {
                 // Refused before the open dialog, so the performer does not pick a file for nothing ([REQ-041](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-041)).
                 scope.launch {
@@ -137,8 +151,6 @@ internal fun DataTransfer(
 
 /** The texts the actions show, read while composing because the actions run outside it. */
 private class Messages(
-    val exportDone: String,
-    val exportFailed: String,
     val importUnreadable: String,
     val deleted: String,
     val importResults: Map<ImportResult, String>,
@@ -156,25 +168,14 @@ private fun ReplaceProfileDialog(onReplace: () -> Unit, onCancel: () -> Unit) {
     )
 }
 
-/** Writes the export file to [uri]; false if the place the performer chose refused it. */
-private suspend fun writeExport(resolver: ContentResolver, uri: Uri, storedData: StoredData): Boolean {
-    val text = storedData.export(LocalDate.now())
-    return withContext(Dispatchers.IO) {
-        try {
-            val stream = resolver.openOutputStream(uri, "wt") ?: return@withContext false
-            stream.use { output -> output.write(text.toByteArray(Charsets.UTF_8)) }
-            true
-        } catch (problem: IOException) {
-            false
-        }
-    }
-}
-
 /** The text of the file at [uri], or null if it cannot be read. */
 private suspend fun readText(resolver: ContentResolver, uri: Uri): String? = withContext(Dispatchers.IO) {
     try {
         resolver.openInputStream(uri)?.use { input -> input.readBytes().toString(Charsets.UTF_8) }
     } catch (problem: IOException) {
+        null
+    } catch (problem: RuntimeException) {
+        // Another app answers for the file and may fail with any exception.
         null
     }
 }

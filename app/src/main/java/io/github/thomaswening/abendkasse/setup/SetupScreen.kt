@@ -1,5 +1,6 @@
 package io.github.thomaswening.abendkasse.setup
 
+import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -32,6 +33,7 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import io.github.thomaswening.abendkasse.R
+import io.github.thomaswening.abendkasse.components.DiscardDialog
 import io.github.thomaswening.abendkasse.components.RadioChoice
 import io.github.thomaswening.abendkasse.invoice.Performer
 import io.github.thomaswening.abendkasse.invoice.AccountHolderLabel
@@ -139,6 +141,8 @@ private fun keyboardOf(field: PerformerField, kind: TaxIdentifierKind): Keyboard
  * Editing the profile in the settings uses the same steps, from [initialState].
  * On first start, [onImport] is given: the first step then offers to take over an export file instead
  * ([REQ-041](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-041)), with its messages in [snackbarHostState].
+ * Android's back goes to the step before. On the first step it calls [onLeave], after asking if something was changed; without
+ * [onLeave], as on first start, it leaves the app.
  */
 @Composable
 internal fun SetupScreen(
@@ -147,9 +151,22 @@ internal fun SetupScreen(
     initialState: SetupState = SetupState(),
     @StringRes doneLabel: Int = R.string.setup_finish,
     onImport: (() -> Unit)? = null,
+    onLeave: (() -> Unit)? = null,
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
 ) {
     var state by remember { mutableStateOf(initialState) }
+    var isAskingToDiscard by remember { mutableStateOf(false) }
+    val leave = { if (state.draft == initialState.draft) onLeave?.invoke() else isAskingToDiscard = true }
+    BackHandler(enabled = !state.isFirstStep || onLeave != null) {
+        if (state.isFirstStep) leave() else state = state.afterBack()
+    }
+    if (isAskingToDiscard) {
+        DiscardDialog(
+            text = R.string.editor_discard_text,
+            onDiscard = { onLeave?.invoke() },
+            onKeep = { isAskingToDiscard = false },
+        )
+    }
     Scaffold(
         modifier = modifier.imePadding(),
         snackbarHost = { SnackbarHost(snackbarHostState) },

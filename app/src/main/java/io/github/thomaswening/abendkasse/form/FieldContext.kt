@@ -65,6 +65,7 @@ internal class FieldContext(
             FormProblem.NOT_ABOVE_ZERO -> stringResource(
                 if (state.fee.kind == FeeKind.FLAT) R.string.form_flat_fee_not_above_zero else R.string.form_rate_not_above_zero,
             )
+            FormProblem.CALCULATED_NOT_ABOVE_ZERO -> stringResource(R.string.form_calculated_fee_not_above_zero)
             FormProblem.NOT_FIVE_DIGITS -> stringResource(R.string.form_client_postal_code_not_five_digits)
             FormProblem.NOT_AN_EMAIL_ADDRESS -> stringResource(R.string.form_client_email_not_an_address)
             FormProblem.BEFORE_GIG -> stringResource(R.string.form_invoice_date_before_gig)
@@ -128,9 +129,10 @@ internal class FieldContext(
         FormField.START -> stringResource(R.string.form_missing_start)
         FormField.END -> stringResource(R.string.form_missing_end)
         FormField.FEE -> stringResource(if (state.fee.kind == FeeKind.FLAT) R.string.form_missing_flat_fee else R.string.form_missing_rate)
+        FormField.ITEM_LINE -> stringResource(R.string.form_missing_item_line)
         FormField.NUMBER -> stringResource(R.string.form_missing_number, proposal)
-        // A date always holds a value, and the item line and the email address may be left empty.
-        FormField.GIG_DATE, FormField.INVOICE_DATE, FormField.ITEM_LINE, FormField.CLIENT_EMAIL -> error("$field is never missing.")
+        // A date always holds a value, and the email address may be left empty.
+        FormField.GIG_DATE, FormField.INVOICE_DATE, FormField.CLIENT_EMAIL -> error("$field is never missing.")
     }
 }
 
