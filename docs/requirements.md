@@ -1,5 +1,5 @@
 # abendkasse: Verifiable Product Requirements
-Version: 0.38 draft | 26 December 2026
+Version: 0.39 draft | 30 December 2026
 
 **Status:**
 
@@ -295,6 +295,7 @@ The performer SHALL be able to choose instead that the correction takes the next
 The old invoice and its PDF SHALL then be kept, and the list SHALL say which number replaced it ([REQ-033](#req-033)).
 IF the corrected PDF cannot be saved, THEN the invoice and abendkasse's copy SHALL stay as they were.
 WHEN the correction keeps its number, THEN abendkasse SHALL say that it cannot replace the PDF the performer saved.
+It SHALL also say that a version already sent must be kept for eight years ([REQ-021](#req-021)).
 
 *What the invoice says.*
 A corrected invoice SHALL have the title "Berichtigte Rechnung" and below it the line "Ersetzt die Rechnung 2026-014 vom 21.12.2026.", with the number and the date of the invoice it replaces.
@@ -322,7 +323,7 @@ WHEN the performer has changed nothing, THEN leaving the form SHALL leave no dra
   An invoice that was never sent replaces nothing for the client.
 - **Rationale:** the date changes with the correction, so the number and the date together tell the two versions apart.
 - **Evidence:** §31 (5) UStDV asks for a document "spezifisch und eindeutig auf die Rechnung bezogen" and prescribes no wording: the [check of the rules for corrections](spikes/2026-12-25-correction-rules.md) of 25 December 2026.
-- **Decided:** Thomas, 11 November 2026 ([OPEN-C](#open-c)); 24 December 2026 (any invoice, with the client as stored now); 26 December 2026 (the wording, the box, the date, the number in a new year and one draft per invoice, after trying a click dummy).
+- **Decided:** Thomas, 11 November 2026 ([OPEN-C](#open-c)); 24 December 2026 (any invoice, with the client as stored now); 26 December 2026 (the wording, the box, the date, the number in a new year and one draft per invoice, after trying a click dummy); 30 December 2026 (a version already sent is kept, as §14b UStG asks, after trying slice 4.3).
 
 ```mermaid
 flowchart TD
@@ -1036,3 +1037,4 @@ Git has every earlier wording.
 | 0.36 | 24 Dec 2026 | Before slice 4.1 | The client editor also opens from an invoice. Name and city identify a venue, so several can share a name ([REQ-011](#req-011), [REQ-014](#req-014)). The editors make the checks of the form ([REQ-016](#req-016)). A venue or client is deleted from its list, with "Rückgängig" ([REQ-042](#req-042)). Any invoice can be corrected and takes the client as stored now ([REQ-039](#req-039), [REQ-033](#req-033)). |
 | 0.37 | 24 Dec 2026 | Slice 4.2 | A missing copy of the PDF is created again from the stored invoice, and the screen says so; what sending and saving again do ([REQ-033](#req-033)). Deleting all data names the PDF copies, which the app had left behind ([REQ-042](#req-042)). |
 | 0.38 | 26 Dec 2026 | Slice 4.3 | How a correction works: what it says about the invoice it replaces, its date, its number in a new year and its one draft per invoice ([REQ-039](#req-039)); how a replaced invoice is marked ([REQ-033](#req-033)); the end `_berichtigt` of the file name ([REQ-020](#req-020)). [REQ-010](#req-010), [REQ-012](#req-012), [REQ-018](#req-018), [REQ-038](#req-038), [REQ-052](#req-052) and [REQ-053](#req-053) say what holds for a correction. |
+| 0.39 | 30 Dec 2026 | Trying slice 4.3 | A correction says that a version already sent must be kept for eight years ([REQ-039](#req-039)). |

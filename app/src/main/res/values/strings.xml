@@ -225,7 +225,7 @@
     <string name="correction_no_note">Die Rechnung sieht aus wie jede andere.</string>
     <string name="correction_new_number">Neue Nummer: %1$s</string>
     <string name="correction_new_number_detail">%1$s bleibt in der Liste. Auf der neuen steht: %2$s</string>
-    <string name="correction_saved_file">Die PDF von %1$s, die du selbst gespeichert hast, kann abendkasse nicht ersetzen. Lösche sie, wenn du sie nicht mehr brauchst.</string>
+    <string name="correction_saved_file">Die PDF von %1$s, die du selbst gespeichert hast, kann abendkasse nicht ersetzen. Hast du sie schon verschickt, bewahre sie acht Jahre lang auf (§\u00A014b UStG).</string>
     <string name="correction_done">Rechnung %1$s korrigiert</string>
     <string name="correction_done_no_email_app">Rechnung %1$s korrigiert. Für den Versand fehlt eine E-Mail-App.</string>
     <string name="correction_not_written">Die Datei konnte nicht gespeichert werden. Die Rechnung %1$s ist, wie sie war.</string>
