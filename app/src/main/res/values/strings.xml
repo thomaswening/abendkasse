@@ -23,6 +23,7 @@
     <string name="draft_kept">Als Entwurf gespeichert</string>
     <string name="draft_deleted">Entwurf gelöscht</string>
     <string name="draft_deleted_named">Entwurf gelöscht: %1$s</string>
+    <string name="draft_deleted_several">%1$d Entwürfe gelöscht</string>
 
     <!-- Setup of the profile on first start (REQ-046), also used to edit the profile -->
     <string name="setup_title">Dein Profil</string>
@@ -91,6 +92,8 @@
     <string name="client_name">Firma oder Name</string>
     <string name="stored_delete">Löschen: %1$s, %2$s</string>
     <string name="stored_deleted">Gelöscht: %1$s</string>
+    <string name="venues_deleted_several">%1$d Veranstaltungsorte gelöscht</string>
+    <string name="clients_deleted_several">%1$d Rechnungsadressen gelöscht</string>
     <string name="editor_save">Speichern</string>
     <string name="editor_saved">Gespeichert</string>
     <string name="editor_note">Gilt für jede neue Rechnung. Andere Rechnungen, die du schon erstellt hast, bleiben, wie sie sind.</string>

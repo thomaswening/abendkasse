@@ -1,5 +1,5 @@
 # abendkasse: Verifiable Product Requirements
-Version: 0.39 draft | 30 December 2026
+Version: 0.40 draft | 30 December 2026
 
 **Status:**
 
@@ -455,11 +455,13 @@ WHEN the performer taps a draft, THEN abendkasse SHALL open it at the part of th
 The performer SHALL be able to delete a draft from its row and from the form.
 A deleted draft SHALL disappear at once, without a question.
 abendkasse SHALL offer "Rückgängig" in a message for a few seconds, which SHALL bring the draft back unchanged.
+WHEN another draft is deleted while that message is shown, THEN one message SHALL take its place, such as "2 Entwürfe gelöscht", and its "Rückgängig" SHALL bring all of them back.
+Any other message SHALL replace the one shown at once, so that messages never pile up. A deletion whose message was replaced SHALL NOT be undone any more.
 
 - **Example:** a row "Club Example" with "Winter Night · 19.12.2026" below it, and a row "Bar Muster" with "noch ohne Veranstaltung · 20.12.2026".
 - **Rationale:** two gigs in one weekend make two invoices, and one draft must not block the other.
   Undo protects against a slip without a question every time.
-- **Decided:** Thomas, 22 December 2026; 26 December 2026 (the row of a correction, after trying a click dummy).
+- **Decided:** Thomas, 22 December 2026; 26 December 2026 (the row of a correction, after trying a click dummy); 30 December 2026 (one message and one undo for several deletions, and a new message replaces the old one).
 
 <a id="req-053"></a>**REQ-053 — A draft finished later (SHALL).**
 WHEN the performer opens an [invoice draft](#invoice-draft), THEN it SHALL show what was entered, with these values:
@@ -812,6 +814,7 @@ An update of abendkasse SHALL link the invoices on the phone in the same way.
 The performer SHALL be able to delete a client or venue from its list.
 It SHALL disappear at once, without a question.
 abendkasse SHALL offer "Rückgängig" in a message for a few seconds, which SHALL bring it back unchanged, with its link to its invoices and drafts.
+Several venues or several clients deleted in a row SHALL share one message and one "Rückgängig", as drafts do ([REQ-052](#req-052)).
 Invoices already issued SHALL be kept in the list, because the law requires keeping them ([REQ-021](#req-021)).
 The performer SHALL be able to delete all of abendkasse's data on the phone.
 Deleting all data SHALL also delete the record of issued numbers, the [invoice drafts](#invoice-draft) and abendkasse's own copies of the PDFs ([REQ-019](#req-019)).
@@ -828,7 +831,7 @@ The note SHALL also say that the phone's backup goes to the performer's Google a
   The record of issued numbers holds only years and counters, no names, addresses or amounts.
   Deleting all data deletes it too: a choice to keep it served a rare case and left only numbers behind, which then blocked an import from the setup ([REQ-041](#req-041)).
   The privacy note tells anyone who installs abendkasse from GitHub what it does with their data.
-- **Decided:** Thomas, 11 November 2026; README note instead of a website notice, 17 December 2026; the question about the issued numbers, 18 December 2026 (before slice 2.3, and the hint at typing a different number); deleting always takes the issued numbers, 19 December 2026 (review of PR 27); it takes the drafts too, 22 December 2026; a client or venue is deleted from its list with "Rückgängig", 24 December 2026.
+- **Decided:** Thomas, 11 November 2026; README note instead of a website notice, 17 December 2026; the question about the issued numbers, 18 December 2026 (before slice 2.3, and the hint at typing a different number); deleting always takes the issued numbers, 19 December 2026 (review of PR 27); it takes the drafts too, 22 December 2026; a client or venue is deleted from its list with "Rückgängig", 24 December 2026; 30 December 2026 (one undo for several deletions).
 
 ## 9. Platform, installation and distribution
 
@@ -1043,3 +1046,4 @@ Git has every earlier wording.
 | 0.37 | 24 Dec 2026 | Slice 4.2 | A missing copy of the PDF is created again from the stored invoice, and the screen says so; what sending and saving again do ([REQ-033](#req-033)). Deleting all data names the PDF copies, which the app had left behind ([REQ-042](#req-042)). |
 | 0.38 | 26 Dec 2026 | Slice 4.3 | How a correction works: what it says about the invoice it replaces, its date, its number in a new year and its one draft per invoice ([REQ-039](#req-039)); how a replaced invoice is marked ([REQ-033](#req-033)); the end `_berichtigt` of the file name ([REQ-020](#req-020)). [REQ-010](#req-010), [REQ-012](#req-012), [REQ-018](#req-018), [REQ-038](#req-038), [REQ-052](#req-052) and [REQ-053](#req-053) say what holds for a correction. |
 | 0.39 | 30 Dec 2026 | Trying slice 4.3 | A correction says that a version already sent must be kept for eight years. A replaced invoice cannot be corrected again and leads to the newest one ([REQ-039](#req-039)). |
+| 0.40 | 30 Dec 2026 | Trying slice 4.3 | Messages never pile up: a new one replaces the one shown, and several deletions of a kind share one "Rückgängig" ([REQ-042](#req-042), [REQ-052](#req-052)). |

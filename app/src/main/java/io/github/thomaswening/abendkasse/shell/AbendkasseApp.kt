@@ -264,6 +264,8 @@ private fun ProfileScreens(
     }
     val draftActions = rememberDraftActions(drafts, transfer.snackbarHostState, transfer.scope, undoOffers)
     val deletedMessage = stringResource(R.string.stored_deleted)
+    val deletedVenuesMessage = stringResource(R.string.venues_deleted_several)
+    val deletedClientsMessage = stringResource(R.string.clients_deleted_several)
     val savedMessage = stringResource(R.string.editor_saved)
     val listedVenues by remember(knownVenues) { knownVenues.listedVenues }.collectAsState(initial = null)
     val listedClients by remember(knownVenues) { knownVenues.listedClients }.collectAsState(initial = null)
@@ -403,6 +405,7 @@ private fun ProfileScreens(
                 undoOffers.offer(
                     delete = { knownVenues.delete(venue) },
                     message = { deleted -> deletedMessage.format(deleted.venue.name) },
+                    severalMessage = deletedVenuesMessage,
                     restore = { deleted -> knownVenues.restore(deleted) },
                 )
             },
@@ -417,6 +420,7 @@ private fun ProfileScreens(
                 undoOffers.offer(
                     delete = { knownVenues.delete(client) },
                     message = { deleted -> deletedMessage.format(deleted.client.name) },
+                    severalMessage = deletedClientsMessage,
                     restore = { deleted -> knownVenues.restore(deleted) },
                 )
             },

@@ -190,6 +190,43 @@ class AddressBookFlowTest {
         assertEquals(stored, runBlocking { database.clients().all() })
     }
 
+    /** [REQ-042](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-042) */
+    @Test
+    fun `venues deleted one after the other come back together`() {
+        // Arrange
+        runBlocking { database.venues().insert(VenueRow(name = "Stadthalle", city = "Kiel")) }
+        showApp()
+        openFromSettings("Veranstaltungsorte")
+        composeRule.onNodeWithContentDescription(VENUE_BIN).performClick()
+        waitForText("Gelöscht: Club Example")
+        composeRule.onNodeWithContentDescription("Löschen: Stadthalle", substring = true).performClick()
+        waitForText("2 Veranstaltungsorte gelöscht")
+
+        // Act
+        tap("Rückgängig")
+
+        // Assert
+        waitForText("Hamburg")
+        waitForText("Kiel")
+    }
+
+    /** [REQ-042](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-042) */
+    @Test
+    fun `clients deleted one after the other are counted in one message`() {
+        // Arrange
+        runBlocking { database.clients().insert(INVENTED_CLIENT_ROW.copy(id = 0, name = "Muster Konzerte GmbH")) }
+        showApp()
+        openFromSettings("Rechnungsadressen")
+        composeRule.onNodeWithContentDescription("Löschen: Muster Konzerte GmbH", substring = true).performClick()
+        waitForText("Gelöscht: Muster Konzerte GmbH")
+
+        // Act
+        composeRule.onNodeWithContentDescription("Löschen: ${INVENTED_CLIENT_ROW.name}", substring = true).performClick()
+
+        // Assert
+        waitForText("2 Rechnungsadressen gelöscht")
+    }
+
     @Test
     fun `a message can be closed`() {
         // Arrange
