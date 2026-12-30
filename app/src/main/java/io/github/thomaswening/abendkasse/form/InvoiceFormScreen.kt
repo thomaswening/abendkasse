@@ -56,7 +56,7 @@ private val SCREEN_PADDING = 24.dp
  * ([REQ-052](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-052)). The button of part 2 calls
  * [onGenerate] with the form once it passes its checks and the performer has confirmed its notes
  * ([REQ-016](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-016)). [today] decides which gig date lies
- * in the future.
+ * in the future. [isRefusedAsUnchanged] says that the correction would change nothing on its invoice.
  */
 @Composable
 internal fun InvoiceFormScreen(
@@ -71,6 +71,7 @@ internal fun InvoiceFormScreen(
     modifier: Modifier = Modifier,
     @StringRes title: Int = R.string.form_title,
     onDelete: (() -> Unit)? = null,
+    isRefusedAsUnchanged: Boolean = false,
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
 ) {
     var isAskingAboutNotes by remember { mutableStateOf(false) }
@@ -167,7 +168,7 @@ internal fun InvoiceFormScreen(
                         DetailsPart(fields, remembered, onEditClient, onDone = { showStep(state.afterDetailsDone(issuedNumbers, today)) })
                     FormPart.INVOICE -> {
                         PartHeading(R.string.form_part_invoice)
-                        InvoicePart(fields, onGenerate = generate)
+                        InvoicePart(fields, isRefusedAsUnchanged, onGenerate = generate)
                     }
                 }
             }

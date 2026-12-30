@@ -1,5 +1,5 @@
 # abendkasse: Verifiable Product Requirements
-Version: 0.40 draft | 30 December 2026
+Version: 0.41 draft | 30 December 2026
 
 **Status:**
 
@@ -300,6 +300,12 @@ IF the corrected PDF cannot be saved, THEN the invoice and abendkasse's copy SHA
 WHEN the correction keeps its number, THEN abendkasse SHALL say that it cannot replace the PDF the performer saved.
 It SHALL also say that a version already sent must be kept for eight years ([REQ-021](#req-021)).
 
+*A correction without a change.*
+IF the correction would say the same as the invoice it corrects, apart from the number, the date abendkasse set and the line about what it replaces, THEN abendkasse SHALL NOT save it.
+It SHALL say so above the button until the performer changes something, and SHALL point to sending or saving the invoice again ([REQ-033](#req-033)).
+A date the performer picked SHALL count as a change, unless it is the date the invoice has already.
+What changed outside the form SHALL count too: the performer's own details, and the address of the client as stored now.
+
 *What the invoice says.*
 A corrected invoice SHALL have the title "Berichtigte Rechnung" and below it the line "Ersetzt die Rechnung 2026-014 vom 21.12.2026.", with the number and the date of the invoice it replaces.
 WHEN the correction keeps its number, THEN the form SHALL offer a box "Ich habe 2026-014 schon verschickt", ticked at first.
@@ -320,6 +326,9 @@ WHEN the performer has changed nothing, THEN leaving the form SHALL leave no dra
   If `2026-017` is wrong too, `2026-017` is the one to correct. `2026-014` offers "Neueste öffnen: 2026-017" instead.
 - **Example:** corrected on 5 January 2027 under the same number, the invoice is `2026-014`, dated 05.01.2027.
 - **Rationale:** a mistake may only be noticed after the next invoice is written.
+- **Example:** the performer has a new bank account and corrects `2026-014` without typing anything in the form.
+  The correction is saved, because the invoice then shows the new account.
+- **Rationale:** a correction without a change would give the client a second version with nothing to look for.
 - **Rationale:** two corrections of the same invoice under different numbers would both seem to count, and the client could pay twice.
 - **Rationale:** a mistake noticed before sending is fixed without a gap in the numbers.
   Once the client has the invoice, a correction under the same number leaves two different documents with one number.
@@ -328,7 +337,7 @@ WHEN the performer has changed nothing, THEN leaving the form SHALL leave no dra
   An invoice that was never sent replaces nothing for the client.
 - **Rationale:** the date changes with the correction, so the number and the date together tell the two versions apart.
 - **Evidence:** §31 (5) UStDV asks for a document "spezifisch und eindeutig auf die Rechnung bezogen" and prescribes no wording: the [check of the rules for corrections](spikes/2026-12-25-correction-rules.md) of 25 December 2026.
-- **Decided:** Thomas, 11 November 2026 ([OPEN-C](#open-c)); 24 December 2026 (any invoice, with the client as stored now); 26 December 2026 (the wording, the box, the date, the number in a new year and one draft per invoice, after trying a click dummy); 30 December 2026 (a version already sent is kept, as §14b UStG asks, and only the newest invoice can be corrected, after trying slice 4.3).
+- **Decided:** Thomas, 11 November 2026 ([OPEN-C](#open-c)); 24 December 2026 (any invoice, with the client as stored now); 26 December 2026 (the wording, the box, the date, the number in a new year and one draft per invoice, after trying a click dummy); 30 December 2026 (a version already sent is kept, as §14b UStG asks, and only the newest invoice can be corrected, after trying slice 4.3; a correction without a change is refused).
 
 ```mermaid
 flowchart TD
@@ -1047,3 +1056,4 @@ Git has every earlier wording.
 | 0.38 | 26 Dec 2026 | Slice 4.3 | How a correction works: what it says about the invoice it replaces, its date, its number in a new year and its one draft per invoice ([REQ-039](#req-039)); how a replaced invoice is marked ([REQ-033](#req-033)); the end `_berichtigt` of the file name ([REQ-020](#req-020)). [REQ-010](#req-010), [REQ-012](#req-012), [REQ-018](#req-018), [REQ-038](#req-038), [REQ-052](#req-052) and [REQ-053](#req-053) say what holds for a correction. |
 | 0.39 | 30 Dec 2026 | Trying slice 4.3 | A correction says that a version already sent must be kept for eight years. A replaced invoice cannot be corrected again and leads to the newest one ([REQ-039](#req-039)). |
 | 0.40 | 30 Dec 2026 | Trying slice 4.3 | Messages never pile up: a new one replaces the one shown, and several deletions of a kind share one "Rückgängig" ([REQ-042](#req-042), [REQ-052](#req-052)). |
+| 0.41 | 30 Dec 2026 | Trying slice 4.3 | A correction that would change nothing on the invoice is refused ([REQ-039](#req-039)). |

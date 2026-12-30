@@ -6,6 +6,7 @@ import io.github.thomaswening.abendkasse.database.CorrectionColumns
 import io.github.thomaswening.abendkasse.database.DraftContent
 import io.github.thomaswening.abendkasse.database.DraftFeeColumns
 import io.github.thomaswening.abendkasse.database.FormPart
+import io.github.thomaswening.abendkasse.database.InvoiceToIssue
 import io.github.thomaswening.abendkasse.database.StoredInvoice
 import io.github.thomaswening.abendkasse.invoice.InvoiceNumber
 import io.github.thomaswening.abendkasse.invoice.InvoiceReference
@@ -111,6 +112,21 @@ internal fun CorrectionColumns.toCorrection(
         keepsNumber = keepsNumber,
         isAlreadySent = isAlreadySent,
     )
+}
+
+/**
+ * Whether [toIssue], built from this form, says the same as the invoice [stored] that it corrects. The date alone is a change
+ * only if the performer picked it; the number and the line about what it replaces never are
+ * ([REQ-039](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-039)). What changed outside the form counts, such as the performer's bank account. Decided by Thomas, 30 December 2026.
+ */
+internal fun InvoiceFormState.changesNothing(toIssue: InvoiceToIssue, stored: StoredInvoice): Boolean {
+    val comparedDate = if (isInvoiceDatePicked) toIssue.invoice.invoiceDate else stored.invoice.invoiceDate
+    val compared = toIssue.invoice.copy(
+        number = stored.invoice.number,
+        invoiceDate = comparedDate,
+        replaces = stored.invoice.replaces,
+    )
+    return compared == stored.invoice && toIssue.gig == stored.gig && toIssue.fee == stored.fee
 }
 
 internal fun Correction.columns(): CorrectionColumns =

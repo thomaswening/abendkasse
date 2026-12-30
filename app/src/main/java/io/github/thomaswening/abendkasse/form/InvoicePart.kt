@@ -23,6 +23,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
@@ -35,10 +38,11 @@ private const val MINUTES_PER_HOUR = 60L
 /**
  * Part 2 of the invoice form: fee, item line, invoice date and number
  * ([REQ-014](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-014)). [onGenerate] is "Rechnung erstellen".
- * A correction asks for its number by choice instead ([REQ-039](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-039)).
+ * A correction asks for its number by choice instead. If it [isRefusedAsUnchanged], a text above the button says so
+ * ([REQ-039](https://github.com/thomaswening/abendkasse/blob/main/docs/requirements.md#req-039)).
  */
 @Composable
-internal fun InvoicePart(fields: FieldContext, onGenerate: () -> Unit) {
+internal fun InvoicePart(fields: FieldContext, isRefusedAsUnchanged: Boolean, onGenerate: () -> Unit) {
     val state = fields.state
     FeeFields(fields)
     ItemLineField(fields)
@@ -59,6 +63,14 @@ internal fun InvoicePart(fields: FieldContext, onGenerate: () -> Unit) {
             nextNumber = fields.nextNumber,
             onKeepNumber = { isKept -> fields.onChange(state.afterNumberKept(isKept)) },
             onAlreadySent = { isSent -> fields.onChange(state.afterAlreadySent(isSent)) },
+        )
+    }
+    if (isRefusedAsUnchanged) {
+        Text(
+            text = stringResource(R.string.correction_unchanged),
+            color = MaterialTheme.colorScheme.error,
+            style = MaterialTheme.typography.bodyMedium,
+            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
         )
     }
     Button(onClick = onGenerate, modifier = Modifier.fillMaxWidth()) {
