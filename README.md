@@ -35,9 +35,6 @@ Every release is signed with the same [key](docs/glossary.md#signing-key), whose
 - [Glossary](docs/glossary.md): the terms these documents use.
 - [Development](docs/development.md): how to build and test the app, and what each CI check wants.
 
-The code is written by Claude, an AI model by Anthropic.
-The author decides what the app does and tries it out before a change is merged.
-
 ## Your data
 
 abendkasse keeps your data only on your phone.
@@ -52,6 +49,17 @@ You are responsible for the correctness of your invoices.
 You must keep invoices for eight years (§14b [UStG](docs/glossary.md#ustg)).
 Your archive is the PDFs you save, for example in Google Drive.
 abendkasse's own copy is not an archive: it is lost when you uninstall the app or delete its data.
+
+## How it is built
+
+abendkasse is engineered by its author and written with Claude, Anthropic's AI model.
+The author is responsible for the requirements, the design decisions and the rules the work follows.
+Claude writes the Kotlin code within them.
+
+- **Requirements first.** What the app does is [written down](docs/requirements.md) before it is built, with an example and a reason.
+- **Decisions on record.** Each important technical choice has a [record](docs/adr/README.md) of why it was made and what was rejected.
+- **Checked on every change.** Automated tests cover the requirements. The build fails if the app asks for access to the internet.
+- **Tried on a phone.** The author tests how a new feature behaves before it becomes part of the app.
 
 ## Licence
 
